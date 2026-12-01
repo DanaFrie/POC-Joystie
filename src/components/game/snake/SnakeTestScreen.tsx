@@ -28,18 +28,16 @@ const ROLE_NAME: Record<SnakeRole, string> = {
   child: 'ילד',
 };
 
-const CRASH_COPY: Record<'wall' | 'self', string> = {
-  wall: 'נתקל בקיר',
+const CRASH_COPY: Record<'wall' | 'self' | 'other', string> = {
+  wall: 'נתקל במסגרת',
   self: 'נתקל בעצמו',
+  other: 'נתקל בנחש השני',
 };
 
 type Tone = 'parent' | 'child' | 'food';
 
-/** Child's phone is flipped so their snake sits at the bottom, same as the ball game. */
-function screenDirToWorld(role: SnakeRole, dir: SnakeDir): SnakeDir {
-  if (role === 'parent') return dir;
-  if (dir === 'up') return 'down';
-  if (dir === 'down') return 'up';
+/** Both phones share one court direction. Each player only steers their own snake. */
+function screenDirToWorld(_role: SnakeRole, dir: SnakeDir): SnakeDir {
   return dir;
 }
 
@@ -47,9 +45,8 @@ function worldDirToScreen(role: SnakeRole, dir: SnakeDir): SnakeDir {
   return screenDirToWorld(role, dir);
 }
 
-function viewCell(role: SnakeRole, cell: SnakeCell): SnakeCell {
-  if (role === 'parent') return cell;
-  return { x: cell.x, y: SNAKE_ROWS - 1 - cell.y };
+function viewCell(_role: SnakeRole, cell: SnakeCell): SnakeCell {
+  return cell;
 }
 
 /** Same orange layers as the in-court ball (`#FAD733` / `#F8A313` / `#FC850E`). */

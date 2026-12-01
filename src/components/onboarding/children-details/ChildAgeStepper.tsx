@@ -28,13 +28,15 @@ function MiniStepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-7 w-7 items-center justify-center rounded-full bg-white/5 p-2 outline outline-[0.75px] outline-offset-[-0.75px] transition ${
-        disabled
-          ? 'outline-v03-green-400 opacity-50'
-          : 'outline-v03-green-100'
-      }`}
+      className="relative flex h-[clamp(44px,6.2dvh,52px)] w-[clamp(44px,6.2dvh,52px)] -m-[calc((clamp(44px,6.2dvh,52px)-28px)/2)] items-center justify-center border-0 bg-transparent p-0"
     >
-      {children}
+      <span
+        className={`flex h-7 w-7 items-center justify-center rounded-full bg-white/5 outline outline-[0.75px] outline-offset-[-0.75px] ${
+          disabled ? 'outline-v03-green-400 opacity-50' : 'outline-v03-green-100'
+        }`}
+      >
+        {children}
+      </span>
     </button>
   );
 }

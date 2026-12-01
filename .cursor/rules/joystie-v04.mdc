@@ -1,0 +1,100 @@
+---
+alwaysApply: true
+---
+
+# Joystie v0.4 — agent settings
+
+v0.3 is done. New product work follows this file. Do not change app code unless the user asks for an implementation task.
+
+## Project
+
+- **Repo:** `POC-Joystie` (Next.js 13 App Router, Firebase, Cloud Run screenshot OCR)
+- **Work in repo root** — not the user home directory
+- **Language:** Hebrew for user-facing copy and auth errors
+- **Dashes in copy:** ASCII hyphen `-` only in user-facing strings (Help, FAQ, landing, onboarding, errors, etc.)
+- **Commits / push:** only when the user asks. Before commit/push: `npm run build` and `cd functions && npm run build`
+
+## Branches
+
+| Branch | Scope |
+|--------|--------|
+| `feat/dealing` | All v0.4 product work below, except image processing |
+| `improve/graph_telemetry_service` | Image-processing accuracy and assumptions only |
+
+Do not reopen v0.3 feature branches (`feat/v03-bonding`, `feat/v03-payment-gate`, `feat/v03-design-tokens`, `feat/v03-ball-game`) for new work.
+
+## Firebase
+
+| Alias | Project |
+|-------|---------|
+| `intgr` | `joystie-poc` |
+| `prod` | `joystie-poc-prod` |
+
+## Deals (`feat/dealing`)
+
+- **Setting the deal:** parent side.
+- **Deal badge:** after the parent sets the deal, store it and create a designed deal badge to send to the child.
+- **Closing the deal:** sync the game between parent and child; the child then proceeds with the deal.
+
+## Game tune (`feat/dealing`)
+
+Carryover from v0.3: the ball starts too fast toward the child.
+
+- Serve from the **parent side** of the court.
+- Do not serve from mid-court.
+
+## Billing (`feat/dealing`)
+
+- **CardCom** real subscription charge (not a trial-only gate).
+- Cover billing edge cases and ongoing billing management.
+- Webhook stays on the Cloud Function URL, not Next.js.
+- **Subscription page:** new content and pricing packages.
+- **Manage subscription by user:** UI and backend.
+
+## Onboarding A/B (`feat/dealing`)
+
+| Variant | Bad news, good news, screen-time details |
+|---------|------------------------------------------|
+| A | Remove these screens |
+| B | Keep these screens |
+
+## WhatsApp
+
+Infra and playbook are **out of code**. Do not add WhatsApp Business API, templates, schedulers, group automation, or a playbook engine in the repo.
+
+**In code — interface only** (buttons / entry points):
+
+- End of setting the deal
+- Closing the deal
+- Dashboard
+- Landing contact
+- Contact info (dashboard): buttons to contact by WhatsApp
+
+**Out of code:**
+
+- WhatsApp infra
+- Playbook: manual group manager for the child, the parent, and Dori
+
+## Image processing
+
+- Branch: `improve/graph_telemetry_service`
+- Improve accuracy and the assumptions the processor makes
+- Keep the Cloud Run screenshot flow
+
+## UI
+
+- Figma preview chrome (iPhone and Android status bars and home indicators) is preview-only. Do not render it or pad the 375×812 artboard to mimic it.
+- `env(safe-area-inset-*)` is for real device notches only.
+- Short viewports: `scaleMode="scroll"` and vertical scroll. See `.cursor/rules/v03-small-viewports.mdc` and `.cursor/rules/funnel-layout.mdc` (layout token names stay `v03-*`).
+- Disappointed Dori (`dori-disappointed.webp`) is always inside `BallGameSliderCard`. Do not place that asset alone on a full-screen background.
+
+## Not in the product
+
+PayPlus, FCM, push notifications, and SMS are not used. Do not add them, suggest them, or treat them as a fallback.
+
+## Non-goals (unless the user asks)
+
+- WhatsApp infra or playbook in code
+- WhatsApp Business API
+- Figma status bars and home indicators
+- Proactive commits or unsolicited long docs

@@ -17,7 +17,7 @@ export function ChildGenderPicker({ value, onChange }: ChildGenderPickerProps) {
   return (
     <div
       dir="ltr"
-      className="flex w-full min-w-0 flex-row items-center gap-1.5 overflow-hidden rounded-[68px] bg-white/5 p-1.5 outline outline-1 outline-white/20 outline-offset-[-1px]"
+      className="flex w-full min-w-0 flex-row items-center gap-1.5 overflow-visible rounded-[68px] bg-white/5 p-1.5 outline outline-1 outline-white/20 outline-offset-[-1px]"
       role="radiogroup"
       aria-label="מין"
     >
@@ -30,13 +30,17 @@ export function ChildGenderPicker({ value, onChange }: ChildGenderPickerProps) {
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(option.id)}
-            className={`flex h-[33px] min-w-0 flex-1 basis-0 items-center justify-center rounded-[31px] px-2 text-center font-simpler text-[14px] leading-normal tracking-[-0.28px] transition ${
-              selected
-                ? 'bg-v03-green-100 font-bold text-v03-green-900'
-                : 'font-normal text-[#88A49D]'
+            className={`relative flex min-h-[44px] -my-[5.5px] min-w-0 flex-1 basis-0 items-center justify-center rounded-[31px] px-2 text-center font-simpler text-[14px] leading-normal tracking-[-0.28px] ${
+              selected ? 'font-bold text-v03-green-900' : 'font-normal text-[#88A49D]'
             }`}
           >
-            {option.label}
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-x-0 top-1/2 h-[33px] -translate-y-1/2 rounded-[31px] ${
+                selected ? 'bg-v03-green-100' : ''
+              }`}
+            />
+            <span className="relative">{option.label}</span>
           </button>
         );
       })}

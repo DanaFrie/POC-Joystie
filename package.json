@@ -9,6 +9,7 @@
     "dev:sync": "powershell -ExecutionPolicy Bypass -File ./scripts/sync-secrets-to-env.ps1 && npm run dev",
     "sync-secrets": "powershell -ExecutionPolicy Bypass -File ./scripts/sync-secrets-to-env.ps1",
     "delete-secrets": "powershell -ExecutionPolicy Bypass -File ./scripts/delete-apphosting-secrets.ps1",
+    "prebuild": "node scripts/check-public-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

@@ -24,9 +24,9 @@ export const CHILD_ONBOARDING_ASSETS = {
   /** Ball-game miss — Figma 13234:17844 */
   doriDisappointed: '/onboarding/child/dori-disappointed.webp',
   /** Post mission-1 win — confetti celebration. */
-  doriConfettiCelebrate: '/onboarding/child/dori-confeti-celebrate.mp4',
+  doriConfettiCelebrate: '/onboarding/child/dori-confetti-celebrate.mp4',
   doriHappy: '/onboarding/child/dori-happy.webp',
-  doriNotebookClose: '/onboarding/child/dori-notebook-close.webp',
+  doriNotebookClose: '/dashboard/dori/notebook-close.webp',
   doriNotebookOpen: '/onboarding/child/dori-notebook-open.webp',
   doriMoneySit: '/onboarding/child/dori-money-sit.webp',
   doriRunToCastle: '/onboarding/child/dori-run-to-castle.mp4?v=2',
@@ -42,11 +42,11 @@ export const CHILD_ONBOARDING_ASSETS = {
   /** Mission 3 — default share result when skipping selfie (girl). */
   defaultSelfieGirl: '/onboarding/child/default-selfie-girl.webp',
   /** Castle change celebration — Figma 13702:9497 + confetti overlay. */
-  confettiPurple: '/onboarding/child/confeti-purple.gif',
+  confettiPurple: '/onboarding/child/confetti-purple.gif',
   /** Castle change celebration — Figma 13702:9497 */
-  confettiRed: '/onboarding/child/conffeti_red.gif',
-  castleChangeConfirmIcon: '/onboarding/child/V-icon.png',
-  castleChangeDeclineIcon: '/onboarding/child/X-icon.png',
+  confettiRed: '/onboarding/child/confetti-red.gif',
+  castleChangeConfirmIcon: '/onboarding/child/confirm.webp',
+  castleChangeDeclineIcon: '/onboarding/child/decline.webp',
   /** Share / printed agreement — Figma 14283:17062 checkmark. */
   shareChangeCheck: '/onboarding/child/share-change-check.svg',
 } as const;

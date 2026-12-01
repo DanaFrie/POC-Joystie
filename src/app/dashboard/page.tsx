@@ -244,7 +244,7 @@ function DashboardPageContent() {
         const userId = await getCurrentUserIdAsync();
         if (!userId) {
           const base = typeof window !== 'undefined' ? window.location.origin : '';
-          setChildShareUrl(`${base}/dashboard/child`);
+          setChildShareUrl(`${base}/wallet`);
           return;
         }
 
@@ -259,7 +259,7 @@ function DashboardPageContent() {
       } catch (urlError) {
         logger.error('Error generating URLs:', urlError);
         const base = typeof window !== 'undefined' ? window.location.origin : '';
-        setChildShareUrl(`${base}/dashboard/child`);
+        setChildShareUrl(`${base}/wallet`);
       }
     };
 

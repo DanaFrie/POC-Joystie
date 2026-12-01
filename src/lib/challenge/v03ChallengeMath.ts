@@ -15,6 +15,33 @@ export type V03ChallengeSetupValues = {
   estimatedDailyHours: number;
 };
 
+/**
+ * Deal week starts on Sunday.
+ * After Saturday 20:00 the start is the Sunday after the coming one.
+ */
+export function nextDealStartSunday(now: Date = new Date()): Date {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const day = start.getDay();
+  let add = (7 - day) % 7;
+  if (day === 6 && now.getHours() >= 20) add = 8;
+  start.setDate(start.getDate() + add);
+  return start;
+}
+
+/** Saturdays on which redeem has opened since the deal's start Sunday. */
+export function redeemSaturdaysSinceStart(startDate: Date, now: Date = new Date()): number {
+  const firstSaturday = new Date(startDate);
+  firstSaturday.setHours(0, 0, 0, 0);
+  const toSaturday = (6 - firstSaturday.getDay() + 7) % 7;
+  firstSaturday.setDate(firstSaturday.getDate() + toSaturday);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  if (today.getTime() < firstSaturday.getTime()) return 0;
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  return Math.floor((today.getTime() - firstSaturday.getTime()) / weekMs) + 1;
+}
+
 /** Challenge starts the calendar day after setup. */
 export function challengeStartDateFromSetup(setupDate: Date = new Date()): Date {
   const start = new Date(setupDate);

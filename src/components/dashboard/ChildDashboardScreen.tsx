@@ -2,19 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import nextDynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { DashboardFigmaBackground } from '@/components/dashboard/DashboardFigmaBackground';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
 import { DashboardHeaderMenu } from '@/components/dashboard/DashboardHeaderMenu';
 import { DashboardEnter } from '@/components/dashboard/DashboardEnter';
 import { formatCountdown } from '@/components/dashboard/DashboardScreenTimeRing';
 import { DashboardSavingsCard } from '@/components/dashboard/DashboardSavingsCard';
-import { DashboardWeekTracker } from '@/components/dashboard/DashboardWeekTracker';
 import { DashboardQuickActions } from '@/components/dashboard/DashboardQuickActions';
 import {
   DashboardContractImageCard,
 } from '@/components/dashboard/DashboardQuickActionCards';
 import { ChildDashboardNonPaidOverlay } from '@/components/dashboard/ChildDashboardNonPaidOverlay';
-import type { ChildChallengeSetupResult } from '@/components/dashboard/challenge/ChildChallengeSetupOverlay';
 import type { ChildRedemptionFlowResult } from '@/components/dashboard/challenge/ChildRedemptionOverlay';
 
 import {
@@ -23,44 +22,29 @@ import {
   DashboardChildGreeting,
   DashboardChildStartCta,
   DashboardChildWeeklyScreenTimeCard,
-  DashboardConversionBar,
 } from '@/components/dashboard/DashboardChildSections';
 import { CHILD_DASHBOARD_LAYOUT } from '@/constants/child-dashboard-layout';
 import { PARENT_DASHBOARD_COLORS } from '@/constants/parent-dashboard-layout';
 import {
-  persistChildChallengeAccept,
   persistChildRedemptionUpload,
 } from '@/lib/challenge/v03ChallengeFirestore';
 import {
-  canOpenChildChallengeSetup,
   canOpenChildRedemption,
   deriveHourlyRate,
   deriveWeeklyBudget,
   getRedemptionCountdownTarget,
-  isChildDealSetupComplete,
-  isParentChallengeSet,
   isV03DealLive,
   parentLabelFromGender,
   parentWalletGateHeadline,
 } from '@/lib/challenge/v03DashboardChallenge';
 import {
-  redemptionOpenDateFromStart,
   remainingOnCard,
 } from '@/lib/challenge/v03ChallengeMath';
 import type { DashboardState, WeekDay } from '@/types/dashboard';
-import { formatNumber } from '@/utils/formatting';
 import { getChildShareCardAccess } from '@/lib/api/shareCard';
-import { areAllDaysChecked } from '@/lib/onboarding/changeDayChecks';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
-const ChildChallengeSetupOverlay = nextDynamic(
-  () =>
-    import('@/components/dashboard/challenge/ChildChallengeSetupOverlay').then((m) => ({
-      default: m.ChildChallengeSetupOverlay,
-    })),
-  { ssr: false }
-);
 const ChildRedemptionOverlay = nextDynamic(
   () =>
     import('@/components/dashboard/challenge/ChildRedemptionOverlay').then((m) => ({
@@ -134,6 +118,7 @@ export function ChildDashboardScreen({
   accessMode: _accessMode,
   dashboardToken = null,
 }: ChildDashboardScreenProps) {
+  const router = useRouter();
   const childName = dashboardData.child.name || PLACEHOLDER_CHILD.name;
   const comeBackVerb = dashboardData.child.gender === 'girl' ? 'חזרי' : 'חזור';
   const parentGender = resolveParentGender(dashboardData.parent.gender);
@@ -143,12 +128,8 @@ export function ChildDashboardScreen({
 
   const { challenge, challengeNotStarted } = dashboardData;
   const [gateVisible, setGateVisible] = useState(false);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [redemptionOpenOverlay, setRedemptionOpenOverlay] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [comboEnabled, setComboEnabled] = useState(() =>
-    areAllDaysChecked(dashboardData.child.changeDayChecks?.[0])
-  );
   const [contractImageOpen, setContractImageOpen] = useState(false);
   const [contractImageUrl, setContractImageUrl] = useState<string | null>(null);
 
@@ -156,16 +137,8 @@ export function ChildDashboardScreen({
 
   const weeklyBudget = deriveWeeklyBudget(challenge);
   const hourlyRate = deriveHourlyRate(challenge);
-  const redemptionWeekdayLabel = useMemo(() => {
-    if (!challenge.startDate) return undefined;
-    return redemptionOpenDateFromStart(new Date(challenge.startDate))
-      .toLocaleDateString('he-IL', { weekday: 'long' })
-      .replace(/^יום\s+/, '');
-  }, [challenge.startDate]);
-  const childDealComplete = isChildDealSetupComplete(challenge);
-  const parentChallengeSet = isParentChallengeSet(challenge, noChallengeExists);
   const dealLive = isV03DealLive(challengeEnabled, challenge, challengeNotStarted);
-  const parentDealPending = challengeEnabled && parentChallengeSet && !childDealComplete;
+  const parentDealPending = false;
   const redemptionOpen =
     dashboardData.weeklyUpload?.status !== 'approved' &&
     canOpenChildRedemption(challengeEnabled, challenge, null, new Date(now));
@@ -180,16 +153,7 @@ export function ChildDashboardScreen({
           ? 'running'
           : 'betweenDeals';
 
-  const ctaEnabled =
-    phase === 'redeem' ||
-    (challengeEnabled &&
-      parentChallengeSet &&
-      canOpenChildChallengeSetup(
-        challengeEnabled,
-        challenge,
-        noChallengeExists,
-        challengeNotStarted
-      ));
+  const ctaEnabled = phase === 'redeem';
 
   const countdownStart = challenge.startDate ? new Date(challenge.startDate) : null;
   const countdownTarget = getRedemptionCountdownTarget(challenge.startDate);
@@ -212,26 +176,15 @@ export function ChildDashboardScreen({
     !parentDealPending &&
     (lastEarned > 0 || weekMinutes.some((minutes) => minutes > 0));
 
-  const cardBalance = beforePayment
-    ? 0
-    : phase === 'running' || phase === 'redeem'
-      ? weeklyBudget
-      : lastEarned;
-
-  const conversionMoneyLabel = useMemo(
-    () => `המרה ל-₪${formatNumber(hourlyRate || 0, 0)}`,
-    [hourlyRate]
-  );
+  const keptMoney =
+    (dashboardData.child.cashBalance ?? 0) + (dashboardData.child.earnsBalance ?? 0);
+  const cardBalance = keptMoney;
 
   useEffect(() => {
     if (!showCountdown) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [showCountdown]);
-
-  useEffect(() => {
-    if (parentDealPending) setSetupOpen(true);
-  }, [parentDealPending]);
 
   useEffect(() => {
     ensurePwaInstallListener();
@@ -245,29 +198,10 @@ export function ChildDashboardScreen({
     if (!ctaEnabled) return;
 
     if (redemptionOpen) {
-      setRedemptionOpenOverlay(true);
-      return;
-    }
-    if (
-      canOpenChildChallengeSetup(
-        challengeEnabled,
-        challenge,
-        noChallengeExists,
-        challengeNotStarted
-      )
-    ) {
-      setSetupOpen(true);
+      const query = dashboardToken ? `?token=${encodeURIComponent(dashboardToken)}` : '';
+      router.push(`/child/deal-redeem${query}`);
     }
   };
-
-  const handleSetupSubmit = useCallback(
-    async (result: ChildChallengeSetupResult) => {
-      if (!dashboardData.parent.id) return;
-      await persistChildChallengeAccept(dashboardData.parent.id, result);
-      await onRefresh();
-    },
-    [dashboardData.parent.id, onRefresh]
-  );
 
   const handleRedemptionAwaitParent = useCallback(
     async (result: ChildRedemptionFlowResult) => {
@@ -286,16 +220,7 @@ export function ChildDashboardScreen({
     [onRefresh]
   );
 
-  const handleActiveChecksChange = useCallback((checked: boolean[]) => {
-    setComboEnabled(areAllDaysChecked(checked));
-  }, []);
-
   const handleCardClick = () => {
-    if (beforePayment) setGateVisible(true);
-  };
-
-  const handleComboClick = () => {
-    if (!comboEnabled) return;
     if (beforePayment) setGateVisible(true);
   };
 
@@ -377,7 +302,7 @@ export function ChildDashboardScreen({
       <DashboardEnter variant="fade" index={0} className="pointer-events-none absolute inset-x-0 top-0 z-20">
         <div className="pointer-events-auto">
           <DashboardTopBar
-            balance={weeklyEarned}
+            balance={dealLive ? weeklyBudget : 0}
             walletSide="end"
             menuSlot={<DashboardHeaderMenu variant="child" />}
           />
@@ -475,30 +400,7 @@ export function ChildDashboardScreen({
                 />
               </DashboardEnter>
 
-              <DashboardEnter index={5} className="flex w-full flex-col items-center gap-2">
-                <DashboardWeekTracker
-                  week={dashboardData.week}
-                  childName={childName}
-                  childId={dashboardData.child.id}
-                  parentId={dashboardData.parent.id}
-                  changes={dashboardData.child.changes}
-                  changeDayChecks={dashboardData.child.changeDayChecks}
-                  readOnly
-                  titleVariant="child"
-                  showCurrentDayDot
-                  onActiveChecksChange={handleActiveChecksChange}
-                />
-                <DashboardConversionBar
-                  savedMinutes={0}
-                  balance={hourlyRate || weeklyEarned}
-                  moneyLabel={conversionMoneyLabel}
-                  mode="combo"
-                  comboEnabled={comboEnabled}
-                  onComboClick={handleComboClick}
-                />
-              </DashboardEnter>
-
-              <DashboardEnter index={6} className="w-full">
+              <DashboardEnter index={5} className="w-full">
                 <DashboardQuickActions
                   variant="child"
                   childName={childName}
@@ -517,19 +419,6 @@ export function ChildDashboardScreen({
         headline={gateHeadline}
         onDismiss={() => setGateVisible(false)}
       />
-
-      {setupOpen ? (
-        <ChildChallengeSetupOverlay
-          visible
-          childName={childName}
-          parentLabel={parentLabel}
-          childGender={dashboardData.child.gender || PLACEHOLDER_CHILD.gender}
-          weeklyBudget={weeklyBudget}
-          hourlyRate={hourlyRate}
-          redemptionWeekdayLabel={redemptionWeekdayLabel}
-          onClose={() => setSetupOpen(false)}
-          onSubmit={handleSetupSubmit}
-        />      ) : null}
 
       {redemptionOpenOverlay ? (
         <ChildRedemptionOverlay

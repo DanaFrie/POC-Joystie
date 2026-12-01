@@ -33,7 +33,9 @@
 
   <h1 class="hero-title">הזנת אמצעי תשלום</h1>
   <h1 class="hero-title-cardcom" data-bind="text: lph1"></h1>
+  <!-- ko if: summaryTotal == 0 -->
   <p class="hero-sub">הכרטיס יחוייב רק לאחר השלמת 30 ימי ניסיון בחינם</p>
+  <!-- /ko -->
 
   <!-- HtmlComments (סכום לחיוב / disclaimer) — keep bind, force-hidden -->
   <div class="blockDetails joy-hide-html-comments" data-bind="visible : labels.HtmlComments" style="display:none !important;">
@@ -256,7 +258,9 @@
           <input type="button" value="אישור"
                  role="button" data-bind="click: sendData, hide: hideCreditCardInputs, enable: !loadMode()" />
         </div>
+        <!-- ko if: summaryTotal == 0 -->
         <p class="cta-hint">נזכיר לכם יומיים לפני שתקופת הניסיון נגמרת</p>
+        <!-- /ko -->
         <div data-bind="visible:showCancelURL" class="homeLink">
           <a href="#" data-bind="attr: { href : cancelURL }, visible: showCancelURL">
             <span data-bind="text: labels.LinkBackToSite"></span>

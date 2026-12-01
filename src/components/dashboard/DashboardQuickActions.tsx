@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { FileCheck2, Home, Share2, Smartphone } from 'lucide-react';
+import { BadgeCheck, FileCheck2, Home, Share2, Smartphone } from 'lucide-react';
 import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
 import { CHILD_DASHBOARD_ASSETS } from '@/constants/child-dashboard-layout';
 
@@ -15,6 +15,8 @@ type DashboardQuickActionsProps = {
   onCopyWalletLink?: () => Promise<boolean> | boolean;
   onShareContract?: () => void;
   onViewContract?: () => void;
+  /** Opens the stored deal badge. Omitted when there is no active deal badge. */
+  onViewDealBadge?: () => void;
   /** Return true to mark DSM tick on the tile. */
   onAddToHome?: () => Promise<boolean> | boolean;
   variant?: 'parent' | 'child';
@@ -77,6 +79,7 @@ export function DashboardQuickActions({
   onCopyWalletLink,
   onShareContract,
   onViewContract,
+  onViewDealBadge,
   onAddToHome,
   variant = 'parent',
   parentLabel = 'אמא',
@@ -177,6 +180,13 @@ export function DashboardQuickActions({
           onClick={onViewContract}
           icon={<FileCheck2 size={24} strokeWidth={1.5} aria-hidden />}
         />
+        {onViewDealBadge ? (
+          <QuickActionCard
+            label={`צפייה בתג הדיל עם ${name}`}
+            onClick={onViewDealBadge}
+            icon={<BadgeCheck size={24} strokeWidth={1.5} aria-hidden />}
+          />
+        ) : null}
         <QuickActionCard
           label="הוספת ג׳ויסטי למסך הבית"
           onClick={() => void handleHome()}

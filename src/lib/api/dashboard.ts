@@ -126,6 +126,7 @@ function transformChallenge(firestoreChallenge: FirestoreChallenge): Challenge {
     startDate: firestoreChallenge.startDate,
     challengeDays: firestoreChallenge.challengeDays,
     isActive: firestoreChallenge.isActive,
+    badgeStoragePath: firestoreChallenge.badge?.storagePath,
   };
 }
 
@@ -516,6 +517,8 @@ function buildBootstrapDashboardState(
       changes: child.changes,
       changeDayChecks: changeDayChecksToMatrix(child.changeDayChecks),
       baselineDailyMinutes: child.baselineDailyMinutes,
+      cashBalance: child.cashBalance ?? 0,
+      earnsBalance: child.earnsBalance ?? 0,
       ...resolveChildShareCardFields(child),
     },
     challenge: {
@@ -552,8 +555,11 @@ function buildBootstrapDashboardState(
  * Get complete dashboard data for a user
  */
 export async function getDashboardData(parentId: string, useCache: boolean = true): Promise<DashboardState | null> {
+  const { promoteScheduledDeal } = await import('@/lib/challenge/v03ChallengeFirestore');
+  // TODO(code-review): scheduled-deal handoff runs here, on dashboard load. See promoteScheduledDeal.
+  const promoted = await promoteScheduledDeal(parentId);
   // Check cache first
-  if (useCache) {
+  if (useCache && !promoted) {
     const cached = dataCache.get<DashboardState>(cacheKeys.dashboard(parentId));
     if (cached) {
       return cached;
@@ -634,6 +640,8 @@ export async function getDashboardData(parentId: string, useCache: boolean = tru
         changes: child.changes,
         changeDayChecks: changeDayChecksToMatrix(child.changeDayChecks),
         baselineDailyMinutes: child.baselineDailyMinutes,
+        cashBalance: child.cashBalance ?? 0,
+        earnsBalance: child.earnsBalance ?? 0,
         ...resolveChildShareCardFields(child),
       },
       challenge: challengeData,

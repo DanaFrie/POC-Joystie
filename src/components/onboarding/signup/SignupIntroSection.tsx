@@ -84,8 +84,8 @@ export function SignupIntroSection({
   oauthLoading = null,
 }: SignupIntroSectionProps) {
   return (
-    <div className="flex w-full flex-col items-stretch gap-4 v03-funnel-enter-1">
-      <div className="flex w-full flex-col items-stretch gap-4">
+    <div className="flex w-full flex-col items-stretch gap-4">
+      <div className="v03-funnel-enter-0 flex w-full flex-col items-stretch gap-4">
         <div className="flex w-full flex-col items-end">
           <div className="flex w-full flex-col items-end gap-1 self-stretch">
             <h1 className="w-full text-center font-simpler text-[30px] font-extrabold leading-[1.1] tracking-[-0.9px] text-white">
@@ -98,8 +98,9 @@ export function SignupIntroSection({
         </div>
 
         <SignupPricingCue />
+      </div>
 
-        <div className="flex w-full flex-col items-stretch gap-3">
+        <div className="v03-funnel-enter-1 flex w-full flex-col items-stretch gap-3">
           <OAuthButton
             label={oauthLoading === 'google' ? 'מתחבר...' : 'המשך עם Google'}
             icon={<GoogleIcon />}
@@ -117,7 +118,6 @@ export function SignupIntroSection({
             }
           />
         </div>
-      </div>
     </div>
   );
 }

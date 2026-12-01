@@ -45,9 +45,7 @@ export function isV03DealLive(
 ): boolean {
   if (!challengeEnabled) return false;
   if (!challenge.isActive) return false;
-  // Deal values (card / conversion / countdown) go live once the child confirms —
-  // even if the calendar start date is still in the future.
-  if (!isChildDealSetupComplete(challenge)) return false;
+  if (!isChallengeStarted(challenge)) return false;
   return deriveWeeklyBudget(challenge) > 0;
 }
 
@@ -94,6 +92,35 @@ export function canOpenChildRedemption(
 export function getRedemptionCountdownTarget(startDateIso?: string): Date | null {
   if (!startDateIso) return null;
   return redemptionOpenDateFromStart(new Date(startDateIso));
+}
+
+/**
+ * Saturday 20:00 that opens this deal's countdown.
+ * Stored start is Sunday 00:00, so the clock opens the evening before.
+ * A later start (not the first Saturday) opens on that later Saturday at 20:00.
+ */
+export function dealCountdownOpensAt(startDateIso?: string): Date | null {
+  if (!startDateIso) return null;
+  const start = new Date(startDateIso);
+  if (Number.isNaN(start.getTime())) return null;
+  const opens = new Date(start);
+  opens.setHours(20, 0, 0, 0);
+  const daysBackToSaturday = (opens.getDay() + 1) % 7;
+  opens.setDate(opens.getDate() - daysBackToSaturday);
+  return opens;
+}
+
+/**
+ * Parent "ספירה לאחור" — remaining time during the deal.
+ * Before Saturday 20:00 the card shows the waiting line instead of a clock.
+ */
+export function getActiveDealCountdownTarget(
+  startDateIso?: string,
+  now: Date = new Date()
+): Date | null {
+  const opens = dealCountdownOpensAt(startDateIso);
+  if (!opens || now.getTime() < opens.getTime()) return null;
+  return getRedemptionCountdownTarget(startDateIso);
 }
 
 export function estimatedDailyHoursFromDashboard(data: DashboardState): number {

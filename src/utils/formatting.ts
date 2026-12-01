@@ -22,6 +22,7 @@ function snapHoursLabel(hours: number): number {
 
 /**
  * Hebrew hours noun — 1=שעה, 2=שעתיים, 3+=N שעות (½ / 1½ kept for onboarding).
+ * Numeric form keeps `N שעות` for inline copy; use `HebrewHoursValue` for boxed RTL UI.
  */
 export function formatHebrewHoursLabel(hours: number): string {
   const n = snapHoursLabel(hours);
@@ -30,6 +31,12 @@ export function formatHebrewHoursLabel(hours: number): string {
   if (n === 0.5) return 'חצי שעה';
   if (n === 1.5) return 'שעה וחצי';
   return `${formatNumber(hours)} שעות`;
+}
+
+/** True when the label is a bare noun (no leading number). */
+export function isHebrewHoursBareNoun(hours: number): boolean {
+  const n = snapHoursLabel(hours);
+  return n === 1 || n === 2 || n === 0.5 || n === 1.5;
 }
 
 /** Format daily screen time goal (in hours) for display: "שעה" | "שעתיים" | "X שעות" */

@@ -30,6 +30,9 @@ function getFirebaseConfig() {
         case 'NEXT_PUBLIC_FIREBASE_PROJECT_ID':
           value = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
           break;
+        case 'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET':
+          value = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+          break;
         case 'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID':
           value = process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID;
           break;
@@ -58,6 +61,9 @@ function getFirebaseConfig() {
           break;
         case 'NEXT_PUBLIC_FIREBASE_PROJECT_ID':
           value = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+          break;
+        case 'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET':
+          value = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
           break;
         case 'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID':
           value = process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID;
@@ -111,10 +117,14 @@ function getFirebaseConfig() {
     getEnv('NEXT_PUBLIC_FIREBASE_DATABASE_URL') ||
     (projectId ? `https://${projectId}-default-rtdb.firebaseio.com` : '');
   const measurementId = getEnv('NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID');
+  const storageBucket =
+    getEnv('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET') ||
+    (projectId ? `${projectId}.firebasestorage.app` : '');
   const config = {
     apiKey: getEnv('NEXT_PUBLIC_FIREBASE_API_KEY'),
     authDomain: getEnv('NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN'),
     projectId,
+    storageBucket,
     messagingSenderId: getEnv('NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
     appId: getEnv('NEXT_PUBLIC_FIREBASE_APP_ID'),
     databaseURL,
@@ -236,6 +246,11 @@ async function initializeFirebase(): Promise<void> {
         app = initializeApp(config);
       } else {
         app = getApps()[0];
+        // Hot reload keeps the first app. Storage throws no-default-bucket
+        // when that instance was created before storageBucket existed.
+        if (config.storageBucket && !app.options.storageBucket) {
+          (app.options as { storageBucket?: string }).storageBucket = config.storageBucket;
+        }
       }
 
       // Initialize services

@@ -1,5 +1,5 @@
 /**
- * Onboarding & signup funnel assets — `public/onboarding/` + `public/signup/`.
+ * Onboarding and signup funnel assets — `public/onboarding/`.
  * Figma refs: node 12703:42224 et al. (see onboardingFigmaLinks).
  */
 import {
@@ -60,15 +60,21 @@ export const ONBOARDING_FUNNEL_LOGIN_LEFT_PX = 108;
 /** Landing copy block — Figma 12703:41514 @ top 402 on 375×812 */
 export const ONBOARDING_LANDING_COPY_TOP_PX = 402;
 
-/** Landing logo glow / wordmark — Figma 12703:41507 / 41508 */
+/** Landing logo glow / wordmark */
 export const ONBOARDING_LANDING_LOGO_GLOW_TOP_PX = 114;
 export const ONBOARDING_LANDING_LOGO_TOP_PX = 152.53;
+
+/** Intro carousel phones — Figma screens 889 / 895 / 888. */
+export const ONBOARDING_INTRO_PHONE_IMAGES = {
+  wallet: '/onboarding/landing/intro-phone-wallet.webp',
+  savings: '/onboarding/landing/intro-phone-savings.webp',
+  whatsapp: '/onboarding/landing/intro-phone-whatsapp.webp',
+} as const;
 
 /** `/onboarding/parent` — role picker */
 export const ONBOARDING_PARENT_IMAGES = {
   mother: '/onboarding/parent/parent-mother.webp',
   father: '/onboarding/parent/parent-father.webp',
-  onboardingCompletion: '/onboarding/parent/onboarding-completion.webp',
 } as const;
 
 export const ONBOARDING_PARENT_SUBSCRIPTION_HERO_IMAGE =
@@ -85,7 +91,6 @@ export const ONBOARDING_SCREEN_TIME_HERO_IMAGE =
 
 /** Reveal flow heroes */
 export const ONBOARDING_NEWS_HERO_IMAGE = '/onboarding/reveal/news.webp' as const;
-export const ONBOARDING_NEWS_HERO_FALLBACK = '/time-coin.png' as const;
 export const ONBOARDING_BAD_NEWS_HERO_IMAGE =
   '/onboarding/reveal/bad-news.webp' as const;
 export const ONBOARDING_BAD_NEWS_HERO_FALLBACK = '/onboarding/reveal/news.webp' as const;
@@ -94,29 +99,29 @@ export const ONBOARDING_JOYSTIE_ICON = BRAND_ICON_SRC;
 export const ONBOARDING_FAMILY_LINK_ICON = BRAND_FAMILY_LINK_ICON_SRC;
 
 /** `/onboarding/parent` signup form hero */
-export const ONBOARDING_SIGNUP_HERO_IMAGE = '/signup/hero/box-mountain.webp' as const;
+export const ONBOARDING_SIGNUP_HERO_IMAGE = '/onboarding/signup/hero.webp' as const;
 
-export const SIGNUP_GOOGLE_ICON = '/signup/oauth/google-icon.png' as const;
-export const SIGNUP_APPLE_ICON = '/signup/oauth/apple-icon.png' as const;
+export const SIGNUP_GOOGLE_ICON = '/onboarding/signup/oauth/google.png' as const;
+export const SIGNUP_APPLE_ICON = '/onboarding/signup/oauth/apple.png' as const;
 
 /** Post-signup «איך זה עובד» journey */
-export const SIGNUP_JOURNEY_STEP2_IMAGE = '/signup/journey/ball-game.webp' as const;
-export const SIGNUP_JOURNEY_STEP3_IMAGE = '/signup/journey/agreements.webp' as const;
+export const SIGNUP_JOURNEY_STEP2_IMAGE = '/onboarding/signup/journey/ball-game.webp' as const;
+export const SIGNUP_JOURNEY_STEP3_IMAGE = '/onboarding/signup/journey/agreement.webp' as const;
 
 export const SIGNUP_CHILD_INVITE_HERO_IMAGE =
-  '/signup/child-invite/hero.webp' as const;
+  '/onboarding/signup/invite/hero.webp' as const;
 
 export const SIGNUP_INVITE_WHATSAPP_ICON =
-  '/signup/child-invite/whatsapp.png' as const;
+  '/onboarding/signup/invite/whatsapp.png' as const;
 
 export const SIGNUP_CHILD_INVITE_WAITING_LOGO =
-  '/signup/child-invite/waiting-logo.gif' as const;
+  '/onboarding/signup/invite/waiting.gif' as const;
 
 export const SIGNUP_COMPANION_IMAGES = [
-  '/signup/journey/companion-1.webp',
-  '/signup/journey/companion-2.webp',
-  '/signup/journey/companion-3.webp',
-  '/signup/journey/companion-4.webp',
+  '/onboarding/signup/journey/companion-1.webp',
+  '/onboarding/signup/journey/companion-2.webp',
+  '/onboarding/signup/journey/companion-3.webp',
+  '/onboarding/signup/journey/companion-4.webp',
 ] as const;
 
 /** Landing kingdom transition — Figma 13411 ellipses on 375×812 */
@@ -141,35 +146,3 @@ export const ONBOARDING_ELLIPSE_388 = {
 
 /** `/onboarding` landing kingdom */
 export const ONBOARDING_KINGDOM_SRC = '/onboarding/landing/kingdom.webp' as const;
-
-/** MCP asset URLs — refresh from get_design_context(12703:42224) */
-export const onboardingFigmaAssets = {
-  gridHori: {
-    url: 'https://www.figma.com/api/mcp/asset/28f37624-e6ea-4bd2-b165-5887221c6f67',
-    nodeId: '12742:8556',
-  },
-  gridVert: {
-    url: 'https://www.figma.com/api/mcp/asset/d3a6063f-dd4f-4172-9931-c6f16b2e8c48',
-    nodeId: '12742:8577',
-  },
-  logoGlow: {
-    url: 'https://www.figma.com/api/mcp/asset/f9d80958-af16-4d17-97fe-09df859ae0d6',
-    nodeId: '12703:41507',
-  },
-  logo: {
-    url: 'https://www.figma.com/api/mcp/asset/5e2f18ae-56f8-4d92-942a-733d72284d6d',
-    nodeId: '12703:41508',
-  },
-  glow388: {
-    url: 'https://www.figma.com/api/mcp/asset/aff49acb-8f21-4dc5-b9ae-76497669fa12',
-    nodeId: '12703:41511',
-  },
-  glow387: {
-    url: 'https://www.figma.com/api/mcp/asset/ad10e76e-373c-4de6-b272-80308c0e9c15',
-    nodeId: '12703:41512',
-  },
-  bottomGlow: {
-    url: 'https://www.figma.com/api/mcp/asset/c0802c88-fa70-4a3f-a6a5-447491c85eb7',
-    nodeId: '12703:41513',
-  },
-} as const;

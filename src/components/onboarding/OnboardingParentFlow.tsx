@@ -4,12 +4,22 @@ import { useRouter } from 'next/navigation';
 import { useParentChildProgress } from '@/hooks/useParentChildProgress';
 import { usePairingResume } from '@/hooks/usePairingResume';
 import { flushSync } from 'react-dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SetStateAction,
+} from 'react';
 import { SingleChildSetupStep } from '@/components/onboarding/children-setup/SingleChildSetupStep';
 import { ScreenTimeCalculatingStep } from '@/components/onboarding/screen-time/ScreenTimeCalculatingStep';
 import { OnboardingBackButton } from '@/components/onboarding/OnboardingBackButton';
 import { useFunnelProportionalTopPx } from '@/components/ui/FunnelViewportContext';
-import { OnboardingFunnelStepSlot } from '@/components/onboarding/OnboardingFunnelStepSlot';
+import {
+  FlowScreenStage,
+  OnboardingFunnelStepSlot,
+} from '@/components/onboarding/OnboardingFunnelStepSlot';
 import { OnboardingGrid } from '@/components/onboarding/OnboardingGrid';
 import { OnboardingMintGridBackdrop } from '@/components/onboarding/OnboardingMintGridBackdrop';
 import { OnboardingRevealBleedBackground } from '@/components/onboarding/OnboardingRevealBleedBackground';
@@ -19,6 +29,9 @@ import { ParentOnboardingCompletionStep } from '@/components/onboarding/parent/P
 import type { ParentPostGamePhase } from '@/components/onboarding/parent/ParentGamePostWinFlow';
 import { ParentWelcomeWhatAwaitsStep } from '@/components/onboarding/parent/ParentWelcomeWhatAwaitsStep';
 import { ParentRoleStep } from '@/components/onboarding/parent-role/ParentRoleStep';
+import { Crossfade } from '@/components/onboarding/Crossfade';
+import { OnboardingScreenCutStep } from '@/components/onboarding/screen-cut/OnboardingScreenCutStep';
+import { OnboardingWelcomeSplashStep } from '@/components/onboarding/welcome/OnboardingWelcomeSplashStep';
 import {
   OnboardingRevealStepContent,
   type RevealFlowStep,
@@ -85,6 +98,11 @@ import {
   setOnboardingChildrenScreenTime,
   type OnboardingChildScreenTime,
 } from '@/lib/onboarding/childrenScreenTime';
+import {
+  getOnboardingChildDeviceType,
+  setOnboardingChildDeviceType,
+  type OnboardingChildDeviceType,
+} from '@/lib/onboarding/childDeviceType';
 import { setOnboardingFirstChildIndex } from '@/lib/onboarding/pickFirstChild';
 import {
   getOnboardingParentRole,
@@ -180,6 +198,8 @@ type ParentFlowStep =
   | 'role'
   | 'whatAwaits'
   | 'childSetup'
+  | 'welcomeSplash'
+  | 'screenCut'
   | 'calculating'
   | 'revealIntro'
   | 'badNews'
@@ -254,6 +274,8 @@ const ALL_FLOW_STEPS: ParentFlowStep[] = [
   'role',
   'whatAwaits',
   'childSetup',
+  'welcomeSplash',
+  'screenCut',
   'calculating',
   ...REVEAL_STEPS,
   'signupIntro',
@@ -269,6 +291,8 @@ const KIDS_COLLECTION_STEPS: ParentFlowStep[] = [
   'role',
   'whatAwaits',
   'childSetup',
+  'welcomeSplash',
+  'screenCut',
   'calculating',
   ...REVEAL_STEPS,
 ];
@@ -323,16 +347,65 @@ export function OnboardingParentFlow({
 } = {}) {
   const router = useRouter();
   const exitingToLandingRef = useRef(false);
-  const [step, setStep] = useState<ParentFlowStep>(readInitialFlowStep);
+  const [step, setStepState] = useState<ParentFlowStep>(readInitialFlowStep);
   const stepRef = useRef(step);
   stepRef.current = step;
+
+  const setStep = useCallback((update: SetStateAction<ParentFlowStep>) => {
+    const prev = stepRef.current;
+    const next = typeof update === 'function' ? update(prev) : update;
+    if (next === prev) return;
+
+    const prevIndex = ALL_FLOW_STEPS.indexOf(prev);
+    const nextIndex = ALL_FLOW_STEPS.indexOf(next);
+    const direction =
+      nextIndex !== -1 && prevIndex !== -1 && nextIndex < prevIndex ? 'back' : 'forward';
+    const light = next === 'screenCut' || REVEAL_STEPS.includes(next);
+
+    const apply = () => {
+      stepRef.current = next;
+      setStepState(next);
+      const root = document.querySelector('.v03-funnel-root');
+      if (root instanceof HTMLElement) {
+        root.style.backgroundColor = light ? '#f5f5f5' : '#092125';
+      }
+    };
+
+    const rootEl = document.documentElement;
+    rootEl.dataset.funnelDir = direction;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      rootEl.dataset.funnelMotion = 'reduce';
+    } else {
+      delete rootEl.dataset.funnelMotion;
+    }
+
+    apply();
+  }, []);
+
+  useEffect(() => {
+    const rootEl = document.documentElement;
+    rootEl.dataset.parentFlow = '1';
+    const root = document.querySelector('.v03-funnel-root');
+    if (root instanceof HTMLElement) {
+      const light =
+        stepRef.current === 'screenCut' || REVEAL_STEPS.includes(stepRef.current);
+      root.style.backgroundColor = light ? '#f5f5f5' : '#092125';
+    }
+    return () => {
+      delete rootEl.dataset.parentFlow;
+      delete rootEl.dataset.funnelVt;
+      delete rootEl.dataset.funnelDir;
+      delete rootEl.dataset.funnelMotion;
+      const funnel = document.querySelector('.v03-funnel-root');
+      if (funnel instanceof HTMLElement) funnel.style.backgroundColor = '';
+    };
+  }, []);
   const [accountCreated, setAccountCreated] = useState(() =>
     isOnboardingAccountCreated()
   );
   const [isRegistering, setIsRegistering] = useState(false);
   const oauthPopupInFlightRef = useRef(false);
   const postSignupIntroNavigatedRef = useRef(false);
-  const funnelScrollRef = useRef<HTMLDivElement>(null);
   const signupScrollRef = useRef<HTMLDivElement>(null);
   const signupFormPadTopPx = useFunnelProportionalTopPx(SIGNUP_FORM_SCROLL_PAD_TOP_PX);
   const [oauthDialogOpen, setOauthDialogOpen] = useState<'google' | 'apple' | null>(
@@ -351,6 +424,9 @@ export function OnboardingParentFlow({
     }
   );
   const [role, setRole] = useState<OnboardingParentRole | null>(null);
+  const [deviceType, setDeviceType] = useState<OnboardingChildDeviceType>(() =>
+    typeof window === 'undefined' ? 'android' : getOnboardingChildDeviceType()
+  );
   const [children, setChildren] = useState<OnboardingChildDraft[]>(() =>
     createEmptyChildren(1)
   );
@@ -1241,12 +1317,14 @@ export function OnboardingParentFlow({
       setChildren(single);
       setScreenTimes(times);
       setOnboardingChildrenScreenTime(times);
+      setOnboardingChildDeviceType(deviceType);
       trackPreSignupCta(AnalyticsEvents.PRE_SIGNUP_CHILD_SETUP, {
         child_gender: single[0]?.gender ?? 'boy',
         child_age: single[0]?.age ?? ONBOARDING_CHILD_DEFAULT_AGE,
         screen_time_hours: hours,
+        child_device: deviceType,
       });
-      setStep('calculating');
+      setStep('welcomeSplash');
     }
   };
 
@@ -1342,7 +1420,19 @@ export function OnboardingParentFlow({
         setJourneyStage((s) => (s - 1) as SignupJourneyStageIndex);
         return;
       }
+      if (!accountCreated) {
+        setStep('screenCut');
+        return;
+      }
       setStep('goodNews');
+      return;
+    }
+    if (step === 'screenCut') {
+      setStep('childSetup');
+      return;
+    }
+    if (step === 'welcomeSplash') {
+      setStep('childSetup');
       return;
     }
     if (step === 'signupWelcome') {
@@ -1417,6 +1507,8 @@ export function OnboardingParentFlow({
     !(accountCreated && step === 'signupWelcome');
 
   /** After Google/Apple auth returns — waiting layout until account persist finishes. */
+  const stageKey = oauthFinishing !== null && !accountCreated && !isRegistering ? 'oauth-finishing' : step;
+  const stage = (() => {
   if (oauthFinishing !== null && !accountCreated && !isRegistering) {
     return (
       <>
@@ -1618,30 +1710,35 @@ export function OnboardingParentFlow({
                   childName={selectedChildName}
                 />
               </FunnelStepMain>
-              {journeyStage === 2 ? (
-                <FunnelStepFooter
-                  className="v03-funnel-enter-3"
-                  blur={false}
-                  customFooter={
-                    <button
-                      type="button"
-                      onClick={handleIntroContinue}
-                      className="inline-flex h-[55px] w-full items-center justify-center rounded-[22px] bg-[var(--turquoise-200,#00FFB3)] px-[15px] py-2 font-simpler text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-v03-green-900 shadow-[2px_2px_20px_0_rgba(109,109,109,0.15)] transition hover:brightness-95"
-                    >
-                      יצאנו לדרך!
-                    </button>
-                  }
-                />
-              ) : (
-                <FunnelStepFooter
-                  className="v03-funnel-enter-3"
-                  variant="secondary"
-                  blur={false}
-                  onClick={handleIntroContinue}
-                >
-                  המשך
-                </FunnelStepFooter>
-              )}
+              <Crossfade
+                fadeKey={journeyStage === 2 ? 'depart' : 'next'}
+                className="w-full shrink-0"
+              >
+                {journeyStage === 2 ? (
+                  <FunnelStepFooter
+                    className="v03-funnel-enter-3"
+                    blur={false}
+                    customFooter={
+                      <button
+                        type="button"
+                        onClick={handleIntroContinue}
+                        className="inline-flex h-[55px] w-full items-center justify-center rounded-[22px] bg-[var(--turquoise-200,#00FFB3)] px-[15px] py-2 font-simpler text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-v03-green-900 shadow-[2px_2px_20px_0_rgba(109,109,109,0.15)] transition hover:brightness-95"
+                      >
+                        יצאנו לדרך!
+                      </button>
+                    }
+                  />
+                ) : (
+                  <FunnelStepFooter
+                    className="v03-funnel-enter-3"
+                    variant="secondary"
+                    blur={false}
+                    onClick={handleIntroContinue}
+                  >
+                    המשך
+                  </FunnelStepFooter>
+                )}
+              </Crossfade>
             </FunnelStepForeground>
           </FunnelStepRoot>
         </OnboardingFunnelStepSlot>
@@ -1775,6 +1872,66 @@ export function OnboardingParentFlow({
     );
   }
 
+  if (step === 'welcomeSplash') {
+    return (
+      <>
+        <OnboardingMintGridBackdrop showGrid mintGlow={false} />
+        <OnboardingBackButton onClick={handleBack} />
+        <OnboardingFunnelStepSlot
+          stepKey="welcomeSplash"
+          clipOverflow={false}
+          innerClassName="v03-funnel-screen-pop"
+        >
+          <FunnelStepRoot fitViewport aria-label="ברוכים הבאים לג׳ויסטי">
+            <FunnelStepForeground
+              distribution="center"
+              padTopPx={0}
+              padBottomPx={0}
+              fitViewport
+            >
+              <FunnelStepMain className="relative min-h-0 w-full flex-1">
+                <OnboardingWelcomeSplashStep onContinue={() => setStep('screenCut')} />
+              </FunnelStepMain>
+            </FunnelStepForeground>
+          </FunnelStepRoot>
+        </OnboardingFunnelStepSlot>
+      </>
+    );
+  }
+
+  if (step === 'screenCut') {
+    return (
+      <>
+        <OnboardingRevealBleedBackground />
+        <OnboardingBackButton onClick={handleBack} tone="light" />
+        <OnboardingFunnelStepSlot stepKey="screenCut" clipOverflow={false}>
+          <FunnelStepRoot fitViewport className="bg-transparent" aria-label="צמצום זמן מסך">
+            <FunnelStepForeground
+              distribution="between"
+              padTopPx={0}
+              padBottomPx={0}
+              fitViewport
+            >
+              <FunnelStepMain className="relative min-h-0 w-full flex-1 overflow-x-hidden overflow-y-hidden">
+                <OnboardingScreenCutStep />
+              </FunnelStepMain>
+              <FunnelStepFooter
+                variant="secondary"
+                blur={false}
+                onClick={() => {
+                  setJourneyStage(0);
+                  setStep('signupIntro');
+                }}
+              >
+                המשך
+              </FunnelStepFooter>
+            </FunnelStepForeground>
+          </FunnelStepRoot>
+        </OnboardingFunnelStepSlot>
+      </>
+    );
+  }
+
   if (step === 'whatAwaits') {
     return (
       <>
@@ -1841,7 +1998,6 @@ export function OnboardingParentFlow({
       age: ONBOARDING_CHILD_DEFAULT_AGE,
       gender: 'girl' as const,
     };
-    const hours = screenTimes[0]?.hours ?? DEFAULT_ONBOARDING_SCREEN_TIME_HOURS;
     const continueDisabled = !childrenDetailsComplete([child]);
 
     return (
@@ -1856,14 +2012,10 @@ export function OnboardingParentFlow({
               padBottomPx={0}
               fitViewport
             >
-              <FunnelStepMain
-                scroll
-                scrollRef={funnelScrollRef}
-                className="relative min-h-0 w-full flex-1"
-              >
+              <FunnelStepMain className="relative min-h-0 w-full flex-1 overflow-x-hidden overflow-y-hidden">
                 <SingleChildSetupStep
                   child={child}
-                  hours={hours}
+                  deviceType={deviceType}
                   nameError={childNameErrors[0]}
                   continueDisabled={continueDisabled}
                   onChildChange={(next) => {
@@ -1876,14 +2028,7 @@ export function OnboardingParentFlow({
                       },
                     ]);
                   }}
-                  onHoursChange={(nextHours) => {
-                    setScreenTimes([
-                      {
-                        name: child.name.trim(),
-                        hours: nextHours,
-                      },
-                    ]);
-                  }}
+                  onDeviceTypeChange={setDeviceType}
                   onContinue={handleParentContinue}
                 />
               </FunnelStepMain>
@@ -1895,4 +2040,7 @@ export function OnboardingParentFlow({
   }
 
   return null;
+  })();
+
+  return <FlowScreenStage stepKey={stageKey}>{stage}</FlowScreenStage>;
 }

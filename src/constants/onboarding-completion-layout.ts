@@ -39,10 +39,6 @@ export const ONBOARDING_COMPLETION = {
   },
 } as const;
 
-/** Fallback when stored share card is unavailable. */
-export const ONBOARDING_COMPLETION_IMAGE =
-  '/onboarding/parent/onboarding-completion.webp' as const;
-
 export const ONBOARDING_COMPLETION_CHECK_IMAGE =
   '/onboarding/parent/completion-check.svg' as const;
 

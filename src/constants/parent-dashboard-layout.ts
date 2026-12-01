@@ -25,22 +25,22 @@ export const PARENT_DASHBOARD_COLORS = {
 } as const;
 
 export const PARENT_DASHBOARD_ASSETS = {
-  challengeBanner: '/dashboard/dori-fly.webp',
-  doriNotepad: '/dashboard/dori-notebook-close.webp',
+  challengeBanner: '/dashboard/dori/fly.webp',
+  doriNotepad: '/dashboard/dori/notebook-close.webp',
   doriMoneySit: '/onboarding/child/dori-money-sit.webp',
-  agreementThumb: '/signup/journey/agreements.webp',
+  agreementThumb: '/onboarding/signup/journey/agreement.webp',
   completionCheck: '/onboarding/parent/completion-check.svg',
   /** Mint tick for quick-action success (copy / add-to-home). */
   quickActionTick: '/onboarding/parent/subscription-feature-check.svg',
-  quickCopy: '/dashboard/quick-actions/copy-01.svg',
-  dealInfo: '/dashboard/info.svg',
-  dealHourInfo: '/dashboard/screen-hour-info.svg',
-  timeCircle: '/dashboard/time-circle.svg',
+  quickCopy: '/dashboard/quick-actions/copy.svg',
+  dealInfo: '/dashboard/deals/info.svg',
+  dealHourInfo: '/dashboard/icons/screen-hour.svg',
+  timeCircle: '/dashboard/icons/time-circle.svg',
   /** Figma 14293:25679 — completed-deals row chevron. */
-  completedDealsChevron: '/dashboard/chevron-left.svg',
+  completedDealsChevron: '/dashboard/icons/chevron-left.svg',
   /** Figma 14293:25456 — completed-deals page back arrow (→). */
-  completedDealsBack: '/dashboard/arrow-right.svg',
-  dealEdit: '/dashboard/edit-03.svg',
+  completedDealsBack: '/dashboard/icons/arrow-right.svg',
+  dealEdit: '/dashboard/deals/edit.svg',
 } as const;
 
 export const PARENT_DASHBOARD_LAYOUT = {

@@ -1,0 +1,25 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="254.465" height="254.465" viewBox="0 0 254.465 254.465" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Frame 1430106965">
+<g id="Ellipse 187" filter="url(#filter0_d_0_184)">
+<use xlink:href="#stroke0_0_184" fill="#093532"/>
+<mask id="stroke1_0_184" fill="white">
+<use xlink:href="#stroke0_0_184"/>
+</mask>
+<path d="M244.691 124.789C244.691 189.659 192.103 242.247 127.233 242.247C62.3621 242.247 9.77417 189.659 9.77417 124.789C9.77417 59.9185 62.3621 7.33063 127.233 7.33063C192.103 7.33063 244.691 59.9185 244.691 124.789ZM25.6713 124.789C25.6713 180.88 71.1418 226.35 127.233 226.35C183.323 226.35 228.794 180.88 228.794 124.789C228.794 68.6983 183.323 23.2278 127.233 23.2278C71.1418 23.2278 25.6713 68.6983 25.6713 124.789Z" stroke-width="1.60959" stroke="#CEF1E6" stroke-opacity="0.15" mask="url(#stroke1_0_184)"/>
+</g>
+<path id="Ellipse 186" d="M127.233 15.265C127.233 10.883 130.789 7.30273 135.161 7.59851C143.859 8.18696 152.465 9.74197 160.819 12.2347C165.018 13.4877 167.096 18.0862 165.563 22.1911V22.1911C164.029 26.296 159.465 28.3484 155.253 27.1398C148.694 25.2578 141.962 24.0414 135.159 23.509C130.791 23.1671 127.233 19.647 127.233 15.265V15.265Z" fill="#00E7A2"/>
+</g>
+<defs>
+<filter id="filter0_d_0_184" x="-5.96046e-08" y="2.23517e-08" width="254.465" height="254.465" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2.44354"/>
+<feGaussianBlur stdDeviation="4.88709"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.4 0 0 0 0 0.2 0 0 0 0 0.6 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_184"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_184" result="shape"/>
+</filter>
+<path id="stroke0_0_184" d="M244.691 124.789C244.691 189.659 192.103 242.247 127.233 242.247C62.3621 242.247 9.77417 189.659 9.77417 124.789C9.77417 59.9185 62.3621 7.33063 127.233 7.33063C192.103 7.33063 244.691 59.9185 244.691 124.789ZM25.6713 124.789C25.6713 180.88 71.1418 226.35 127.233 226.35C183.323 226.35 228.794 180.88 228.794 124.789C228.794 68.6983 183.323 23.2278 127.233 23.2278C71.1418 23.2278 25.6713 68.6983 25.6713 124.789Z"/>
+</defs>
+</svg>

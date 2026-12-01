@@ -20,7 +20,6 @@ type DashboardDealsSectionProps = {
     challengeDays?: number;
     weeklyBudget: number;
     hourlyRate: number;
-    countdownTarget?: Date | null;
   } | null;
   completedChallenges: FirestoreChallenge[];
   /** Empty active after redemption — show create-deal CTA under header. */
@@ -52,7 +51,7 @@ export function DashboardDealsSection({
         {activeChallenge ? (
           <DashboardActiveDealCard
             hourlyRate={activeChallenge.hourlyRate}
-            countdownTarget={activeChallenge.countdownTarget}
+            startDate={activeChallenge.startDate}
           />
         ) : null}
 

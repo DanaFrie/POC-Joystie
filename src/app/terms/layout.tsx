@@ -3,7 +3,7 @@ import { OnboardingFunnelRoot } from '@/components/onboarding/OnboardingFunnelRo
 import { FunnelViewport } from '@/components/ui/FunnelViewport';
 
 export const metadata: Metadata = {
-  title: 'תנאי שימוש',
+  title: 'תנאי שימוש | Joystie',
   themeColor: '#092125',
   viewport: {
     width: 'device-width',

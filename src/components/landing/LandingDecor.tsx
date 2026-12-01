@@ -169,7 +169,7 @@ export function LandingFeatureEllipse({
         <div className="absolute inset-[-77.5%]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/landing/figma/ellipse-glow.svg"
+            src="/landing/decor/glow.svg"
             alt=""
             loading="lazy"
             decoding="async"
@@ -187,7 +187,7 @@ export function LandingFeatureEllipse({
           <div className="absolute inset-[-60%]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/landing/figma/ellipse-glow.svg"
+              src="/landing/decor/glow.svg"
               alt=""
               loading="lazy"
               decoding="async"
@@ -215,7 +215,7 @@ export function LandingStatsGlow({ className = '' }: { className?: string }) {
       <div className="absolute inset-[-218%]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/landing/figma/ellipse-stats.svg"
+          src="/landing/decor/stats.svg"
           alt=""
           loading="eager"
           decoding="async"
@@ -236,7 +236,7 @@ export function LandingHowGlow({ className = '' }: { className?: string }) {
       <div className="absolute inset-[-60%]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/landing/figma/ellipse-how.svg"
+          src="/landing/decor/how.svg"
           alt=""
           loading="lazy"
           decoding="async"
@@ -258,7 +258,7 @@ export function LandingMenuGlow({ className = '' }: { className?: string }) {
       <div className="absolute inset-[-58.5%]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/landing/figma/ellipse-menu.svg"
+          src="/landing/nav/ellipse.svg"
           alt=""
           loading="lazy"
           decoding="async"

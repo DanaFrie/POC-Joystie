@@ -6,8 +6,8 @@ import { useLandingLocale } from '@/components/landing/LandingLocaleContext';
 
 /**
  * Figma Donex section 2 — convert bar.
- * HE: donex2-full.png right of left-phone.
- * EN: donex2-full-en.webp left of right-phone.
+ * HE: scene.png right of left-phone.
+ * EN: scene-en.webp left of right-phone.
  */
 export function LandingFeatureDonexConvert() {
   const isEn = useLandingLocale() === 'en';

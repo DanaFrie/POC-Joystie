@@ -11,6 +11,10 @@ export const WHATSAPP_CHILD_INVITE_TEMPLATE_HE = `{inviteVerb} אותך לג׳ו
 export const WHATSAPP_INVITE_VERB_FEMALE = 'אני מזמינה';
 export const WHATSAPP_INVITE_VERB_MALE = 'אני מזמין';
 
+/** Dori consult line — UI entry only (no WhatsApp infra). */
+export const DORI_WHATSAPP_PHONE = '972552630066';
+export const DORI_WHATSAPP_CONSULT_MESSAGE = 'היי ג׳ויסטי, אשמח להתייעץ איתכם';
+
 /** wa.me base — desktop web handoff; mobile uses `whatsapp://send` in-app. */
 export const WHATSAPP_SHARE_BASE_URL = 'https://wa.me/';
 

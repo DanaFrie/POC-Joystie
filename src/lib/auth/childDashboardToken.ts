@@ -17,7 +17,7 @@ export type ChildDashboardTokenAccess = {
 };
 
 /**
- * Validate `/dashboard/child?token=` — no parent Auth session required.
+ * Validate `/wallet?token=` — no parent Auth session required.
  * Challenge is resolved live by parentId (1:1) — not embedded in the token.
  */
 export async function validateChildDashboardToken(

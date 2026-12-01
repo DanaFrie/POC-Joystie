@@ -28,16 +28,18 @@ export function ParentRoleStep({ role, onRoleChange }: ParentRoleStepProps) {
         <h1 className="w-full text-right font-simpler text-[40px] font-bold leading-[1.1] tracking-[-1.2px] text-white">
           היי, נעים מאוד!
         </h1>
-        <p className="w-[293px] max-w-full text-right font-simpler text-[24px] font-normal leading-[1.35] tracking-[-0.72px] text-white">
-          שמחים להכיר, עם מי אנחנו מדברים?
+        <p className="w-[293px] max-w-full text-right font-simpler text-[24px] font-normal leading-[1.2] tracking-[-0.72px] text-white">
+          שמחים להכיר,
+          <br />
+          עם מי אנחנו מדברים?
         </p>
       </header>
 
       <div
-        className="v03-funnel-enter-1 flex w-full max-w-v03-content flex-col"
-        style={{ gap: layout.cardGap }}
+        className="v03-funnel-enter-1 flex w-full max-w-v03-content flex-col gap-[clamp(8px,1.8dvh,15px)]"
       >
         <ParentRoleCard
+          fluid
           label="אני האמא"
           imageSrc={ONBOARDING_PARENT_IMAGES.mother}
           imageAlt="אמא"
@@ -45,6 +47,7 @@ export function ParentRoleStep({ role, onRoleChange }: ParentRoleStepProps) {
           onSelect={() => onRoleChange('mother')}
         />
         <ParentRoleCard
+          fluid
           label="אני האבא"
           imageSrc={ONBOARDING_PARENT_IMAGES.father}
           imageAlt="אבא"

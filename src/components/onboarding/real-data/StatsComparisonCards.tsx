@@ -96,7 +96,7 @@ function FamilyLinkChartGridLines() {
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={`family-chart-line-${i}`}
-          src="/onboarding/family-link-chart-line-3.png"
+          src="/onboarding/charts/family-link.webp"
           alt=""
           className="block h-px w-full max-w-full object-cover object-left"
           width={FAMILY_CHART.widthPx}
@@ -204,7 +204,7 @@ function JoystieChartGridLines() {
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={`joystie-chart-line-${i}`}
-          src="/onboarding/joystie-chart-line-3.png"
+          src="/onboarding/charts/joystie.webp"
           alt=""
           className="absolute block h-px opacity-50"
           style={{

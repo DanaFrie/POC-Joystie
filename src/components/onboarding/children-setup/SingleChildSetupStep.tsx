@@ -3,37 +3,26 @@
 import { useState } from 'react';
 import { ChildDetailsFormBlock } from '@/components/onboarding/children-details/ChildDetailsFormBlock';
 import { OnboardingLazyImage } from '@/components/onboarding/OnboardingLazyImage';
-import { ChildScreenTimeSlider } from '@/components/onboarding/screen-time/ChildScreenTimeSlider';
 import { FunnelInlineActions } from '@/components/ui/funnel-layout';
 import { ONBOARDING_CHILDREN_PHONE_IMAGE } from '@/constants/onboarding-figma';
 import { FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX } from '@/constants/funnel-vertical-layout';
 import type { OnboardingChildDraft } from '@/lib/onboarding/childrenDetails';
-import {
-  formatScreenTimeHours,
-  snapScreenTimeHours,
-} from '@/lib/onboarding/childrenScreenTime';
+import type { OnboardingChildDeviceType } from '@/lib/onboarding/childDeviceType';
 
 type SingleChildSetupStepProps = {
   child: OnboardingChildDraft;
-  hours: number;
+  deviceType: OnboardingChildDeviceType;
   nameError?: string;
   continueDisabled?: boolean;
   onChildChange: (child: OnboardingChildDraft) => void;
-  onHoursChange: (hours: number) => void;
+  onDeviceTypeChange: (deviceType: OnboardingChildDeviceType) => void;
   onContinue: () => void;
 };
 
-/** Figma badge — «שעה» / «חצי שעה» / «שעתיים» / «1.5 שעות». */
-function formatHoursBadge(hours: number): string {
-  const display = formatScreenTimeHours(snapScreenTimeHours(hours));
-  if (display.kind === 'one') return 'שעה';
-  if (display.kind === 'half') return 'חצי שעה';
-  const value = Number.isInteger(display.value)
-    ? `${display.value}`
-    : display.value.toFixed(1).replace(/\.0$/, '');
-  if (display.value === 2) return 'שעתיים';
-  return `${value} שעות`;
-}
+const DEVICE_OPTIONS: { id: OnboardingChildDeviceType; label: string }[] = [
+  { id: 'ios', label: 'אייפון' },
+  { id: 'android', label: 'אנדרואיד' },
+];
 
 /**
  * Figma 14663:27416 — single child setup.
@@ -42,42 +31,37 @@ function formatHoursBadge(hours: number): string {
  */
 export function SingleChildSetupStep({
   child,
-  hours,
+  deviceType,
   nameError,
   continueDisabled = false,
   onChildChange,
-  onHoursChange,
+  onDeviceTypeChange,
   onContinue,
 }: SingleChildSetupStepProps) {
   const [imageFailed, setImageFailed] = useState(false);
-  const [previewHours, setPreviewHours] = useState<number | null>(null);
-  const displayHours = previewHours ?? hours;
 
   return (
     <section
-      className="pointer-events-auto flex w-full flex-col items-center px-v03-gutter pt-[26px]"
+      className="pointer-events-auto flex h-full min-h-0 w-full flex-col items-center px-v03-gutter pt-[26px]"
       style={{
-        gap: 19,
         paddingBottom: `max(16px, env(safe-area-inset-bottom, 0px))`,
       }}
       aria-label="פרטי הילד"
     >
-      {/* Main frame — 327px · column · gap 19 · image first · CTA attached */}
-      <div className="flex w-v03-content flex-col items-center gap-[19px]">
-        <div className="v03-funnel-enter-0 relative h-[min(180px,26vh)] w-[min(180px,26vh)] max-h-[180px] shrink-0">
+      <div className="flex min-h-0 w-v03-content flex-1 flex-col items-center gap-[clamp(8px,2.26dvh,19px)]">
+        <div className="v03-funnel-enter-0 flex w-full min-h-[48px] max-h-[180px] flex-1 items-center justify-center">
           {!imageFailed ? (
             <OnboardingLazyImage
               src={ONBOARDING_CHILDREN_PHONE_IMAGE}
               alt=""
               priority
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[114%] w-[114%] max-w-none -translate-x-1/2 -translate-y-[calc(50%+3%)] object-contain"
+              className="pointer-events-none h-full w-auto object-contain"
               onError={() => setImageFailed(true)}
             />
           ) : null}
         </div>
 
-        {/* Text frame — fill 327 · gap 30 */}
-        <div className="flex w-full flex-col items-center gap-[30px]">
+        <div className="flex w-full shrink-0 flex-col items-center gap-[clamp(8px,3.56dvh,30px)]">
           <header className="v03-funnel-enter-1 flex w-full min-w-0 flex-col items-stretch gap-1.5">
             <h1 className="w-full text-center font-simpler text-[clamp(28px,9.6vw,36px)] font-bold leading-[1.1] tracking-[-1.08px] text-white">
               אז... עם מי מתחילים?
@@ -87,7 +71,7 @@ export function SingleChildSetupStep({
             </p>
           </header>
 
-          <div className="v03-funnel-enter-2 flex w-full min-w-0 flex-col items-stretch gap-6">
+          <div className="v03-funnel-enter-2 flex w-full min-w-0 flex-col items-stretch gap-[clamp(8px,2.85dvh,24px)]">
             <ChildDetailsFormBlock
               nameLabel="שם הילד/ה"
               child={child}
@@ -98,26 +82,44 @@ export function SingleChildSetupStep({
               rowGapPx={12}
             />
 
-            <div className="flex w-full min-w-0 flex-col items-stretch gap-1">
-              <div className="w-full px-2.5 text-right">
+            <div className="flex w-full min-w-0 flex-col items-stretch gap-0.5">
+              <div className="w-full px-2.5 text-center">
                 <span className="font-simpler text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-white">
-                  זמן מסך יומי (הערכה)
+                  סוג הנייד של הילד/ה{' '}
+                </span>
+                <span className="font-simpler text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-[#97abb1]">
+                  (לטובת התאמת החוויה)
                 </span>
               </div>
-              <div className="flex w-full min-w-0 flex-col items-stretch gap-3 overflow-hidden rounded-[18px] bg-white/5 px-[18px] pb-2.5 pt-3 shadow-[2px_2px_15px_rgba(0,0,0,0.08)] outline outline-1 outline-white/25 outline-offset-[-1px]">
-                <div className="flex w-full items-center justify-center">
-                  <div className="flex h-8 w-[99px] shrink-0 items-center justify-center gap-2.5 rounded-[10px] bg-white/[0.08]">
-                    <span className="whitespace-nowrap text-center font-simpler text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-white">
-                      {formatHoursBadge(displayHours)}
-                    </span>
-                  </div>
-                </div>
-                <ChildScreenTimeSlider
-                  value={hours}
-                  onChange={onHoursChange}
-                  onDragChange={setPreviewHours}
-                  onDragEnd={() => setPreviewHours(null)}
-                />
+              <div
+                dir="ltr"
+                className="flex w-full items-center gap-1.5 rounded-[68px] bg-white/5 p-1.5 outline outline-1 outline-white/20 outline-offset-[-1px]"
+                role="radiogroup"
+                aria-label="סוג הנייד של הילד/ה"
+              >
+                {DEVICE_OPTIONS.map((option) => {
+                  const selected = deviceType === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => onDeviceTypeChange(option.id)}
+                      className={`relative flex min-h-[44px] -my-[5.5px] min-w-0 flex-1 items-center justify-center rounded-[31px] px-3 text-center font-simpler text-[14px] tracking-[-0.28px] ${
+                        selected ? 'font-bold text-v03-green-900' : 'font-normal text-[#88A49D]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`pointer-events-none absolute inset-x-0 top-1/2 h-[33px] -translate-y-1/2 rounded-[31px] ${
+                          selected ? 'bg-v03-green-100' : ''
+                        }`}
+                      />
+                      <span className="relative">{option.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -125,7 +127,7 @@ export function SingleChildSetupStep({
 
         {/* CTA attached to frame — scrolls with content on short screens */}
         <FunnelInlineActions
-          className="v03-funnel-enter-3 w-full pt-1"
+          className="v03-funnel-enter-3 w-full shrink-0 pt-1"
           variant="secondary"
           disabled={continueDisabled}
           onClick={onContinue}

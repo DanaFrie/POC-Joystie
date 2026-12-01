@@ -1,0 +1,399 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { GAME_WIN_SCORE } from '@/constants/game';
+import {
+  SNAKE_COLS,
+  SNAKE_ROWS,
+  SNAKE_SPEED,
+  snakeFacing,
+  type SnakeDir,
+  type SnakeMatch,
+  type SnakeRole,
+} from '@/lib/game/snake/engine';
+import { viewAhead, viewCell } from '@/lib/game/snake/view';
+
+/** Figma court board — 343×502 @ top 42 (15282:76712 / 76705). */
+const COURT_W = 343;
+const COURT_H = 502;
+/** Figma snake tile — ~25.29 rounded square. */
+const SNAKE_CELL = 25;
+
+const ARROWS = {
+  up: '/deals/redeem-arrow-up.svg',
+  down: '/deals/redeem-arrow-down.svg',
+  left: '/deals/redeem-arrow-left.svg',
+  right: '/deals/redeem-arrow-right.svg',
+} as const;
+
+/** Teal / purple snake cell — Figma ~25.29 rounded square. */
+function SnakeCell({
+  left,
+  top,
+  dimmed,
+  purple,
+  size = SNAKE_CELL,
+  marker = false,
+}: {
+  left: number;
+  top: number;
+  dimmed?: boolean;
+  purple?: boolean;
+  size?: number;
+  /** Live tile. The board moves it every frame without rendering the screen again. */
+  marker?: boolean;
+}) {
+  return (
+    <div
+      data-cell={marker ? '' : undefined}
+      className={`absolute rounded-[7px] ${
+        purple
+          ? 'bg-[#9F29FF]'
+          : dimmed
+            ? 'bg-[rgba(0,255,179,0.3)]'
+            : 'bg-[#00FFB3]'
+      }`}
+      style={{ left, top, width: size, height: size }}
+      aria-hidden
+    />
+  );
+}
+
+/** Figma tile is ~25px. The stroke is the court edge, and a tile never crosses it. */
+const LIVE_TILE = SNAKE_CELL;
+/** How far the head may press toward the stroke. The tile still ends inside the frame. */
+const FRAME_PRESS = 0.18;
+const SNAKE_CELL_MS = 1000 / SNAKE_SPEED;
+
+/** Top and bottom rows sit on the frame, the same way the side columns do. */
+function placeCell(width: number, height: number, x: number, y: number): { left: number; top: number } {
+  const pitchX = (width - LIVE_TILE) / (SNAKE_COLS - 1 + FRAME_PRESS * 2);
+  const pitchY = (height - LIVE_TILE) / (SNAKE_ROWS - 1 + FRAME_PRESS * 2);
+  return {
+    left: (x + FRAME_PRESS) * pitchX,
+    top: (y + FRAME_PRESS) * pitchY,
+  };
+}
+
+function slideOf(stepAt: number | null, moving: boolean): number {
+  if (!moving || stepAt == null) return 0;
+  return Math.min(1, Math.max(0, (Date.now() - stepAt) / SNAKE_CELL_MS));
+}
+
+function realCrash(match: SnakeMatch): boolean {
+  return (
+    match.phase === 'crashed' &&
+    (match.crash === 'wall' || match.crash === 'other' || match.crash === 'self')
+  );
+}
+
+function pressIntoFrame(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.min(SNAKE_COLS - 1 + FRAME_PRESS, Math.max(-FRAME_PRESS, x)),
+    y: Math.min(SNAKE_ROWS - 1 + FRAME_PRESS, Math.max(-FRAME_PRESS, y)),
+  };
+}
+
+/**
+ * Where a segment is drawn. The head follows the queued turn.
+ * A hit stays on the frame, the other snake, or its own body instead of snapping back.
+ */
+function drawnCell(
+  match: SnakeMatch,
+  snakeRole: SnakeRole,
+  index: number,
+  slide: number,
+  viewer: SnakeRole
+): { x: number; y: number } {
+  const snake = match[snakeRole];
+  const from = viewCell(viewer, snake.body[index]);
+  const contact = realCrash(match) && match.crashedRole === snakeRole;
+  const moving = match.phase === 'playing' && match.turn === snakeRole && snake.ready && slide > 0;
+  const travel = contact ? 1 : moving ? slide : 0;
+  if (travel <= 0) return from;
+  const to =
+    index === 0
+      ? viewAhead(viewer, snake.body[0], snakeFacing(snake))
+      : viewCell(viewer, snake.body[index - 1]);
+  return pressIntoFrame(from.x + (to.x - from.x) * travel, from.y + (to.y - from.y) * travel);
+}
+
+function LiveSnakeBoard({
+  match,
+  viewer,
+  stepAt,
+}: {
+  match: SnakeMatch;
+  viewer: SnakeRole;
+  stepAt: number | null;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dataRef = useRef({ match, viewer, stepAt });
+  dataRef.current = { match, viewer, stepAt };
+
+  const paint = () => {
+    const root = rootRef.current;
+    const data = dataRef.current;
+    if (!root) return;
+    const moving = Boolean(
+      data.match.phase === 'playing' && data.match[data.match.turn].ready
+    );
+    const slide = slideOf(data.stepAt, moving);
+    const nodes = root.querySelectorAll<HTMLElement>('[data-cell]');
+    let node = 0;
+    for (const snakeRole of ['child', 'parent'] as const) {
+      data.match[snakeRole].body.forEach((_, index) => {
+        const el = nodes[node];
+        node += 1;
+        if (!el) return;
+        const cell = drawnCell(data.match, snakeRole, index, slide, data.viewer);
+        const at = placeCell(root.clientWidth, root.clientHeight, cell.x, cell.y);
+        el.style.left = `${at.left}px`;
+        el.style.top = `${at.top}px`;
+      });
+    }
+    const food = nodes[node];
+    if (food) {
+      const foodCell = viewCell(data.viewer, data.match.food);
+      const at = placeCell(root.clientWidth, root.clientHeight, foodCell.x, foodCell.y);
+      food.style.left = `${at.left}px`;
+      food.style.top = `${at.top}px`;
+    }
+  };
+
+  useLayoutEffect(() => {
+    paint();
+  });
+
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      paint();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [viewer]);
+
+  return (
+    <div ref={rootRef} className="absolute inset-0">
+      {(['child', 'parent'] as const).map((snakeRole) =>
+        match[snakeRole].body.map((_, index) => (
+            <SnakeCell
+            key={`${snakeRole}-${index}`}
+            marker
+            left={0}
+            top={0}
+            size={LIVE_TILE}
+            dimmed={match.turn !== snakeRole}
+          />
+        ))
+      )}
+      <SnakeCell marker left={0} top={0} size={LIVE_TILE} purple />
+    </div>
+  );
+}
+
+/**
+ * Snake court as a CSS div (Figma Rectangle 6593) — border + fill, no ring/grid asset.
+ * Static art is the invite backdrop. A live match draws both snakes from the shared room.
+ */
+export function RedeemGameCourt({
+  score,
+  gameTurn,
+  dimmed,
+  match,
+  viewer,
+  stepAt = null,
+}: {
+  score: number;
+  gameTurn: 'child' | 'parent';
+  /** Invite backdrop — mute the board. */
+  dimmed?: boolean;
+  /** Shared match. Omit on the invite backdrop. */
+  match?: SnakeMatch | null;
+  viewer?: SnakeRole;
+  /** When the current cell of travel started. Both screens use the same stamp. */
+  stepAt?: number | null;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return undefined;
+    const sync = () => {
+      const byW = el.clientWidth / COURT_W;
+      const byH = el.clientHeight / COURT_H;
+      setScale(Math.min(1, byW, byH));
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={hostRef}
+      className={`relative mx-auto flex min-h-0 w-full max-w-[343px] flex-1 items-start justify-center overflow-hidden ${
+        dimmed ? 'opacity-40' : ''
+      }`}
+    >
+      <div
+        className={
+          match && viewer
+            ? 'absolute inset-0'
+            : 'absolute left-1/2 top-0 origin-top'
+        }
+        style={
+          match && viewer
+            ? undefined
+            : {
+                width: COURT_W,
+                height: COURT_H,
+                transform: `translateX(-50%) scale(${scale})`,
+              }
+        }
+      >
+        <div
+          className="relative h-full w-full overflow-hidden rounded-[25px] border-[3px] border-[#97ABB1] bg-white/5"
+          dir="ltr"
+        >
+          {/*
+            Score disc — Figma Frame 1430108694 / Ellipse 383 (white 10% circle).
+            Not the turquoise progress ring from BallGameScoreRing.
+          */}
+          <div
+            className={`pointer-events-none absolute left-1/2 z-[1] h-[297px] w-[280px] -translate-x-1/2 ${
+              match && viewer ? 'top-1/2 -translate-y-1/2' : 'top-[94px]'
+            }`}
+            aria-live="polite"
+            aria-label={`${score} מתוך ${GAME_WIN_SCORE} נקודות`}
+          >
+            <div
+              className="absolute left-[11px] top-[26px] h-[258px] w-[258px] rounded-full"
+              style={{ background: 'rgba(255, 255, 255, 0.1)' }}
+              aria-hidden
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <p
+                className="font-simpler text-[108px] font-black leading-[1.2]"
+                style={{
+                  color: 'rgba(255, 255, 255, 0.34)',
+                  textShadow: '0 0 17px rgba(255,255,255,0.35)',
+                }}
+              >
+                {score}
+              </p>
+              <p
+                className="mt-[-16px] font-simpler text-[33px] font-bold leading-none"
+                style={{ color: 'rgba(255, 255, 255, 0.34)' }}
+              >
+                {`מתוך ${GAME_WIN_SCORE}`}
+              </p>
+            </div>
+          </div>
+
+          {match && viewer ? (
+            <div className="absolute inset-0 z-[2]">
+              <LiveSnakeBoard match={match} viewer={viewer} stepAt={stepAt} />
+            </div>
+          ) : (
+            <>
+              {/* Child snake — Figma Frame 1597882970 @ 38,67 → court-relative 22,25 */}
+              <div className="absolute left-[22px] top-[25px] z-[2] h-[214px] w-[251px]">
+                <div className={gameTurn === 'parent' ? 'opacity-30' : undefined}>
+                  <SnakeCell left={9} top={23} />
+                  <SnakeCell left={41} top={23} />
+                  <SnakeCell left={72} top={23} />
+                  <SnakeCell left={102} top={23} />
+                  <SnakeCell left={134} top={23} />
+                  <SnakeCell left={163} top={23} />
+                  <SnakeCell left={9} top={54} />
+                </div>
+                <SnakeCell left={235} top={23} purple />
+              </div>
+
+              {/* Parent snake — Figma Frame 1597882986 @ 60,420 → court-relative 44,378 */}
+              <div className="absolute left-[44px] top-[378px] z-[2] h-[57px] w-[179px]">
+                <SnakeCell left={0} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={32} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={63} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={93} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={125} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={154} top={32} dimmed={gameTurn === 'child'} />
+                <SnakeCell left={154} top={0} dimmed={gameTurn === 'child'} />
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Figma D-pad — 50.27 tiles + arrow SVGs (15282:76712 / 76705). */
+export function RedeemGameDPad({
+  onDir,
+  dimmed,
+}: {
+  onDir: (dir: SnakeDir) => void;
+  /** Other player's turn — Figma opacity-30, non-interactive. */
+  dimmed?: boolean;
+}) {
+  const btn =
+    'absolute flex h-[50px] w-[50px] items-center justify-center rounded-[10px] disabled:pointer-events-none';
+  const btnBg = { backgroundColor: 'rgba(255, 255, 255, 0.15)' } as const;
+  return (
+    <div
+      className={`relative h-[155px] w-[158px] shrink-0 transition-opacity duration-200 ${dimmed ? 'opacity-30' : ''}`}
+      dir="ltr"
+    >
+      <button
+        type="button"
+        className={`${btn} left-0 top-[54px]`}
+        style={btnBg}
+        aria-label="שמאלה"
+        disabled={dimmed}
+        onClick={() => onDir('left')}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ARROWS.left} alt="" width={30} height={30} className="h-[30px] w-[30px]" draggable={false} />
+      </button>
+      <button
+        type="button"
+        className={`${btn} left-[53px] top-0`}
+        style={btnBg}
+        aria-label="למעלה"
+        disabled={dimmed}
+        onClick={() => onDir('up')}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ARROWS.up} alt="" width={30} height={30} className="h-[30px] w-[30px]" draggable={false} />
+      </button>
+      <button
+        type="button"
+        className={`${btn} left-[53px] top-[105px]`}
+        style={btnBg}
+        aria-label="למטה"
+        disabled={dimmed}
+        onClick={() => onDir('down')}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ARROWS.down} alt="" width={30} height={30} className="h-[30px] w-[30px]" draggable={false} />
+      </button>
+      <button
+        type="button"
+        className={`${btn} left-[107px] top-[54px]`}
+        style={btnBg}
+        aria-label="ימינה"
+        disabled={dimmed}
+        onClick={() => onDir('right')}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ARROWS.right} alt="" width={30} height={30} className="h-[30px] w-[30px]" draggable={false} />
+      </button>
+    </div>
+  );
+}

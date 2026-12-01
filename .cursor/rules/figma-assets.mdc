@@ -1,0 +1,49 @@
+---
+description: Pictures live once under public/ as WebP or SVG. No Figma MCP asset URLs in code.
+alwaysApply: true
+---
+
+# Media files
+
+This file is in effect whenever a Figma frame is implemented (`get_design_context`, `download_assets`, or a figma.com URL), including after the Figma design-to-code skill. Downloading the node is not the end of the task.
+
+The app only references a file under `public/`. Which folder is in `public-assets.mdc`. This applies to every surface.
+
+## Steps
+
+1. Open a Figma session, then download the node. `figma.com/api/mcp/asset/…` is a download source only.
+2. Do not put that URL, or the Figma node id, in `src/`, constants, or comments.
+3. Search `public/` and `src/constants` before saving. Two files are the same only when the pixels match (open both, or compare a hash). A similar name is not enough.
+4. If they match, import the existing constant. Do not save a second copy in another folder. A route such as `/temp/...` does not get its own `public/temp/` files.
+5. Otherwise save once, kebab-case, in the existing surface folder.
+6. Point one constant at that path. Other screens import the constant.
+7. In the same change, delete the file you replaced: the PNG after the WebP is wired, and the extra copy after the constant moves.
+
+## Format
+
+| Kind | File |
+|---|---|
+| Photo, illustration, screen, character, background, chart raster | `.webp` |
+| Stroke, check, arrow, ring, simple icon | `.svg` |
+| Official mark until a real SVG exists | `.png` — Google, Apple, WhatsApp, `public/brand/*` |
+
+If a WebP of a tiny asset is heavier than the PNG, keep the smaller file.
+
+## Build
+
+`npm run build` runs `scripts/check-public-assets.mjs` first and stops when the spec is broken:
+
+- a Figma MCP asset URL is in `src/`
+- a referenced `public/` file is missing
+- a photo or illustration is not WebP, outside the official-mark PNG list
+- the same bytes are stored in two files
+- `public/temp/` exists
+
+```ts
+// bad — MCP URL, or a second folder for a picture that already exists
+hero: 'https://www.figma.com/api/mcp/asset/…'
+avatar: '/landing/consultant/meir-circle.png' // same pixels as /landing/about/meir-portrait.webp
+
+// good
+avatar: '/landing/about/meir-portrait.webp'
+```

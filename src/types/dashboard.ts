@@ -15,6 +15,8 @@ export interface Child {
   changes?: string[];
   changeDayChecks?: boolean[][];
   baselineDailyMinutes?: number;
+  cashBalance?: number;
+  earnsBalance?: number;
   /** Public default asset only — stored cards use ephemeral access (shareCardStored). */
   shareCardUrl?: string | null;
   shareCardSource?: 'ai' | 'default' | null;
@@ -34,6 +36,8 @@ export interface Challenge {
   startDate?: string;
   challengeDays?: number;
   isActive: boolean;
+  /** Storage path of the generated deal badge, when this deal has one. */
+  badgeStoragePath?: string;
 }
 
 // Weekly upload summary for dashboard display

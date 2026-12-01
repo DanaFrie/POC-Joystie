@@ -1,4 +1,4 @@
-// URL encoding/decoding for child dashboard access (`/dashboard/child?token=`)
+// URL encoding/decoding for child wallet access (`/wallet?token=`)
 import { clientConfig } from '@/config/client.config';
 import {
   parseBondingInviteQueryParams,
@@ -14,7 +14,7 @@ export { parseBondingInviteQueryParams, withBondingInviteQueryParams };
 /** v0.3 onboarding funnel — child invite from parent bonding share */
 export const ONBOARDING_CHILD_PATH = '/onboarding/child';
 
-const CHILD_DASHBOARD_PATH = '/dashboard/child';
+const CHILD_DASHBOARD_PATH = '/wallet';
 
 /** Onboarding placeholder ids — never embed in dashboard tokens. */
 export function isDraftChildId(childId: string | null | undefined): boolean {
@@ -37,7 +37,7 @@ export function encodeParentToken(parentId: string, childId?: string): string {
   return btoa(compact).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
-/** Decode `/dashboard/child?token=` and validate expiration. */
+/** Decode `/wallet?token=` and validate expiration. */
 export function decodeParentToken(token: string): {
   parentId: string;
   childId: string | null;
@@ -99,7 +99,7 @@ export function generateChildUrl(
   return `${base}${CHILD_DASHBOARD_PATH}?token=${encodeURIComponent(token)}`;
 }
 
-/** Same-origin `/dashboard/child?token=` path for in-app links. */
+/** Same-origin `/wallet?token=` path for in-app links. */
 export function childDashboardNavPath(parentId: string, childId?: string): string {
   const absolute = generateChildUrl(parentId, childId);
   try {

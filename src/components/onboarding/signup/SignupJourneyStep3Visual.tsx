@@ -7,7 +7,6 @@ import {
   SIGNUP_JOURNEY_STEP3_BACKDROP_SIZE_PX,
   SIGNUP_JOURNEY_STEP3_FRAME_W_PX,
   SIGNUP_JOURNEY_STEP3_IMAGE_H_PX,
-  SIGNUP_JOURNEY_STEP3_IMAGE_W_PX,
 } from '@/constants/signup-layout';
 
 type SignupJourneyStep3VisualProps = {
@@ -22,7 +21,6 @@ export function SignupJourneyStep3Visual({
   const [imageFailed, setImageFailed] = useState(false);
   const scaledPx = (figmaPx: number) => Math.round(figmaPx * scale);
   const frameW = scaledPx(SIGNUP_JOURNEY_STEP3_FRAME_W_PX);
-  const imageW = scaledPx(SIGNUP_JOURNEY_STEP3_IMAGE_W_PX);
   const imageH = scaledPx(SIGNUP_JOURNEY_STEP3_IMAGE_H_PX);
   const backdropSize = scaledPx(SIGNUP_JOURNEY_STEP3_BACKDROP_SIZE_PX);
 
@@ -31,6 +29,8 @@ export function SignupJourneyStep3Visual({
       className="relative mx-auto flex h-full max-h-full w-full shrink-0 items-center justify-center overflow-hidden"
       style={{
         width: frameW,
+        maxWidth: '100%',
+        height: imageH,
         maxHeight: '100%',
       }}
     >
@@ -46,12 +46,7 @@ export function SignupJourneyStep3Visual({
         <OnboardingLazyImage
           src={SIGNUP_JOURNEY_STEP3_IMAGE}
           alt=""
-          className="relative max-h-full max-w-full object-contain"
-          style={{
-            width: imageW,
-            height: imageH,
-            maxHeight: '100%',
-          }}
+          className="h-full w-auto max-w-full object-contain"
           onError={() => setImageFailed(true)}
         />
       )}

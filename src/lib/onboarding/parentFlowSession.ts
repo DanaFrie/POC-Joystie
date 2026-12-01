@@ -29,6 +29,8 @@ const IN_PROGRESS_FUNNEL_STEPS = new Set([
   'phoneCount',
   'details',
   'childSetup',
+  'welcomeSplash',
+  'screenCut',
   'screenTime',
   'calculating',
   'revealIntro',

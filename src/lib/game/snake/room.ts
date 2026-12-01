@@ -1,0 +1,360 @@
+import { get, onValue, ref, runTransaction, update, type Unsubscribe } from 'firebase/database';
+import { createSnakeMatch, safeDir, type SnakeDir, type SnakeMatch, type SnakeRole } from '@/lib/game/snake/engine';
+import { snakeRoomPath } from '@/lib/game/paths';
+import { getDatabaseInstance } from '@/lib/firebase';
+import { getCurrentUserId } from '@/utils/auth';
+
+export type SnakeRoomStatus = 'lobby' | 'countdown' | 'playing' | 'won' | 'crashed';
+
+export type SnakeRoom = {
+  parentId: string;
+  childUid: string | null;
+  status: SnakeRoomStatus;
+  /** ISO time when the opening countdown started. */
+  countdownAt: string | null;
+  ready: { parent: boolean; child: boolean };
+  inputs: { parent: SnakeDir | null; child: SnakeDir | null };
+  match: SnakeMatch | null;
+  restartRequested: boolean;
+  seq: number;
+  /** Wall-clock stamp so a late poll cannot rewind a newer tick. */
+  updatedAt?: number;
+  /** Date.now() when the current cell of travel started. Both screens share it. */
+  stepAt?: number | null;
+};
+
+const DIRS: SnakeDir[] = ['up', 'down', 'left', 'right'];
+
+export function isSnakeRoomId(id: string): boolean {
+  return /^[A-Za-z0-9_-]{6,128}$/.test(id);
+}
+
+function isDir(value: unknown): value is SnakeDir {
+  return typeof value === 'string' && DIRS.includes(value as SnakeDir);
+}
+
+function isRole(value: unknown): value is SnakeRole {
+  return value === 'parent' || value === 'child';
+}
+
+function isCell(value: unknown): value is { x: number; y: number } {
+  if (!value || typeof value !== 'object') return false;
+  const cell = value as { x?: unknown; y?: unknown };
+  return typeof cell.x === 'number' && typeof cell.y === 'number';
+}
+
+function parseBody(value: unknown): SnakeMatch['parent'] | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as {
+    body?: unknown;
+    dir?: unknown;
+    queued?: unknown;
+    ready?: unknown;
+  };
+  if (!Array.isArray(raw.body) || raw.body.length === 0 || !raw.body.every(isCell)) return null;
+  if (!isDir(raw.dir) || !isDir(raw.queued)) return null;
+  return {
+    body: raw.body.map((cell) => ({ x: cell.x, y: cell.y })),
+    dir: raw.dir,
+    queued: raw.queued,
+    ready: raw.ready === true,
+  };
+}
+
+function parseMatch(value: unknown): SnakeMatch | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const parent = parseBody(raw.parent);
+  const child = parseBody(raw.child);
+  if (!parent || !child || !isCell(raw.food)) return null;
+  if (!isRole(raw.turn)) return null;
+  const phase = raw.phase === 'won' || raw.phase === 'crashed' || raw.phase === 'playing' ? raw.phase : 'playing';
+  const crash =
+    raw.crash === 'wall' || raw.crash === 'self' || raw.crash === 'other' ? raw.crash : null;
+  return {
+    parent,
+    child,
+    food: { x: raw.food.x, y: raw.food.y },
+    score: typeof raw.score === 'number' ? raw.score : 0,
+    turn: raw.turn,
+    phase,
+    crashedRole: isRole(raw.crashedRole) ? raw.crashedRole : null,
+    crash,
+  };
+}
+
+export function parseSnakeRoom(value: unknown): SnakeRoom | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.parentId !== 'string') return null;
+  const ready = raw.ready as { parent?: unknown; child?: unknown } | undefined;
+  const inputs = raw.inputs as { parent?: unknown; child?: unknown } | undefined;
+  const parentInput = inputs?.parent;
+  const childInput = inputs?.child;
+  const status: SnakeRoomStatus =
+    raw.status === 'playing' ||
+    raw.status === 'countdown' ||
+    raw.status === 'won' ||
+    raw.status === 'crashed' ||
+    raw.status === 'lobby'
+      ? raw.status
+      : 'lobby';
+  return {
+    parentId: raw.parentId,
+    childUid: typeof raw.childUid === 'string' ? raw.childUid : null,
+    status,
+    countdownAt: typeof raw.countdownAt === 'string' ? raw.countdownAt : null,
+    ready: { parent: ready?.parent === true, child: ready?.child === true },
+    inputs: {
+      parent: isDir(parentInput) ? parentInput : null,
+      child: isDir(childInput) ? childInput : null,
+    },
+    match: parseMatch(raw.match),
+    restartRequested: raw.restartRequested === true,
+    seq: typeof raw.seq === 'number' ? raw.seq : 0,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : undefined,
+    stepAt: typeof raw.stepAt === 'number' ? raw.stepAt : null,
+  };
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export function subscribeSnakeRoom(
+  parentId: string,
+  onChange: (room: SnakeRoom | null) => void
+): Unsubscribe {
+  let unsub: Unsubscribe | null = null;
+  let cancelled = false;
+  void getDatabaseInstance().then((db) => {
+    if (cancelled) return;
+    unsub = onValue(ref(db, snakeRoomPath(parentId)), (snap) => {
+      onChange(snap.exists() ? parseSnakeRoom(snap.val()) : null);
+    });
+  });
+  return () => {
+    cancelled = true;
+    if (unsub) unsub();
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? { ...(value as Record<string, unknown>) } : {};
+}
+
+/** Parent opens the shared redeem match. Room id is their existing Auth uid. */
+export async function openParentSnakeRoom(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  const now = Date.now();
+  if (!snap.exists()) {
+    await update(roomRef, {
+      parentId,
+      childUid: null,
+      joinCode: 'SNAKE1',
+      status: 'lobby',
+      countdownAt: null,
+      ready: { parent: true, child: false },
+      inputs: { parent: null, child: null },
+      match: null,
+      restartRequested: false,
+      seq: 0,
+      stepAt: null,
+      createdAt: nowIso(),
+      updatedAt: now,
+    });
+    return;
+  }
+  const room = parseSnakeRoom(snap.val());
+  if (!room || room.parentId !== parentId) {
+    throw new Error('חדר המשחק לא שייך לחשבון הזה');
+  }
+  const replay = room.status === 'won' || room.status === 'crashed';
+  const patch: Record<string, unknown> = {
+    'ready/parent': true,
+    updatedAt: now,
+  };
+  if (replay) {
+    patch.status = 'lobby';
+    patch.countdownAt = null;
+    patch['ready/child'] = false;
+    patch.childUid = null;
+    patch.restartRequested = false;
+    patch['inputs/parent'] = null;
+    patch['inputs/child'] = null;
+    patch.match = null;
+    patch.stepAt = null;
+    patch.seq = 0;
+  }
+  await update(roomRef, patch);
+}
+
+/** Child is already signed in from the deal-redeem token. This only marks them in the room. */
+export async function joinChildSnakeRoom(parentId: string): Promise<void> {
+  const uid = await getCurrentUserId({ allowAnonymous: true });
+  if (!uid) throw new Error('התחברות הילד נכשלה');
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  if (!snap.exists()) throw new Error('ההורה עוד לא פתח את המשחק');
+  const room = parseSnakeRoom(snap.val());
+  if (!room) throw new Error('חדר המשחק לא תקין');
+  if (room.parentId === uid) {
+    throw new Error('פתחו את קישור הילד בחלון פרטי או במכשיר אחר');
+  }
+  if (room.childUid && room.childUid !== uid) {
+    throw new Error('כבר יש ילד במשחק הזה');
+  }
+  await update(roomRef, {
+    childUid: uid,
+    'ready/child': true,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function readSnakeRoom(parentId: string): Promise<SnakeRoom | null> {
+  const db = await getDatabaseInstance();
+  const snap = await get(ref(db, snakeRoomPath(parentId)));
+  return snap.exists() ? parseSnakeRoom(snap.val()) : null;
+}
+
+/** Both players are in. Opening countdown, then the parent releases play. */
+export async function startSnakeMatch(parentId: string): Promise<SnakeRoom | null> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const result = await runTransaction(roomRef, (current) => {
+    if (current == null) return current;
+    const room = parseSnakeRoom(current);
+    if (!room || room.status !== 'lobby') return current;
+    if (!room.ready.parent || !room.ready.child || !room.childUid) return current;
+    const now = Date.now();
+    return {
+      ...asRecord(current),
+      status: 'countdown',
+      countdownAt: new Date(now).toISOString(),
+      match: createSnakeMatch(),
+      inputs: { parent: null, child: null },
+      restartRequested: false,
+      seq: 0,
+      stepAt: null,
+      updatedAt: now,
+    };
+  });
+  return parseSnakeRoom(result.snapshot.val());
+}
+
+/** Opening countdown finished. The child's snake is already set to move. */
+export async function releaseSnakePlay(parentId: string): Promise<SnakeRoom | null> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const result = await runTransaction(roomRef, (current) => {
+    if (current == null) return current;
+    const room = parseSnakeRoom(current);
+    if (!room || room.status !== 'countdown') return current;
+    const stepAt = Date.now();
+    return {
+      ...asRecord(current),
+      status: 'playing',
+      stepAt,
+      updatedAt: stepAt,
+    };
+  });
+  return parseSnakeRoom(result.snapshot.val());
+}
+
+/** A steer counts only while that snake is the one moving. */
+export async function writeSnakeInput(parentId: string, role: SnakeRole, dir: SnakeDir): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  await runTransaction(roomRef, (current) => {
+    if (current == null) return current;
+    const room = parseSnakeRoom(current);
+    if (!room?.match || room.match.phase !== 'playing' || room.match.turn !== role) return current;
+    return {
+      ...asRecord(current),
+      inputs: { ...room.inputs, [role]: dir },
+      updatedAt: Date.now(),
+    };
+  });
+}
+
+export async function requestSnakeRestart(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  await update(ref(db, snakeRoomPath(parentId)), {
+    restartRequested: true,
+    updatedAt: Date.now(),
+  });
+}
+
+/** After a fail: score and both snakes start over. The other player takes the turn. */
+export async function continueSnakeTurn(parentId: string): Promise<SnakeRoom | null> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const result = await runTransaction(roomRef, (current) => {
+    if (current == null) return current;
+    const existing = parseSnakeRoom(current);
+    const match = existing?.match;
+    if (!existing || !match || match.phase !== 'crashed') return current;
+    const crashed = match.crashedRole ?? match.turn;
+    const nextTurn = crashed === 'parent' ? 'child' : 'parent';
+    const fresh = createSnakeMatch();
+    const parentDir = safeDir(fresh.parent, fresh.child.body);
+    const childDir = safeDir(fresh.child, fresh.parent.body);
+    const stepAt = Date.now();
+    return {
+      ...asRecord(current),
+      status: 'playing',
+      inputs: { parent: null, child: null },
+      restartRequested: false,
+      stepAt,
+      seq: existing.seq + 1,
+      updatedAt: stepAt,
+      match: {
+        ...fresh,
+        score: 0,
+        phase: 'playing',
+        crashedRole: null,
+        crash: null,
+        turn: nextTurn,
+        parent: { ...fresh.parent, dir: parentDir, queued: parentDir, ready: nextTurn === 'parent' },
+        child: { ...fresh.child, dir: childDir, queued: childDir, ready: nextTurn === 'child' },
+      },
+    };
+  });
+  return parseSnakeRoom(result.snapshot.val());
+}
+
+/**
+ * Parent tab is the only clock. Publish a tick it already applied.
+ * A direction that landed during the write stays with the snake whose turn it is.
+ */
+export async function syncSnakeRoom(room: SnakeRoom): Promise<void> {
+  if (!room.match) return;
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(room.parentId));
+  await runTransaction(roomRef, (current) => {
+    if (current == null) return current;
+    const existing = parseSnakeRoom(current);
+    if (!existing || !room.match) return current;
+    if (room.seq < existing.seq) return current;
+    const turnChanged = existing.match?.turn != null && existing.match.turn !== room.match.turn;
+    const turn = room.match.turn;
+    const inputs = turnChanged
+      ? { parent: null, child: null }
+      : {
+          parent: turn === 'parent' ? (existing.inputs.parent ?? room.inputs.parent) : null,
+          child: turn === 'child' ? (existing.inputs.child ?? room.inputs.child) : null,
+        };
+    return {
+      ...asRecord(current),
+      match: room.match,
+      status: room.status,
+      seq: room.seq,
+      stepAt: typeof room.stepAt === 'number' ? room.stepAt : existing.stepAt ?? null,
+      inputs,
+      updatedAt: Date.now(),
+    };
+  });
+}

@@ -1,7 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type AnimationEvent,
+} from 'react';
 import nextDynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { DashboardFigmaBackground } from '@/components/dashboard/DashboardFigmaBackground';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
 import { DashboardHeaderMenu } from '@/components/dashboard/DashboardHeaderMenu';
@@ -10,7 +19,6 @@ import { DashboardDailyAverageCard } from '@/components/dashboard/DashboardDaily
 import {
   DashboardChallengeBanner,
 } from '@/components/dashboard/DashboardChallengeBanner';
-import { DashboardWeekTracker } from '@/components/dashboard/DashboardWeekTracker';
 import { DashboardQuickActions } from '@/components/dashboard/DashboardQuickActions';
 import {
   DashboardContractImageCard,
@@ -21,9 +29,12 @@ import {
   DashboardDealsSection,
 } from '@/components/dashboard/DashboardDealsSection';
 import type { ParentChallengeSetupResult } from '@/components/dashboard/challenge/ParentChallengeSetupOverlay';
-import type { ParentRedemptionConfirmResult } from '@/components/dashboard/challenge/ParentRedemptionConfirmOverlay';
 import { ChildCastleConfetti } from '@/components/onboarding/child/ChildCastleConfetti';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
+import {
+  FunnelViewportProvider,
+  type FunnelViewportMetrics,
+} from '@/components/ui/FunnelViewportContext';
 import { preloadSubscriptionHero } from '@/lib/onboarding/preloadSubscriptionHero';
 
 import {
@@ -34,11 +45,6 @@ import {
   V03_CHALLENGE_SETUP_ASSETS,
   V03_CHALLENGE_SETUP_LAYOUT,
 } from '@/constants/v03-challenge-layout';
-import { usePostGameSync } from '@/hooks/usePostGameSync';
-import {
-  postGameChildChangeText,
-  postGameParentSuggestedChangeText,
-} from '@/lib/onboarding/postGameSync';
 import {
   canOpenParentChallengeSetup,
   deriveHourlyRate,
@@ -49,8 +55,9 @@ import {
 } from '@/lib/challenge/v03DashboardChallenge';
 import {
   persistParentChallengeSetup,
-  persistParentRedemptionConfirm,
 } from '@/lib/challenge/v03ChallengeFirestore';
+import { dealBadgeDownloadUrl, storeDealBadge } from '@/lib/challenge/dealBadge';
+import { updateChild } from '@/lib/api/children';
 import { computeParentDailyAverageMetrics } from '@/lib/dashboard/parentDailyAverage';
 import { getUserChallenges } from '@/lib/api/challenges';
 import { resolveDashboardChildShareUrl } from '@/lib/api/bondingInvites';
@@ -62,17 +69,10 @@ import type { FirestoreChallenge, WeeklyUpload } from '@/types/firestore';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
-const ParentChallengeSetupOverlay = nextDynamic(
+const TempDealSetupReviewFunnel = nextDynamic(
   () =>
-    import('@/components/dashboard/challenge/ParentChallengeSetupOverlay').then((m) => ({
-      default: m.ParentChallengeSetupOverlay,
-    })),
-  { ssr: false }
-);
-const ParentRedemptionConfirmOverlay = nextDynamic(
-  () =>
-    import('@/components/dashboard/challenge/ParentRedemptionConfirmOverlay').then((m) => ({
-      default: m.ParentRedemptionConfirmOverlay,
+    import('@/components/temp/TempDealSetupReviewFunnel').then((m) => ({
+      default: m.TempDealSetupReviewFunnel,
     })),
   { ssr: false }
 );
@@ -109,7 +109,7 @@ function ensurePwaInstallListener() {
 function isChildDashboardTokenUrl(url: string): boolean {
   try {
     const parsed = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'https://joystie.local');
-    return parsed.pathname.includes('/dashboard/child') && Boolean(parsed.searchParams.get('token')?.trim());
+    return parsed.pathname === '/wallet' && Boolean(parsed.searchParams.get('token')?.trim());
   } catch {
     return false;
   }
@@ -147,30 +147,16 @@ export function ParentDashboardScreen({
   challengeEnabled = true,
   onRefresh,
 }: ParentDashboardScreenProps) {
+  const router = useRouter();
   const childName = dashboardData.child.name;
 
   const shareUrl = childShareUrl || '#';
 
-  const { merged } = usePostGameSync({
-    parentId: dashboardData.parent.id,
-    role: 'parent',
-    enabled: Boolean(dashboardData.parent.id),
-  });
-
-  const changeTexts = useMemo(() => {
-    if (dashboardData.child.changes?.length) {
-      return dashboardData.child.changes.slice(0, 2);
-    }
-    const texts: string[] = [];
-    const first = postGameChildChangeText(merged);
-    const second = postGameParentSuggestedChangeText(merged);
-    if (first) texts.push(first);
-    if (second && second !== first) texts.push(second);
-    return texts;
-  }, [dashboardData.child.changes, merged]);
-
   const [subscriptionOpen, setSubscriptionOpen] = useState(initialSubscriptionOpen);
   const [parentSetupOpen, setParentSetupOpen] = useState(false);
+  const [setupExiting, setSetupExiting] = useState(false);
+  const setupHostRef = useRef<HTMLDivElement>(null);
+  const [setupMetrics, setSetupMetrics] = useState<FunnelViewportMetrics | null>(null);
   const [showChallengeConfetti, setShowChallengeConfetti] = useState(false);
   const [parentRedemptionOpen, setParentRedemptionOpen] = useState(false);
   const [redemptionDismissedAt, setRedemptionDismissedAt] = useState<number | null>(null);
@@ -178,6 +164,7 @@ export function ParentDashboardScreen({
   const [completedDealsOpen, setCompletedDealsOpen] = useState(false);
   const [contractImageOpen, setContractImageOpen] = useState(false);
   const [contractImageUrl, setContractImageUrl] = useState<string | null>(null);
+  const [contractImageTitle, setContractImageTitle] = useState<string | null>(null);
   const contractBlobRef = useRef<Blob | null>(null);
   const [dealRunningOpen, setDealRunningOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -354,9 +341,27 @@ export function ParentDashboardScreen({
 
   const handleViewContract = useCallback(async () => {
     const imageUrl = await resolveContractImageUrl();
+    setContractImageTitle(null);
     setContractImageUrl(imageUrl);
     setContractImageOpen(true);
   }, [resolveContractImageUrl]);
+
+  const dealBadgePath = dashboardData.challenge.badgeStoragePath;
+  const showDealBadge = dealSet && Boolean(dealBadgePath);
+
+  const handleViewDealBadge = useCallback(async () => {
+    if (!dealBadgePath) return;
+    const name = dashboardData.child.name || 'הילד';
+    setContractImageTitle(`תג הדיל עם ${name}`);
+    try {
+      const imageUrl = await dealBadgeDownloadUrl(dealBadgePath);
+      setContractImageUrl(imageUrl);
+    } catch (error) {
+      logger.warn('Could not open deal badge:', error);
+      setContractImageUrl(null);
+    }
+    setContractImageOpen(true);
+  }, [dealBadgePath, dashboardData.child.name]);
 
   const handleShareContract = useCallback(async () => {
     try {
@@ -423,13 +428,15 @@ export function ParentDashboardScreen({
     ) {
       return;
     }
-    setParentRedemptionOpen(true);
+    parentRedemptionOpenRef.current = true;
+    router.push('/deal-redeem');
   }, [
     challengeEnabled,
     countdownDone,
     pageVisible,
     weeklyUpload?.status,
     redemptionDismissedAt,
+    router,
   ]);
 
   useEffect(() => {
@@ -456,69 +463,123 @@ export function ParentDashboardScreen({
     weeklyUpload?.status,
   ]);
 
+  const openParentSetup = () => {
+    setSetupExiting(false);
+    setParentSetupOpen(true);
+  };
+
+  const dismissParentSetup = () => {
+    setSetupExiting(true);
+  };
+
+  const finishParentSetupExit = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (!setupExiting) return;
+    setParentSetupOpen(false);
+    setSetupExiting(false);
+    setSetupMetrics(null);
+  };
+
+  useLayoutEffect(() => {
+    if (!parentSetupOpen) return undefined;
+    const el = setupHostRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      el.style.setProperty('--v03-screen-width', `${width}px`);
+      el.style.setProperty('--v03-content-width', `${Math.max(width - 48, 0)}px`);
+      setSetupMetrics({
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        designWidth: width,
+        viewportWidth: width,
+        viewportHeight: height,
+        needsVerticalScroll: false,
+        usableCanvasHeightPx: height,
+        canvasHeightPx: height,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [parentSetupOpen]);
+
   const handleBannerClick = () => {
     if (!challengeEnabled) {
       setSubscriptionOpen(true);
       return;
     }
     if (canSetup) {
-      setParentSetupOpen(true);
+      openParentSetup();
       return;
     }
     // Week-summary banner — open parent redemption / week summary.
     if (countdownDone) {
-      setRedemptionDismissedAt(null);
-      setParentRedemptionOpen(true);
+      router.push('/deal-redeem');
     }
   };
 
   /** Quick-action create deal — setup / subscription / already-running card. */
   const handleCreateDeal = () => {
-    if (canSetup) {
-      setParentSetupOpen(true);
-      return;
-    }
     if (!challengeEnabled) {
       setSubscriptionOpen(true);
       return;
     }
-    setDealRunningOpen(true);
+    openParentSetup();
   };
 
-  const handleParentSetupSubmit = useCallback(
-    async (result: ParentChallengeSetupResult) => {
+  const handleDealSetupCreate = useCallback(
+    async (draft: {
+      baselineHours: number;
+      targetHours: number;
+      weeklyBudget: number;
+      hourlyRate: number;
+    }) => {
       const parentId = dashboardData.parent.id;
       if (!parentId) return;
-      try {
-        await persistParentChallengeSetup(parentId, dashboardData.child.id || undefined, result);
-        // Overlay stays on «נשלח» ~15s, then calls onClose.
-        await onRefresh();
-      } catch (error) {
-        logger.error('Parent challenge setup failed:', error);
+      const { allocateChallengeId } = await import('@/lib/api/challenges');
+      const dealId = await allocateChallengeId();
+      const storagePath = await storeDealBadge({
+        parentId,
+        dealId,
+        childName: dashboardData.child.name || 'דיל',
+        weeklyBudget: draft.weeklyBudget,
+        targetHours: draft.targetHours,
+        hourlyRate: draft.hourlyRate,
+      });
+      const result: ParentChallengeSetupResult & {
+        targetDailyHours?: number;
+        baselineDailyHours?: number;
+        challengeId?: string;
+        badge?: { storagePath: string; createdAt: string };
+      } = {
+        weeklyBudget: draft.weeklyBudget,
+        hourlyRate: draft.hourlyRate,
+        estimatedDailyHours: draft.baselineHours,
+        projectedRemaining: 0,
+        startDateIso: new Date().toISOString(),
+        redemptionOpenIso: new Date().toISOString(),
+        targetDailyHours: draft.targetHours,
+        baselineDailyHours: draft.baselineHours,
+        challengeId: dealId,
+        badge: { storagePath, createdAt: new Date().toISOString() },
+      };
+      await persistParentChallengeSetup(parentId, dashboardData.child.id || undefined, result);
+      const device =
+        typeof sessionStorage !== 'undefined'
+          ? sessionStorage.getItem('onboardingChildDeviceType')
+          : null;
+      if ((device === 'ios' || device === 'android') && dashboardData.child.id) {
+        await updateChild(dashboardData.child.id, { deviceType: device }, parentId);
       }
-    },
-    [dashboardData.parent.id, dashboardData.child.id, onRefresh]
-  );
-
-  const handleParentRedemptionConfirm = useCallback(
-    async (result: ParentRedemptionConfirmResult) => {
-      const parentId = dashboardData.parent.id;
-      const challengeId = dashboardData.activeChallengeId;
-      if (!parentId || !challengeId) return;
-      setRedemptionDismissedAt(null);
-      await persistParentRedemptionConfirm(parentId, challengeId, result);
-      setParentRedemptionOpen(false);
       await onRefresh();
     },
-    [dashboardData.parent.id, dashboardData.activeChallengeId, onRefresh]
+    [dashboardData.parent.id, dashboardData.child.id, dashboardData.child.name, onRefresh]
   );
-
-  const handleParentRedemptionClose = useCallback(() => {
-    setParentRedemptionOpen(false);
-    if (weeklyUpload?.status === 'pending') {
-      setRedemptionDismissedAt(Date.now());
-    }
-  }, [weeklyUpload?.status]);
 
   useEffect(() => {
     preloadSubscriptionHero();
@@ -530,7 +591,7 @@ export function ParentDashboardScreen({
 
   useEffect(() => {
     if (!initialChallengeSetupOpen) return;
-    setParentSetupOpen(true);
+    openParentSetup();
     setShowChallengeConfetti(true);
     const timer = window.setTimeout(
       () => setShowChallengeConfetti(false),
@@ -639,7 +700,6 @@ export function ParentDashboardScreen({
                                   challengeDays: dashboardData.challenge.challengeDays,
                                   weeklyBudget,
                                   hourlyRate,
-                                  countdownTarget,
                                 }
                               : null
                           }
@@ -675,30 +735,14 @@ export function ParentDashboardScreen({
                         onCopyWalletLink={handleCopyChildUrl}
                         onShareContract={() => void handleShareContract()}
                         onViewContract={() => void handleViewContract()}
+                        onViewDealBadge={
+                          showDealBadge ? () => void handleViewDealBadge() : undefined
+                        }
                         onAddToHome={handleAddToHome}
                       />
                     </DashboardEnter>
                   ) : null}
 
-                  <DashboardEnter
-                    index={5}
-                    className="flex w-full flex-col items-center"
-                  >
-                    <div
-                      className="flex w-full flex-col items-center"
-                      style={{ gap: PARENT_DASHBOARD_LAYOUT.frame3Gap }}
-                    >
-                      <DashboardWeekTracker
-                        week={displayWeek}
-                        dailyScreenTimeGoal={dashboardData.challenge.dailyScreenTimeGoal}
-                        childName={displayChildName}
-                        childId={dashboardData.child.id}
-                        parentId={dashboardData.parent.id}
-                        changes={changeTexts}
-                        changeDayChecks={dashboardData.child.changeDayChecks}
-                      />
-                    </div>
-                  </DashboardEnter>
                 </>
               )}
             </div>
@@ -707,15 +751,32 @@ export function ParentDashboardScreen({
       </div>
 
       {parentSetupOpen ? (
-        <ParentChallengeSetupOverlay
-          visible
-          childName={displayChildName}
-          childGender={dashboardData.child.gender || PLACEHOLDER_CHILD.gender}
-          parentGender={dashboardData.parent.gender === 'male' ? 'male' : 'female'}
-          estimatedDailyHours={estimatedDailyHours}
-          onClose={() => setParentSetupOpen(false)}
-          onSubmit={handleParentSetupSubmit}
-        />      ) : null}
+        <div
+          ref={setupHostRef}
+          data-v03-funnel
+          className={`absolute inset-0 z-[70] h-full overflow-hidden bg-[#05161A] ${
+            setupExiting ? 'deal-setup-host-out' : 'deal-setup-host-in'
+          }`}
+          onAnimationEnd={finishParentSetupExit}
+        >
+          {setupMetrics ? (
+            <FunnelViewportProvider
+              isDesktop={false}
+              metrics={setupMetrics}
+              layoutReady
+            >
+              <div data-v03-funnel-canvas className="relative h-full w-full min-h-0">
+                <TempDealSetupReviewFunnel
+                  childName={displayChildName}
+                  initialBaselineHours={estimatedDailyHours}
+                  onDismiss={dismissParentSetup}
+                  onCreateDeal={handleDealSetupCreate}
+                />
+              </div>
+            </FunnelViewportProvider>
+          ) : null}
+        </div>
+      ) : null}
 
       {showChallengeConfetti ? (
         <div
@@ -736,22 +797,6 @@ export function ParentDashboardScreen({
         </div>
       ) : null}
 
-      {parentRedemptionOpen ? (
-        <ParentRedemptionConfirmOverlay
-          visible
-          childName={displayChildName}
-          weeklyBudget={weeklyBudget}
-          hourlyRate={hourlyRate}
-          initialTotalHours={
-            weeklyUpload?.processedData?.screenTimeMinutes
-              ? weeklyUpload.processedData.screenTimeMinutes / 60
-              : 0
-          }
-          onClose={handleParentRedemptionClose}
-          onConfirm={handleParentRedemptionConfirm}
-        />
-      ) : null}
-
       {subscriptionOpen ? (
         <DashboardSubscriptionOverlay visible onClose={closeSubscription} />
       ) : null}
@@ -760,6 +805,10 @@ export function ParentDashboardScreen({
         visible={contractImageOpen}
         imageUrl={contractImageUrl}
         childName={displayChildName}
+        title={contractImageTitle || undefined}
+        emptyLabel={
+          contractImageTitle ? 'אין תג דיל זמין כרגע' : undefined
+        }
         onClose={() => setContractImageOpen(false)}
       />
 

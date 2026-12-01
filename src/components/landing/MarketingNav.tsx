@@ -817,7 +817,7 @@ export function MarketingNav({
                   </div>
                 </div>
 
-                {/* Language toggle — Figma globe-02 in purple circle */}
+                {/* Language toggle — globe icon in purple circle */}
                 <div className="flex w-full shrink-0 items-center justify-between px-5">
                   <div className="flex items-center gap-1.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#8c00ff]">

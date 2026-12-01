@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { ConsultantPayStart } from '@/components/consultant/ConsultantPayStart';
 
 export const metadata: Metadata = {
-  title: 'תשלום | Joystie',
+  title: 'ליווי אישי | Joystie',
   robots: { index: false, follow: false },
 };
 

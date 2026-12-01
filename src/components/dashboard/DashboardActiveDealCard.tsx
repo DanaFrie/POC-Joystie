@@ -4,29 +4,33 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { formatCountdown } from '@/components/dashboard/DashboardScreenTimeRing';
 import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
+import { getActiveDealCountdownTarget } from '@/lib/challenge/v03DashboardChallenge';
 import { formatNumber } from '@/utils/formatting';
 
 function pad2(n: number) {
   return String(Math.max(0, n)).padStart(2, '0');
 }
 
+const DEAL_WAITING_LINE = 'מחכים לכם בוואטסאפ בשבת להתחיל את השבוע';
+
 type DashboardActiveDealCardProps = {
   hourlyRate: number;
-  countdownTarget?: Date | null;
+  startDate?: string;
 };
 
 /** Active deal frame — countdown + ₪/screen-hour only. */
 export function DashboardActiveDealCard({
   hourlyRate,
-  countdownTarget = null,
+  startDate,
 }: DashboardActiveDealCardProps) {
   const [now, setNow] = useState(() => Date.now());
+  const countdownTarget = getActiveDealCountdownTarget(startDate, new Date(now));
 
   useEffect(() => {
-    if (!countdownTarget) return;
+    if (!startDate) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [countdownTarget]);
+  }, [startDate]);
 
   const remainingMs = countdownTarget
     ? Math.max(0, countdownTarget.getTime() - now)
@@ -39,8 +43,32 @@ export function DashboardActiveDealCard({
       className="relative flex w-full items-center justify-between gap-2 rounded-[32px] border border-[#40626A] bg-white/5 py-[25px] pe-3 ps-6"
       dir="rtl"
     >
-      <div className="flex flex-col items-center justify-center gap-[3px]">
-        <div className="flex items-center justify-center gap-[3px]">
+      {countdownTarget ? (
+        <div className="flex flex-col items-center justify-center gap-[3px]">
+          <div className="flex items-center justify-center gap-[3px]">
+            <span className="relative size-[18px] shrink-0 overflow-hidden">
+              <Image
+                src={PARENT_DASHBOARD_ASSETS.timeCircle}
+                alt=""
+                width={18}
+                height={18}
+                className="size-[18px]"
+                unoptimized
+              />
+            </span>
+            <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
+              ספירה לאחור
+            </p>
+          </div>
+          <p
+            className="whitespace-nowrap text-right font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white"
+            dir="ltr"
+          >
+            {countdownLabel}
+          </p>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-[3px]">
           <span className="relative size-[18px] shrink-0 overflow-hidden">
             <Image
               src={PARENT_DASHBOARD_ASSETS.timeCircle}
@@ -51,17 +79,11 @@ export function DashboardActiveDealCard({
               unoptimized
             />
           </span>
-          <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
-            ספירה לאחור
+          <p className="text-right font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
+            {DEAL_WAITING_LINE}
           </p>
         </div>
-        <p
-          className="whitespace-nowrap text-right font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white"
-          dir="ltr"
-        >
-          {countdownLabel}
-        </p>
-      </div>
+      )}
 
       <div className="flex flex-col items-start justify-center gap-[3px]">
         <div className="flex items-center justify-start gap-[3px]">

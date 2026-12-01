@@ -1,0 +1,25 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="297.778" height="297.778" viewBox="0 0 297.778 297.778" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Frame 1430106965">
+<g id="Ellipse 187" filter="url(#filter0_d_0_295)">
+<use xlink:href="#stroke0_0_295" fill="#093532"/>
+<mask id="stroke1_0_295" fill="white">
+<use xlink:href="#stroke0_0_295"/>
+</mask>
+<path d="M286.34 146.03C286.34 221.942 224.801 283.481 148.889 283.481C72.9769 283.481 11.4379 221.942 11.4379 146.03C11.4379 70.1174 72.9769 8.5784 148.889 8.5784C224.801 8.5784 286.34 70.1174 286.34 146.03ZM30.0409 146.03C30.0409 211.668 83.2511 264.878 148.889 264.878C214.527 264.878 267.737 211.668 267.737 146.03C267.737 80.3916 214.527 27.1814 148.889 27.1814C83.2511 27.1814 30.0409 80.3916 30.0409 146.03Z" stroke-width="1.88356" stroke="#CEF1E6" stroke-opacity="0.15" mask="url(#stroke1_0_295)"/>
+</g>
+<path id="Ellipse 186" d="M148.889 17.8633C148.889 12.7354 153.051 8.54574 158.167 8.89187C168.346 9.58048 178.416 11.4002 188.192 14.3173C193.106 15.7835 195.538 21.1647 193.743 25.9683V25.9683C191.949 30.7719 186.607 33.1737 181.678 31.7594C174.003 29.557 166.125 28.1336 158.165 27.5106C153.053 27.1105 148.889 22.9912 148.889 17.8633V17.8633Z" fill="#00E7A2"/>
+</g>
+<defs>
+<filter id="filter0_d_0_295" x="2.38419e-07" y="2.23517e-07" width="297.778" height="297.778" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2.85947"/>
+<feGaussianBlur stdDeviation="5.71893"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.4 0 0 0 0 0.2 0 0 0 0 0.6 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_295"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_295" result="shape"/>
+</filter>
+<path id="stroke0_0_295" d="M286.34 146.03C286.34 221.942 224.801 283.481 148.889 283.481C72.9769 283.481 11.4379 221.942 11.4379 146.03C11.4379 70.1174 72.9769 8.5784 148.889 8.5784C224.801 8.5784 286.34 70.1174 286.34 146.03ZM30.0409 146.03C30.0409 211.668 83.2511 264.878 148.889 264.878C214.527 264.878 267.737 211.668 267.737 146.03C267.737 80.3916 214.527 27.1814 148.889 27.1814C83.2511 27.1814 30.0409 80.3916 30.0409 146.03Z"/>
+</defs>
+</svg>

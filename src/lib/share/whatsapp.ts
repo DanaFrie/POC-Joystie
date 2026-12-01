@@ -44,17 +44,20 @@ function isMobileHandset(): boolean {
 }
 
 /**
- * Mobile: `whatsapp://send?text=` via synthetic click — no wa.me navigation (Safari
+ * Mobile: `whatsapp://send` via synthetic click — no wa.me navigation (Safari
  * universal links often resume the app without the prefilled composer).
- * Desktop: `wa.me` in a new tab.
+ * Desktop: `wa.me` in a new tab. Pass `phone` to open that chat.
  */
-export function openWhatsAppWithMessage(text: string): void {
+export function openWhatsAppWithMessage(text: string, phone?: string): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const encoded = encodeURIComponent(text);
+  const digits = phone?.replace(/\D/g, '') ?? '';
 
   if (isMobileHandset()) {
-    const nativeUrl = `${WHATSAPP_NATIVE_SEND_SCHEME}?text=${encoded}`;
+    const nativeUrl = digits
+      ? `${WHATSAPP_NATIVE_SEND_SCHEME}?phone=${digits}&text=${encoded}`
+      : `${WHATSAPP_NATIVE_SEND_SCHEME}?text=${encoded}`;
     const link = document.createElement('a');
     link.href = nativeUrl;
     link.style.display = 'none';
@@ -65,7 +68,9 @@ export function openWhatsAppWithMessage(text: string): void {
     return;
   }
 
-  const webUrl = `${WHATSAPP_SHARE_BASE_URL}?text=${encoded}`;
+  const webUrl = digits
+    ? `${WHATSAPP_SHARE_BASE_URL}${digits}?text=${encoded}`
+    : `${WHATSAPP_SHARE_BASE_URL}?text=${encoded}`;
   const opened = window.open(webUrl, '_blank', 'noopener,noreferrer');
   if (!opened) {
     window.open(webUrl, '_blank');

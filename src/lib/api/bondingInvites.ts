@@ -51,7 +51,7 @@ export async function getLatestBondingInviteForParent(
 }
 
 /**
- * Parent share/copy URL for child dashboard — `/dashboard/child?token=…` (30 days).
+ * Parent share/copy URL for the child wallet — `/wallet?token=…` (30 days).
  * Token is parentId + childId only; active challenge is resolved at load time.
  */
 export async function resolveDashboardChildShareUrl(params: {

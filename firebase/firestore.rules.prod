@@ -184,7 +184,7 @@ service cloud.firestore {
         request.resource.data.parentId == resource.data.parentId &&
         request.resource.data.childId == resource.data.childId &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['weeklyUpload', 'moneyGoals', 'updatedAt']);
+          .hasOnly(['weeklyUpload', 'moneyGoals', 'pendingRedeemChoice', 'updatedAt']);
 
       // Create / full write for owning parent
       allow create: if isAuthenticated() &&
@@ -197,6 +197,12 @@ service cloud.firestore {
       allow delete: if isAuthenticated() &&
         resource != null &&
         resource.data.parentId == request.auth.uid;
+
+      match /weeks/{weekId} {
+        allow read: if true;
+        allow write: if isAuthenticated() &&
+          get(/databases/$(database)/documents/challenges/$(challengeId)).data.parentId == request.auth.uid;
+      }
 
     }
 

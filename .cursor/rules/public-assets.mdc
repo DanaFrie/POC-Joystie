@@ -1,0 +1,35 @@
+---
+description: Public asset folders. Ask before adding a path outside this layout.
+alwaysApply: true
+---
+
+# Public assets
+
+New files under `public/` go in the folder below that already matches the surface. Filenames are kebab-case. `favicon.ico` is the only file at the `public` root.
+
+```
+public/
+  favicon.ico
+  brand/
+  deals/
+  dashboard/
+    deals/  dori/  icons/  quick-actions/  screen-time/
+  landing/
+    about/  blog/  consultant/  cta/  decor/  diff/  donex/
+    dori/  footer/  hero/  how-it-works/  ideas/  nav/  science/
+  onboarding/
+    charts/  child/  landing/  parent/  reveal/
+    signup/
+      invite/  journey/  oauth/
+      hero.webp
+```
+
+Signup art is `onboarding/signup/`. Screen-time media is `dashboard/screen-time/`. Deal-setup art is `deals/`.
+
+Figma downloads: one local file, WebP for pictures, no MCP asset URL in code. See `figma-assets.mdc`.
+
+## Ask first
+
+If a file does not fit an existing folder — a new top-level area, a new section folder, or another root file — stop and ask the user for that exception. Do not invent the folder in the meantime.
+
+After an approved move, update every code path in the same change.

@@ -32,6 +32,8 @@ type FunnelViewportProps = {
   ignoreSafeArea?: boolean;
   /** Force no vertical scroll (subscription popup — content scales to 100vh). */
   lockScroll?: boolean;
+  /** QR path for desktop gate (defaults inside FunnelDesktopOverlay). */
+  desktopScanPath?: string;
 };
 
 function funnelSurfaceClass(surface: FunnelSurface): string {
@@ -81,8 +83,19 @@ function measureViewport(
   ignoreSafeArea: boolean
 ): FunnelViewportMetrics {
   const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-  const width = Math.max(vv?.width ?? 0, document.documentElement.clientWidth, window.innerWidth);
-  const height = Math.max(vv?.height ?? 0, document.documentElement.clientHeight, window.innerHeight);
+  /**
+   * Prefer `visualViewport` when present — on iOS Safari `innerHeight` /
+   * `100vh` can include the area behind the browser chrome, so CTAs sit
+   * under the URL/tool bars. `visualViewport` tracks the visible height.
+   */
+  const width =
+    vv && vv.width > 0
+      ? vv.width
+      : Math.max(document.documentElement.clientWidth, window.innerWidth);
+  const height =
+    vv && vv.height > 0
+      ? vv.height
+      : Math.max(document.documentElement.clientHeight, window.innerHeight);
 
   const safeTop = ignoreSafeArea
     ? 0
@@ -208,6 +221,7 @@ export function FunnelViewport({
   scaleMode = 'cover',
   ignoreSafeArea = false,
   lockScroll = false,
+  desktopScanPath,
 }: FunnelViewportProps) {
   const [layoutReady, setLayoutReady] = useState(false);
   const [layout, setLayout] = useState<FunnelLayout>({
@@ -359,7 +373,9 @@ export function FunnelViewport({
           )
         ) : null}
 
-        {isDesktop && layoutReady ? <FunnelDesktopOverlay /> : null}
+        {isDesktop && layoutReady ? (
+          <FunnelDesktopOverlay scanPath={desktopScanPath} />
+        ) : null}
       </div>
     </FunnelViewportProvider>
   );

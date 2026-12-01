@@ -17,6 +17,12 @@ type BudgetStepperProps = {
   rtlValue?: boolean;
   /** Decimal places for display and step rounding (default 0). */
   decimals?: number;
+  /** Magira / calc: − left · value · + right. */
+  minusOnLeft?: boolean;
+  /** Replay a short tick when the value changes (deal-setup). */
+  softValue?: boolean;
+  /** Circle +/− size classes (default 52px). */
+  circleClassName?: string;
 };
 
 function roundToStep(value: number, step: number, decimals: number): number {
@@ -31,11 +37,13 @@ function CircleButton({
   disabled,
   onClick,
   children,
+  circleClassName,
 }: {
   label: string;
   disabled: boolean;
   onClick: () => void;
   children: ReactNode;
+  circleClassName: string;
 }) {
   return (
     <button
@@ -43,7 +51,7 @@ function CircleButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white/10 px-[15px] py-[14px] outline outline-1 outline-[#EFEFEF] outline-offset-[-1px] transition ${
+      className={`box-border flex shrink-0 items-center justify-center rounded-full bg-white/10 p-0 outline outline-1 outline-[#EFEFEF] outline-offset-[-1px] transition ${circleClassName} ${
         disabled ? 'opacity-50' : ''
       }`}
     >
@@ -63,6 +71,9 @@ export function BudgetStepper({
   suffix = '',
   rtlValue = false,
   decimals = 0,
+  minusOnLeft = false,
+  softValue = false,
+  circleClassName = 'h-[52px] w-[52px]',
 }: BudgetStepperProps) {
   const atMin = value <= min;
   const atMax = value >= max;
@@ -73,31 +84,52 @@ export function BudgetStepper({
 
   const formatted = formatNumber(value, decimals);
 
+  const plusBtn = (
+    <CircleButton
+      label="הוספה"
+      disabled={atMax}
+      onClick={() => bump(step)}
+      circleClassName={circleClassName}
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path
+          d="M12 5v14M5 12h14"
+          stroke="white"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    </CircleButton>
+  );
+
+  const minusBtn = (
+    <CircleButton
+      label="הפחתה"
+      disabled={atMin}
+      onClick={() => bump(-step)}
+      circleClassName={circleClassName}
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path d="M5 12h14" stroke="white" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </CircleButton>
+  );
+
   return (
     <div
       dir="ltr"
-      className="inline-flex flex-row items-center justify-center gap-[20px]"
+      className="inline-flex shrink-0 flex-row items-center justify-center gap-[20px]"
       role="group"
       aria-label="תקציב"
     >
-      <CircleButton
-        label="הוספה"
-        disabled={atMax}
-        onClick={() => bump(step)}
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path
-            d="M12 5v14M5 12h14"
-            stroke="white"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
-      </CircleButton>
+      {minusOnLeft ? minusBtn : plusBtn}
 
       <span
+        key={softValue ? formatted : undefined}
         dir={rtlValue ? 'rtl' : 'ltr'}
-        className="min-w-[4ch] text-center font-simpler text-[40px] font-black leading-[44px] text-white"
+        className={`min-w-[4ch] text-center font-simpler text-[clamp(32px,6dvh,40px)] font-black leading-[clamp(36px,6.5dvh,44px)] text-white${
+          softValue ? ' deal-setup-tick inline-block' : ''
+        }`}
         aria-live="polite"
         aria-atomic="true"
       >
@@ -115,15 +147,7 @@ export function BudgetStepper({
         )}
       </span>
 
-      <CircleButton
-        label="הפחתה"
-        disabled={atMin}
-        onClick={() => bump(-step)}
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M5 12h14" stroke="white" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      </CircleButton>
+      {minusOnLeft ? plusBtn : minusBtn}
     </div>
   );
 }

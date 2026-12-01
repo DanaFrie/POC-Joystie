@@ -1,11 +1,6 @@
-import {
-  buildChangeDayCheckRows,
-} from '@/lib/onboarding/changeDayChecks';
 import { createChild, getChildrenByParent, updateChild } from '@/lib/api/children';
 import { updateUser, getUser } from '@/lib/api/users';
 import { getLatestBondingInviteForParent } from '@/lib/api/bondingInvites';
-import { readOnboardingChildProgress } from '@/lib/onboarding/childProgress';
-import { readOnboardingParentProgress } from '@/lib/onboarding/parentProgress';
 import {
   DEFAULT_ONBOARDING_SCREEN_TIME_HOURS,
   getOnboardingChildrenScreenTime,
@@ -23,18 +18,6 @@ const logger = createContextLogger('FinalizeOnboardingCompletion');
 
 let finalizeInFlight: Promise<{ childId: string | null }> | null = null;
 let finalizeDoneParentId: string | null = null;
-
-function collectOnboardingChanges(
-  childText: string | null | undefined,
-  parentText: string | null | undefined
-): string[] {
-  const changes: string[] = [];
-  const first = childText?.trim();
-  if (first) changes.push(first);
-  const second = parentText?.trim();
-  if (second && second !== first) changes.push(second);
-  return changes.slice(0, 2);
-}
 
 /**
  * Prefer Firestore kidsAges (canonical after signup). Session drafts only fill gaps
@@ -131,22 +114,6 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
   }
   const selected = resolveSelectedChildDraft(user?.kidsAges);
 
-  let childProgress = null;
-  let parentProgress = null;
-  try {
-    [childProgress, parentProgress] = await Promise.all([
-      readOnboardingChildProgress(parentId),
-      readOnboardingParentProgress(parentId),
-    ]);
-  } catch (error) {
-    logger.warn('Could not read RTDB changes:', error);
-  }
-
-  const changes = collectOnboardingChanges(
-    childProgress?.changeSelectedText,
-    parentProgress?.additionalChangeText
-  );
-
   const existing = await getChildrenByParent(parentId);
   let child: FirestoreChild | null =
     (user?.primaryChildId
@@ -156,27 +123,12 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
     existing[0] ??
     null;
 
-  /** Merge onboarding texts into child.changes (max 2), preserving order. */
-  const mergeChanges = (current: string[] | undefined, incoming: string[]): string[] => {
-    const out: string[] = [];
-    for (const raw of [...(current ?? []), ...incoming]) {
-      const text = raw.trim();
-      if (!text || out.includes(text)) continue;
-      out.push(text);
-      if (out.length >= 2) break;
-    }
-    return out;
-  };
-
   if (!child) {
-    const changeDayChecks = buildChangeDayCheckRows(changes.length);
     const childId = await createChild({
       parentId,
       name: selected.name,
       age: selected.age,
       gender: selected.gender,
-      changes,
-      changeDayChecks,
       baselineDailyMinutes: selected.baselineDailyMinutes,
     });
     child = {
@@ -185,13 +137,11 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
       name: selected.name,
       age: selected.age,
       gender: selected.gender,
-      changes,
-      changeDayChecks,
       baselineDailyMinutes: selected.baselineDailyMinutes,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    logger.log('Created child on completion', { childId, changes: changes.length });
+    logger.log('Created child on completion', { childId });
   } else {
     const patch: Partial<FirestoreChild> = {
       name: selected.name || child.name,
@@ -200,29 +150,8 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
       baselineDailyMinutes: selected.baselineDailyMinutes || child.baselineDailyMinutes,
     };
 
-    const mergedChanges = mergeChanges(child.changes, changes);
-    const prevCount = child.changes?.length ?? 0;
-    if (mergedChanges.length > prevCount) {
-      patch.changes = mergedChanges;
-      const existingChecks = child.changeDayChecks ?? [];
-      if (mergedChanges.length > existingChecks.length) {
-        patch.changeDayChecks = [
-          ...existingChecks,
-          ...buildChangeDayCheckRows(mergedChanges.length - existingChecks.length),
-        ];
-      } else if (existingChecks.length === 0 && mergedChanges.length > 0) {
-        patch.changeDayChecks = buildChangeDayCheckRows(mergedChanges.length);
-      }
-    } else if (changes.length && prevCount === 0) {
-      patch.changes = changes;
-      patch.changeDayChecks = buildChangeDayCheckRows(changes.length);
-    }
-
     await updateChild(child.id, patch, parentId);
-    logger.log('Updated child on completion', {
-      childId: child.id,
-      changes: patch.changes?.length ?? prevCount,
-    });
+    logger.log('Updated child on completion', { childId: child.id });
   }
 
   // Link bonding invite from Firestore (not sessionStorage).

@@ -20,7 +20,7 @@ export default function LoginLayout({ children }: { children: React.ReactNode })
     <OnboardingFunnelRoot>
       <link
         rel="preload"
-        href="/signup/hero/box-mountain.webp"
+        href="/onboarding/signup/hero.webp"
         as="image"
         type="image/webp"
       />

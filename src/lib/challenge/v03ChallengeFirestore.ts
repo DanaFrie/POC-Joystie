@@ -1,17 +1,27 @@
 import {
   createChallenge,
-  deactivateChallenge,
   getActiveChallenge,
+  getChallenge,
   getUserChallenges,
+  listDealWeeks,
   updateChallenge,
   updateWeeklyUpload,
+  upsertDealWeek,
 } from '@/lib/api/challenges';
 import type { ChildChallengeSetupResult } from '@/components/dashboard/challenge/ChildChallengeSetupOverlay';
 import type { ChildRedemptionFlowResult } from '@/components/dashboard/challenge/ChildRedemptionOverlay';
 import type { ParentChallengeSetupResult } from '@/components/dashboard/challenge/ParentChallengeSetupOverlay';
 import type { ParentRedemptionConfirmResult } from '@/components/dashboard/challenge/ParentRedemptionConfirmOverlay';
-import { V03_CHALLENGE_DAYS } from '@/lib/challenge/v03ChallengeMath';
+import {
+  formatIsoDate,
+  nextDealStartSunday,
+  redeemSaturdaysSinceStart,
+  remainingOnCard,
+  roundMoney,
+  V03_CHALLENGE_DAYS,
+} from '@/lib/challenge/v03ChallengeMath';
 import type { FirestoreChallenge } from '@/types/firestore';
+import { updateChild } from '@/lib/api/children';
 
 function invalidateDashboardCache(parentId: string) {
   void import('@/utils/data-cache').then(({ dataCache, cacheKeys }) => {
@@ -38,36 +48,80 @@ export async function resolveNextChallengeWeekNumber(parentId: string): Promise<
   return last.weekNumber + 1;
 }
 
-/** Parent confirms weekly deal — creates or reactivates challenge in Firestore. */
+export type DealSetupWrite = ParentChallengeSetupResult & {
+  targetDailyHours?: number;
+  baselineDailyHours?: number;
+  challengeId?: string;
+  badge?: { storagePath: string; createdAt: string };
+};
+
+/**
+ * Flip a scheduled deal on when its Sunday has arrived. Returns true if a doc changed.
+ *
+ * TODO(code-review): this is the only trigger. Saving a change only stores a
+ * scheduled deal; the old deal stays active until the next getDashboardData
+ * call on or after effectiveFrom. There is no Sunday job, so a family that
+ * never opens the dashboard keeps the previous deal. Review whether the
+ * handoff should stay on dashboard load.
+ */
+export async function promoteScheduledDeal(parentId: string): Promise<boolean> {
+  const all = await getUserChallenges(parentId);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = all
+    .filter((c) => c.status === 'scheduled' && c.effectiveFrom && new Date(c.effectiveFrom) <= today)
+    .sort((a, b) => (b.effectiveFrom || '').localeCompare(a.effectiveFrom || ''));
+  const next = due[0];
+  if (!next) return false;
+  const active = all.find((c) => c.isActive && c.id !== next.id);
+  if (active) {
+    await updateChallenge(active.id, { isActive: false, status: 'replaced' });
+  }
+  await updateChallenge(next.id, { isActive: true, status: 'active' });
+  invalidateDashboardCache(parentId);
+  return true;
+}
+
+/** Parent confirms the deal. A change keeps the current week on the old deal until Sunday. */
 export async function persistParentChallengeSetup(
   parentId: string,
   childId: string | undefined,
-  result: ParentChallengeSetupResult
+  result: DealSetupWrite
 ): Promise<string> {
   const { ensureChildForParent } = await import('@/lib/api/children');
   const resolvedChildId = childId || (await ensureChildForParent(parentId)).id;
   const existing = await getActiveChallenge(parentId, false);
   const weekNumber = await resolveNextChallengeWeekNumber(parentId);
+  const start = nextDealStartSunday();
+  const effectiveFrom = formatIsoDate(start);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const existingStarted =
+    Boolean(existing?.startDate) && new Date(existing!.startDate!) <= today && existing!.isActive;
+  const schedule = Boolean(existingStarted && start.getTime() > today.getTime());
 
   const payload = {
     parentId,
     childId: resolvedChildId,
     selectedBudget: result.weeklyBudget,
     hourlyRate: result.hourlyRate,
+    targetDailyHours: result.targetDailyHours,
+    baselineDailyHours: result.baselineDailyHours ?? result.estimatedDailyHours,
+    goalText: existing?.goalText || '',
     weekNumber,
-    startDate: result.startDateIso,
+    startDate: start.toISOString(),
+    effectiveFrom,
     challengeDays: V03_CHALLENGE_DAYS,
-    isActive: true,
+    isActive: !schedule,
+    status: schedule ? ('scheduled' as const) : ('active' as const),
+    replacesDealId: schedule ? existing?.id : undefined,
+    badge: result.badge,
   };
 
-  let challengeId: string;
-  let created = false;
-  if (existing) {
-    await updateChallenge(existing.id, payload);
-    challengeId = existing.id;
-  } else {
-    challengeId = await createChallenge(payload);
-    created = true;
+  const challengeId = await createChallenge(payload, result.challengeId);
+  const created = true;
+  if (!schedule && existing) {
+    await updateChallenge(existing.id, { isActive: false, status: 'replaced' });
   }
 
   // Refresh parent-facing child share URL with this challenge id (30-day token).
@@ -121,6 +175,77 @@ export async function persistChildChallengeAccept(
   invalidateDashboardCache(parentId);
 }
 
+/** Child records cash vs goal. The parent route is what adds the balance. */
+export async function persistChildRedeemChoice(
+  parentId: string,
+  choice: 'cash' | 'earn'
+): Promise<void> {
+  const active = await getActiveChallenge(parentId, false);
+  if (!active) throw new Error('אין דיל פעיל.');
+  await updateChallenge(active.id, { pendingRedeemChoice: choice });
+  invalidateDashboardCache(parentId);
+}
+
+function sundayId(date: Date): string {
+  return formatIsoDate(date);
+}
+
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+/** Parent approval adds the week remainder to cash or goal money and leaves the deal active. */
+export async function persistParentRedeemApproval(parentId: string): Promise<void> {
+  const deal = await getActiveChallenge(parentId, false);
+  if (!deal?.startDate) return;
+  const choice = deal.pendingRedeemChoice === 'earn' ? 'earn' : 'cash';
+  const weeksToSettle = redeemSaturdaysSinceStart(new Date(deal.startDate)) >= 2 ? 2 : 1;
+  const existing = await listDealWeeks(deal.id);
+  const done = new Set(existing.filter((w) => w.status === 'done').map((w) => w.sunday));
+  const hourly = deal.hourlyRate ?? 0;
+  const budget = deal.selectedBudget ?? 0;
+  const measuredHours = roundMoney((deal.weeklyUpload?.processedData?.screenTimeMinutes ?? 0) / 60, 1);
+  const amount = remainingOnCard(budget, measuredHours, hourly);
+  const start = new Date(deal.startDate);
+  let added = 0;
+  let settled = 0;
+  for (let i = 0; settled < weeksToSettle && i < 8; i += 1) {
+    const sunday = addDays(start, i * 7);
+    const id = sundayId(sunday);
+    if (done.has(id)) continue;
+    if (sunday.getTime() > Date.now()) break;
+    await upsertDealWeek(deal.id, {
+      id,
+      dealId: deal.id,
+      sunday: id,
+      status: 'done',
+      choice,
+      measuredHours,
+      settlementAmount: amount,
+      redeemedAt: new Date().toISOString(),
+    });
+    added += amount;
+    settled += 1;
+  }
+  if (settled === 0) return;
+  const fresh = await getChallenge(deal.id, false);
+  const childId = fresh?.childId || deal.childId;
+  if (!childId) return;
+  const { getChild } = await import('@/lib/api/children');
+  const child = await getChild(childId, false);
+  const cash = child?.cashBalance ?? 0;
+  const earns = child?.earnsBalance ?? 0;
+  await updateChild(
+    childId,
+    choice === 'cash' ? { cashBalance: roundMoney(cash + added) } : { earnsBalance: roundMoney(earns + added) },
+    parentId
+  );
+  await updateChallenge(deal.id, { pendingRedeemChoice: undefined });
+  invalidateDashboardCache(parentId);
+}
+
 /** Child redemption upload + OCR summary. */
 export async function persistChildRedemptionUpload(
   parentId: string,
@@ -170,11 +295,13 @@ export async function persistParentRedemptionConfirm(
     },
   });
 
-  await deactivateChallenge(challengeId, {
+  await updateChallenge(challengeId, {
     redemptionAmount: result.redeemAmount,
     redemptionChoice,
     redeemedAt: new Date().toISOString(),
+    pendingRedeemChoice: redemptionChoice === 'save' ? 'earn' : 'cash',
   });
+  await persistParentRedeemApproval(parentId);
 
   invalidateDashboardCache(parentId);
 }

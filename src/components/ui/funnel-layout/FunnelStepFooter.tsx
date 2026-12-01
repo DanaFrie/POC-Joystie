@@ -182,7 +182,7 @@ export function FunnelStepFooter({
                 <span>יש לך חשבון? </span>
                 <Link
                   href="/login"
-                  className="font-normal text-white underline decoration-solid underline-offset-2"
+                  className="-mx-2 -my-[11.2px] inline-flex min-h-[44px] items-center px-2 font-normal text-white underline decoration-solid underline-offset-2"
                 >
                   להתחברות
                 </Link>

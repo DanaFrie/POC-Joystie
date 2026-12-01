@@ -16,7 +16,7 @@ const CARD_GRAD =
 const STATS_GRAD =
   'linear-gradient(180deg, rgb(255, 255, 255) 0%, rgb(205, 205, 205) 100%), linear-gradient(90deg, rgba(5, 22, 26, 0.3) 0%, rgba(5, 22, 26, 0.3) 100%)';
 
-/** Figma Story circle — white→#CDCDCD gradient frame + how-it-works-circle.webp */
+/** Figma Story circle — white→#CDCDCD gradient frame + how-it-works/circle.webp */
 function StepCircle({ className = '' }: { className?: string }) {
   return (
     <div
@@ -461,7 +461,7 @@ export function MarketingHowItWorks() {
           <div className="absolute inset-[-60%]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/landing/figma/ellipse-how.svg"
+              src="/landing/decor/how.svg"
               alt=""
               loading="lazy"
               decoding="async"

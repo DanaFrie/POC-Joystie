@@ -1,0 +1,40 @@
+---
+description: Before merge to intgr + push — Bugbot review and funnel reuse prompts
+alwaysApply: true
+---
+
+# Gate — merge into `intgr` (then push)
+
+When the user asks to **merge into `intgr`** and **push** (or any phrasing that means that), do **not** merge or push yet. Run this gate first. Stop and wait for answers.
+
+## 1. Code review (required)
+
+1. Load and follow the **review-bugbot** skill (`~/.cursor/skills-cursor/review-bugbot/SKILL.md`).
+2. Review **branch changes** vs `intgr` (the branch about to merge).
+3. Show findings (or “no bugs”) and **ask** whether to proceed, fix first, or skip items.
+
+## 2. Funnel reuse check (ask — do not assume)
+
+Prompt the user with concrete questions about the diff. Cover at least:
+
+| Area | Ask |
+|------|-----|
+| **Design** | Reuse existing funnel layout / tokens / step shells (`FunnelViewport`, `FunnelStep*`, v0.3 layout rules) instead of new one-offs? |
+| **Assets** | Reuse files under `public/` (and shared icons) instead of new duplicates? |
+| **Functions / hooks / libs** | Reuse existing funnel/onboarding/game/billing helpers instead of parallel copies? |
+
+Ask **one short prompt block** (or a few targeted questions). Wait for the user’s answers before merging.
+
+## 3. Only after clearance
+
+After the user confirms review + reuse answers (or explicitly waives items):
+
+1. Merge into `intgr` as they requested (e.g. without tests).
+2. Push.
+3. Keep `apphosting.yaml` intgr config unchanged on `intgr`.
+
+## Do not
+
+- Merge/push to `intgr` in the same turn as the gate without user clearance.
+- Silently “reuse” or rewrite; **ask** first.
+- Skip Bugbot when the skill/subagent is available unless the user says skip review.

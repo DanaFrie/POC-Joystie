@@ -4,18 +4,45 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  DORI_WHATSAPP_CONSULT_MESSAGE,
+  DORI_WHATSAPP_PHONE,
+} from '@/constants/whatsapp';
+import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
 import { clearSession } from '@/utils/session';
 import { signOutUser } from '@/utils/auth';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('DashboardHeaderMenu');
 
-const NOTIFICATION_BELL_SRC = '/dashboard/notification-01.svg';
+const NOTIFICATION_BELL_SRC = '/dashboard/icons/notification.svg';
+const WHATSAPP_ICON_SRC = '/deals/wa-hero.webp';
 
 type DashboardHeaderMenuProps = {
   /** Parent: Help + Logout dropdown. Child: generic purple avatar. */
   variant?: 'parent' | 'child';
 };
+
+function WhatsAppConsultButton() {
+  return (
+    <button
+      type="button"
+      aria-label="וואטסאפ"
+      onClick={() =>
+        openWhatsAppWithMessage(DORI_WHATSAPP_CONSULT_MESSAGE, DORI_WHATSAPP_PHONE)
+      }
+      className="relative flex size-8 shrink-0 items-center justify-center before:absolute before:-inset-1.5 before:content-['']"
+    >
+      <Image
+        src={WHATSAPP_ICON_SRC}
+        alt=""
+        width={32}
+        height={32}
+        className="size-8 object-contain"
+      />
+    </button>
+  );
+}
 
 function NotificationBellIcon() {
   return (
@@ -95,7 +122,7 @@ export function DashboardHeaderMenu({
 
   return (
     <div className="flex items-center gap-4">
-      <NotificationBellIcon />
+      <WhatsAppConsultButton />
       <div className="relative z-30">
         <button
           type="button"

@@ -34,12 +34,10 @@ function BackChevron({ tone }: { tone: BackTone }) {
 }
 
 const hitTargetClass =
-  'absolute right-v03-gutter flex items-center justify-center z-[80]';
+  'absolute right-v03-gutter z-[80] -m-[10px] flex items-center justify-center p-[10px]';
 
 const controlStyle = {
   top: ONBOARDING_BACK_TOP_PX,
-  width: ONBOARDING_BACK_HEIGHT_PX,
-  height: ONBOARDING_BACK_HEIGHT_PX,
 };
 
 type OnboardingBackButtonProps = {

@@ -9,18 +9,18 @@ const FILE =
 export const CHILD_DASHBOARD_FIGMA = `${FILE}?node-id=14396-20486&m=dev` as const;
 
 export const CHILD_DASHBOARD_ASSETS = {
-  companion: '/dashboard/dori-pocket-phone.webp',
-  greetingDori: '/dashboard/dori-coins.png',
-  greetingDoriNotebook: '/dashboard/dori-notebook-close.webp',
+  companion: '/dashboard/dori/pocket-phone.webp',
+  greetingDori: '/dashboard/dori/coins.webp',
+  greetingDoriNotebook: '/dashboard/dori/notebook-close.webp',
   savingsCardBg: '/onboarding/landing/kingdom.webp',
-  agreementThumb: '/signup/journey/agreements.webp',
-  conversionCoins: '/dashboard/conversion-coins.svg',
-  conversionChevron: '/dashboard/conversion-chevron.svg',
-  conversionClock: '/dashboard/conversion-clock.svg',
-  conversionFlame: '/dashboard/conversion-flame.svg',
-  timeCircle: '/dashboard/time-circle.svg',
-  currentDayDot: '/dashboard/current-day-dot.svg',
-  quickHome: '/dashboard/quick-actions/home-03.svg',
+  agreementThumb: '/onboarding/signup/journey/agreement.webp',
+  conversionCoins: '/dashboard/icons/conversion-coins.svg',
+  conversionChevron: '/dashboard/icons/conversion-chevron.svg',
+  conversionClock: '/dashboard/icons/conversion-clock.svg',
+  conversionFlame: '/dashboard/icons/conversion-flame.svg',
+  timeCircle: '/dashboard/icons/time-circle.svg',
+  currentDayDot: '/dashboard/icons/current-day.svg',
+  quickHome: '/dashboard/quick-actions/home.svg',
 } as const;
 
 export const CHILD_DASHBOARD_LAYOUT = {

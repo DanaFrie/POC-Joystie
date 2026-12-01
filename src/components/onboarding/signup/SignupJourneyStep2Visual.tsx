@@ -12,7 +12,7 @@ type SignupJourneyStep2VisualProps = {
   scale?: number;
 };
 
-/** שלב 2 — Figma 12703:42218; main art is `signup/journey/ball-game.webp`. */
+/** שלב 2 — Figma 12703:42218; main art is `onboarding/signup/journey/ball-game.webp`. */
 export function SignupJourneyStep2Visual({
   scale = 1,
 }: SignupJourneyStep2VisualProps) {
@@ -36,8 +36,7 @@ export function SignupJourneyStep2Visual({
         <img
           src={SIGNUP_JOURNEY_STEP2_IMAGE}
           alt=""
-          className="size-full object-contain"
-          style={{ width: frameW, height: frameH }}
+          className="h-full w-auto max-w-full object-contain"
           draggable={false}
           onError={() => setImageFailed(true)}
         />

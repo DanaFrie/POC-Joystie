@@ -46,8 +46,8 @@ export const V03_CHALLENGE_SETUP_LAYOUT = {
 /** Child redemption — screenshot capture guide + celebrate hero. */
 export const V03_REDEMPTION_SCREENSHOT_GUIDE = {
   examples: [
-    { id: 'ios', label: 'iPhone', src: '/screenshot-tutorial-ios.mp4' },
-    { id: 'android', label: 'Android', src: '/screenshot-tutorial-android.mp4' },
+    { id: 'ios', label: 'iPhone', src: '/dashboard/screen-time/tutorial-ios.mp4' },
+    { id: 'android', label: 'Android', src: '/dashboard/screen-time/tutorial-android.mp4' },
   ],
 } as const;
 

@@ -12,9 +12,7 @@ type OnboardingLogoProps = {
   flow?: boolean;
 };
 
-/**
- * Logo stack — Figma 12703:41507 (glow) + 12703:41508 (wordmark SVG)
- */
+/** Logo stack — glow behind the wordmark. */
 export function OnboardingLogo({ flow = false }: OnboardingLogoProps) {
   const glowTopPx = useFunnelProportionalTopPx(ONBOARDING_LANDING_LOGO_GLOW_TOP_PX);
   const logoTopPx = useFunnelProportionalTopPx(ONBOARDING_LANDING_LOGO_TOP_PX);

@@ -1,0 +1,740 @@
+/**
+ * Shared funnel motion — gentle bottom-up, modeled on /temp/deal-setup.
+ * Used by deal-setup, deal-redeem, child deal-redeem, and onboarding.
+ * No sideways (translateX) screen transitions.
+ */
+
+:root {
+  --m-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --m-screen-in: 300ms;
+  --m-screen-rise: 18px;
+  --m-item-in: 320ms;
+  --m-item-rise: 12px;
+  --m-stagger: 70ms;
+  --m-stagger-max: 400ms;
+  --m-screen-out: 180ms;
+  --m-cta-in: 280ms;
+  --m-cta-rise: 8px;
+  --m-pop: 420ms;
+  --m-pop-scale: 0.96;
+  --m-celebrate: 550ms;
+  --m-sheet-in: 340ms;
+  --m-sheet-out: 220ms;
+  --m-scrim-in: 300ms;
+  --m-scrim-out: 200ms;
+  --m-reduced: 150ms;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────── */
+
+@keyframes m-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--m-screen-rise));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--m-item-rise));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes m-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes m-pop {
+  from {
+    opacity: 0;
+    transform: scale(var(--m-pop-scale));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m-cta-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--m-cta-rise));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes deal-setup-celebrate-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes deal-drawer-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes deal-drawer-scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes deal-drawer-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes deal-drawer-sheet-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes deal-preview-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes deal-preview-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes deal-preview-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes deal-preview-card-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ── Shared classes ────────────────────────────────────────── */
+
+.m-screen-enter {
+  animation: m-screen-in var(--m-screen-in) var(--m-ease-out) both;
+}
+
+/* Deal-setup step change — RTL. Forward enters from the left, back from the right. */
+@keyframes deal-setup-step-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes deal-setup-step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.deal-setup-step-in-forward {
+  animation: deal-setup-step-in-forward 260ms var(--m-ease-out) both;
+}
+
+.deal-setup-step-in-back {
+  animation: deal-setup-step-in-back 260ms var(--m-ease-out) both;
+}
+
+.deal-setup-step-out {
+  animation: m-fade-out 180ms var(--m-ease-in) both;
+  pointer-events: none;
+}
+
+/* Dashboard host: fade in, then RTL back on dismiss. Starts at opacity 0. */
+@keyframes deal-setup-host-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes deal-setup-host-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.deal-setup-host-in {
+  opacity: 0;
+  animation: deal-setup-host-in 240ms var(--m-ease-out) forwards;
+}
+
+.deal-setup-host-out {
+  animation: deal-setup-host-out 200ms var(--m-ease-in) forwards;
+}
+
+.m-screen-exit {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+  pointer-events: none;
+}
+
+.m-stagger > * {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
+}
+.m-stagger > *:nth-child(1) {
+  animation-delay: 60ms;
+}
+.m-stagger > *:nth-child(2) {
+  animation-delay: 130ms;
+}
+.m-stagger > *:nth-child(3) {
+  animation-delay: 200ms;
+}
+.m-stagger > *:nth-child(4) {
+  animation-delay: 270ms;
+}
+.m-stagger > *:nth-child(5) {
+  animation-delay: 340ms;
+}
+.m-stagger > *:nth-child(6) {
+  animation-delay: var(--m-stagger-max);
+}
+
+.m-item {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
+}
+
+.m-cta-in {
+  animation: m-cta-in var(--m-cta-in) var(--m-ease-out) 150ms both;
+}
+
+.m-pop {
+  animation: m-pop var(--m-pop) var(--m-ease-out) both;
+}
+
+/* ── Aliases — temp funnels (same motion, keep existing class names) ── */
+
+.deal-setup-step-enter,
+.deal-setup-step-back {
+  animation: m-screen-in var(--m-screen-in) var(--m-ease-out) both;
+}
+
+.deal-setup-step-exit-forward,
+.deal-setup-step-exit-back,
+.m-screen-exit.deal-setup-step-exit-forward,
+.m-screen-exit.deal-setup-step-exit-back {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+  pointer-events: none;
+}
+
+.deal-setup-stagger > * {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
+}
+.deal-setup-stagger > *:nth-child(1) {
+  animation-delay: 60ms;
+}
+.deal-setup-stagger > *:nth-child(2) {
+  animation-delay: 130ms;
+}
+.deal-setup-stagger > *:nth-child(3) {
+  animation-delay: 200ms;
+}
+.deal-setup-stagger > *:nth-child(4) {
+  animation-delay: 270ms;
+}
+.deal-setup-stagger > *:nth-child(5) {
+  animation-delay: 340ms;
+}
+.deal-setup-stagger > *:nth-child(6) {
+  animation-delay: var(--m-stagger-max);
+}
+
+.deal-setup-rise,
+.deal-setup-timeline-item {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
+}
+.deal-setup-rise-late {
+  animation-delay: 320ms;
+}
+
+.deal-setup-dissolve {
+  animation: m-fade-in 300ms ease-out both;
+}
+
+.deal-setup-to-loading-exit {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+}
+.deal-setup-loading-enter {
+  animation: m-fade-in 200ms var(--m-ease-out) both;
+}
+
+.deal-setup-celebrate-check,
+.deal-setup-celebrate-copy {
+  opacity: 0;
+  transform: scale(0.35);
+  transform-origin: center center;
+}
+.deal-setup-celebrate-check.is-in,
+.deal-setup-celebrate-copy.is-in {
+  animation: deal-setup-celebrate-pop var(--m-celebrate) var(--m-ease-out) both;
+}
+
+/* Child / parent redeem — jar + CTA map onto shared tokens */
+.temp-child-deal-redeem .redeem-jar-card-enter {
+  opacity: 0;
+  transform: translateY(var(--m-item-rise));
+}
+.temp-child-deal-redeem .redeem-jar-card-enter.is-in {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
+}
+.temp-child-deal-redeem .redeem-jar-badge-enter {
+  opacity: 0;
+  transform: translateY(var(--m-item-rise)) scale(0.96);
+}
+.temp-child-deal-redeem .redeem-jar-badge-enter.is-in {
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 130ms both;
+}
+.temp-child-deal-redeem .redeem-jar-pop,
+.temp-child-deal-redeem .redeem-savings-label-enter,
+.temp-child-deal-redeem .redeem-savings-amount-enter {
+  animation: m-pop var(--m-pop) var(--m-ease-out) both;
+}
+.temp-child-deal-redeem .redeem-savings-label-enter {
+  animation-delay: 180ms;
+}
+.temp-child-deal-redeem .redeem-savings-amount-enter {
+  animation-delay: 280ms;
+}
+.temp-child-deal-redeem .redeem-savings-ring-enter {
+  animation: m-pop var(--m-pop) var(--m-ease-out) both;
+}
+.temp-child-deal-redeem .redeem-cta-in {
+  animation: m-cta-in var(--m-cta-in) var(--m-ease-out) 150ms both;
+}
+
+/* Soft pulse while a mystery tile awaits a tap (child-only; keep). */
+@keyframes redeem-jar-tap-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 179, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(0, 255, 179, 0);
+    transform: scale(1.02);
+  }
+}
+.temp-child-deal-redeem .redeem-jar-tap-hint {
+  animation: redeem-jar-tap-pulse 1.6s ease-in-out infinite;
+  cursor: pointer;
+}
+.temp-child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in {
+  animation:
+    m-item-in var(--m-item-in) var(--m-ease-out) both,
+    redeem-jar-tap-pulse 1.6s ease-in-out var(--m-item-in) infinite;
+}
+.temp-child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in {
+  animation:
+    m-item-in var(--m-item-in) var(--m-ease-out) 130ms both,
+    redeem-jar-tap-pulse 1.6s ease-in-out calc(var(--m-item-in) + 130ms) infinite;
+}
+.temp-child-deal-redeem .redeem-jar-revealed {
+  animation: none;
+  transform: none;
+}
+.temp-child-deal-redeem .redeem-reveal-fade {
+  transition: opacity 180ms var(--m-ease-in);
+}
+.temp-child-deal-redeem .redeem-turn-fade {
+  transition: opacity var(--m-reduced) var(--m-ease-out);
+}
+
+/* ── Drawers / overlays (tokenized durations) ───────────────── */
+
+.deal-drawer-scrim.is-enter {
+  animation: deal-drawer-scrim-in var(--m-scrim-in) var(--m-ease-out) both;
+}
+.deal-drawer-scrim.is-exit {
+  animation: deal-drawer-scrim-out var(--m-scrim-out) var(--m-ease-in) both;
+}
+.deal-drawer-sheet.is-enter {
+  animation: deal-drawer-sheet-in var(--m-sheet-in) var(--m-ease-out) both;
+}
+.deal-drawer-sheet.is-exit {
+  animation: deal-drawer-sheet-out var(--m-sheet-out) var(--m-ease-in) both;
+}
+.deal-drawer-sheet.is-exit.is-cover-exit {
+  animation-duration: 180ms;
+}
+
+.deal-preview-backdrop.is-enter {
+  animation: deal-preview-backdrop-in 200ms var(--m-ease-out) both;
+}
+.deal-preview-backdrop.is-exit {
+  animation: deal-preview-backdrop-out 200ms var(--m-ease-in) both;
+}
+.deal-preview-card.is-enter {
+  animation: deal-preview-card-in 260ms var(--m-ease-out) both;
+}
+.deal-preview-card.is-exit {
+  animation: deal-preview-card-out 200ms var(--m-ease-in) both;
+}
+
+.temp-child-deal-redeem .redeem-invite-scrim.is-enter {
+  animation: deal-drawer-scrim-in 200ms var(--m-ease-out) both;
+}
+.temp-child-deal-redeem .redeem-invite-scrim.is-exit {
+  animation: deal-drawer-scrim-out 200ms var(--m-ease-in) both;
+}
+.temp-child-deal-redeem .redeem-invite-card.is-enter {
+  animation: deal-preview-card-in 260ms var(--m-ease-out) both;
+}
+.temp-child-deal-redeem .redeem-invite-card.is-exit {
+  animation: deal-preview-card-out 200ms var(--m-ease-in) both;
+}
+
+/* ── Onboarding: one screen animation; no nested second rise ── */
+
+.v03-funnel-screen {
+  /* Isolation only — screen enter lives on .m-screen-enter / .v03-slide-enter */
+  isolation: isolate;
+  animation: none;
+}
+
+.v03-slide-enter,
+.m-screen-enter.v03-slide-enter {
+  animation: m-screen-in var(--m-screen-in) var(--m-ease-out) both;
+}
+.v03-slide-exit {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+  pointer-events: none;
+}
+[data-slide-dir='back'] .v03-slide-enter {
+  animation-name: m-screen-in;
+}
+[data-slide-dir='back'] .v03-slide-exit {
+  animation-name: m-fade-out;
+}
+
+/* Legacy parent-flow + view transitions → shared bottom-up / fade-only */
+html[data-parent-flow='1'] .v03-funnel-screen {
+  animation: m-screen-in var(--m-screen-in) var(--m-ease-out) both;
+}
+html[data-parent-flow='1'][data-funnel-dir='back'] .v03-funnel-screen {
+  animation-name: m-screen-in;
+}
+html[data-parent-flow='1'] .v03-funnel-screen.v03-funnel-screen-pop {
+  animation: m-pop var(--m-pop) var(--m-ease-out) both;
+}
+html[data-parent-flow='1'] .v03-flow-stage-exit .v03-funnel-screen {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+}
+html[data-parent-flow='1'][data-funnel-dir='back'] .v03-flow-stage-exit .v03-funnel-screen {
+  animation-name: m-fade-out;
+}
+
+html[data-funnel-vt='on'] .v03-funnel-screen {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html[data-funnel-dir='forward']::view-transition-old(parent-step),
+html[data-funnel-dir='back']::view-transition-old(parent-step) {
+  animation: m-fade-out var(--m-screen-out) var(--m-ease-in) both;
+}
+html[data-funnel-dir='forward']::view-transition-new(parent-step),
+html[data-funnel-dir='back']::view-transition-new(parent-step) {
+  animation: m-screen-in var(--m-screen-in) var(--m-ease-out) both;
+}
+html[data-funnel-motion='reduce']::view-transition-old(parent-step) {
+  animation: m-fade-out var(--m-reduced) linear both;
+}
+html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
+  animation: m-fade-in var(--m-reduced) linear both;
+}
+
+/* Staggered content enter — same as .m-stagger (560ms, 60–400ms) */
+.v03-funnel-enter-0,
+.v03-funnel-enter-fast-0,
+.v03-funnel-enter-reveal-0 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 60ms both;
+}
+.v03-funnel-enter-1,
+.v03-funnel-enter-fast-1,
+.v03-funnel-enter-reveal-1 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 130ms both;
+}
+.v03-funnel-enter-2,
+.v03-funnel-enter-fast-2,
+.v03-funnel-enter-reveal-2 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 200ms both;
+}
+.v03-funnel-enter-3,
+.v03-funnel-enter-fast-3,
+.v03-funnel-enter-reveal-3 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 270ms both;
+}
+.v03-funnel-enter-4,
+.v03-funnel-enter-reveal-4 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 340ms both;
+}
+.v03-funnel-enter-5,
+.v03-funnel-enter-reveal-5 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) var(--m-stagger-max) both;
+}
+.v03-funnel-enter-6,
+.v03-funnel-enter-reveal-6 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) var(--m-stagger-max) both;
+}
+
+/* Welcome — items rise from below; CTA fully in by ≤1500ms */
+.v03-welcome-enter-title {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 0ms both;
+}
+.v03-welcome-enter-subtitle {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 120ms both;
+}
+.v03-welcome-enter-sheet {
+  transform: translate3d(0, 100%, 0);
+  animation: deal-drawer-sheet-in var(--m-sheet-in) var(--m-ease-out) 200ms both;
+  will-change: transform;
+}
+.v03-welcome-enter-bullet-0 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 300ms both;
+}
+.v03-welcome-enter-divider-0 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 420ms both;
+}
+.v03-welcome-enter-bullet-1 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 540ms both;
+}
+.v03-welcome-enter-divider-1 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 660ms both;
+}
+.v03-welcome-enter-bullet-2 {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 780ms both;
+}
+.v03-welcome-enter-cta {
+  opacity: 0;
+  animation: m-item-in var(--m-item-in) var(--m-ease-out) 900ms both;
+}
+
+.v03-oauth-terms-sheet {
+  animation: deal-drawer-sheet-in var(--m-sheet-in) var(--m-ease-out) both;
+}
+
+.v03-crossfade-in {
+  animation: m-fade-in 200ms linear both;
+}
+.v03-crossfade-out {
+  animation: m-fade-out 200ms linear both;
+  pointer-events: none;
+}
+
+/* ── Reduced motion — one rule for all m-* / funnel screen motion ── */
+
+@media (prefers-reduced-motion: reduce) {
+  .m-screen-enter,
+  .m-screen-exit,
+  .deal-setup-step-in-forward,
+  .deal-setup-step-in-back,
+  .deal-setup-step-out,
+  .deal-setup-host-in,
+  .deal-setup-host-out,
+  .m-stagger > *,
+  .m-item,
+  .m-cta-in,
+  .m-pop,
+  .deal-setup-step-enter,
+  .deal-setup-step-back,
+  .deal-setup-step-exit-forward,
+  .deal-setup-step-exit-back,
+  .deal-setup-stagger > *,
+  .deal-setup-rise,
+  .deal-setup-timeline-item,
+  .deal-setup-dissolve,
+  .deal-setup-to-loading-exit,
+  .deal-setup-loading-enter,
+  .deal-setup-celebrate-check,
+  .deal-setup-celebrate-copy,
+  .deal-setup-celebrate-check.is-in,
+  .deal-setup-celebrate-copy.is-in,
+  .temp-child-deal-redeem .redeem-jar-card-enter,
+  .temp-child-deal-redeem .redeem-jar-badge-enter,
+  .temp-child-deal-redeem .redeem-jar-card-enter.is-in,
+  .temp-child-deal-redeem .redeem-jar-badge-enter.is-in,
+  .temp-child-deal-redeem .redeem-jar-tap-hint,
+  .temp-child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in,
+  .temp-child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in,
+  .temp-child-deal-redeem .redeem-jar-pop,
+  .temp-child-deal-redeem .redeem-savings-ring-enter,
+  .temp-child-deal-redeem .redeem-savings-label-enter,
+  .temp-child-deal-redeem .redeem-savings-amount-enter,
+  .temp-child-deal-redeem .redeem-cta-in,
+  .temp-child-deal-redeem .redeem-invite-scrim.is-enter,
+  .temp-child-deal-redeem .redeem-invite-scrim.is-exit,
+  .temp-child-deal-redeem .redeem-invite-card.is-enter,
+  .temp-child-deal-redeem .redeem-invite-card.is-exit,
+  .v03-slide-enter,
+  .v03-slide-exit,
+  .v03-funnel-enter-0,
+  .v03-funnel-enter-1,
+  .v03-funnel-enter-2,
+  .v03-funnel-enter-3,
+  .v03-funnel-enter-4,
+  .v03-funnel-enter-5,
+  .v03-funnel-enter-6,
+  .v03-funnel-enter-fast-0,
+  .v03-funnel-enter-fast-1,
+  .v03-funnel-enter-fast-2,
+  .v03-funnel-enter-fast-3,
+  .v03-funnel-enter-reveal-0,
+  .v03-funnel-enter-reveal-1,
+  .v03-funnel-enter-reveal-2,
+  .v03-funnel-enter-reveal-3,
+  .v03-funnel-enter-reveal-4,
+  .v03-funnel-enter-reveal-5,
+  .v03-funnel-enter-reveal-6,
+  .v03-funnel-enter-reveal-hero-intro,
+  .v03-welcome-enter-title,
+  .v03-welcome-enter-subtitle,
+  .v03-welcome-enter-sheet,
+  .v03-welcome-enter-bullet-0,
+  .v03-welcome-enter-bullet-1,
+  .v03-welcome-enter-bullet-2,
+  .v03-welcome-enter-divider-0,
+  .v03-welcome-enter-divider-1,
+  .v03-welcome-enter-cta,
+  .v03-oauth-terms-sheet,
+  .v03-crossfade-in,
+  .v03-crossfade-out,
+  .v03-fade-in-quick,
+  html[data-parent-flow='1'] .v03-funnel-screen,
+  html[data-parent-flow='1'] .v03-funnel-screen.v03-funnel-screen-pop,
+  html[data-parent-flow='1'] .v03-slide-enter,
+  html[data-parent-flow='1'] .v03-flow-stage-exit .v03-funnel-screen,
+  html[data-parent-flow='1'] .v03-slide-exit,
+  .deal-drawer-scrim.is-enter,
+  .deal-drawer-sheet.is-enter,
+  .deal-preview-backdrop.is-enter,
+  .deal-preview-card.is-enter {
+    animation: m-fade-in var(--m-reduced) ease both !important;
+    transform: none !important;
+    animation-delay: 0ms !important;
+  }
+
+  .m-screen-exit,
+  .deal-setup-step-out,
+  .deal-setup-host-out,
+  .deal-setup-step-exit-forward,
+  .deal-setup-step-exit-back,
+  .deal-setup-to-loading-exit,
+  .v03-slide-exit,
+  .v03-crossfade-out,
+  .deal-drawer-scrim.is-exit,
+  .deal-drawer-sheet.is-exit,
+  .deal-preview-backdrop.is-exit,
+  .deal-preview-card.is-exit,
+  .temp-child-deal-redeem .redeem-invite-scrim.is-exit,
+  .temp-child-deal-redeem .redeem-invite-card.is-exit,
+  html[data-parent-flow='1'] .v03-flow-stage-exit .v03-funnel-screen,
+  html[data-parent-flow='1'] .v03-slide-exit {
+    animation-name: m-fade-out !important;
+  }
+
+  .temp-child-deal-redeem .redeem-reveal-fade,
+  .temp-child-deal-redeem .redeem-turn-fade {
+    transition-duration: var(--m-reduced);
+  }
+}

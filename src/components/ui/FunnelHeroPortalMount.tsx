@@ -23,6 +23,8 @@ export function FunnelStepContentLayer({
   className?: string;
 }) {
   return (
-    <div className={`relative z-[10] h-full w-full ${className}`}>{children}</div>
+    <div data-v03-funnel-steps className={`relative z-[10] h-full w-full ${className}`}>
+      {children}
+    </div>
   );
 }

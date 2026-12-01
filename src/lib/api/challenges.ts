@@ -24,15 +24,22 @@ function removeUndefined<T extends Record<string, any>>(obj: T): Partial<T> {
 /**
  * Create a new challenge
  */
+export async function allocateChallengeId(): Promise<string> {
+  const { collection, doc } = await import('firebase/firestore');
+  const db = await getFirestoreInstance();
+  return doc(collection(db, CHALLENGES_COLLECTION)).id;
+}
+
 export async function createChallenge(
-  challengeData: Omit<FirestoreChallenge, 'id' | 'createdAt' | 'updatedAt'>
+  challengeData: Omit<FirestoreChallenge, 'id' | 'createdAt' | 'updatedAt'>,
+  challengeId?: string
 ): Promise<string> {
   return withRetry(async () => {
     try {
       const { collection, doc, setDoc } = await import('firebase/firestore');
       const db = await getFirestoreInstance();
       const challengesRef = collection(db, CHALLENGES_COLLECTION);
-      const challengeRef = doc(challengesRef);
+      const challengeRef = challengeId ? doc(db, CHALLENGES_COLLECTION, challengeId) : doc(challengesRef);
       const now = new Date().toISOString();
       
       // Remove undefined values before creating the challenge object
@@ -414,5 +421,32 @@ export async function getWeeklyUploadStatus(challengeId: string): Promise<{
     logger.error('Error getting weekly upload status:', error);
     return { exists: false };
   }
+}
+
+export type DealWeekRecord = {
+  id: string;
+  dealId: string;
+  sunday: string;
+  status: 'open' | 'done';
+  choice?: 'cash' | 'earn';
+  measuredHours?: number;
+  overrideHours?: number;
+  overrideAmount?: number;
+  settlementAmount?: number;
+  redeemedAt?: string;
+};
+
+export async function listDealWeeks(dealId: string): Promise<DealWeekRecord[]> {
+  const { collection, getDocs } = await import('firebase/firestore');
+  const db = await getFirestoreInstance();
+  const snap = await getDocs(collection(db, CHALLENGES_COLLECTION, dealId, 'weeks'));
+  return snap.docs.map((d) => d.data() as DealWeekRecord);
+}
+
+export async function upsertDealWeek(dealId: string, week: DealWeekRecord): Promise<void> {
+  const { doc, setDoc } = await import('firebase/firestore');
+  const db = await getFirestoreInstance();
+  const ref = doc(db, CHALLENGES_COLLECTION, dealId, 'weeks', week.id);
+  await setDoc(ref, removeUndefined({ ...week, dealId }), { merge: true });
 }
 

@@ -20,7 +20,7 @@ import { AnalyticsEvents } from '@/utils/analytics';
 export function MarketingLandingPage({ locale = 'he' }: { locale?: LandingLocale }) {
   const isEn = locale === 'en';
   const dir = isEn ? 'ltr' : 'rtl';
-  const firstDiff = isEn ? '/landing/first-diff-en.webp' : LANDING_ASSETS.firstDiff;
+  const firstDiff = isEn ? '/landing/diff/first-en.webp' : LANDING_ASSETS.firstDiff;
 
   return (
     <LandingLocaleProvider locale={locale}>

@@ -208,6 +208,30 @@
 
       }
 
+    },
+
+    "snakeRooms": {
+
+      "$roomId": {
+
+        ".read": "auth != null",
+
+        ".write": "auth != null && ((!data.exists() && newData.child('parentId').val() == auth.uid) || (data.exists() && (auth.uid == data.child('parentId').val() || auth.uid == data.child('childUid').val() || (data.child('childUid').val() == null && newData.child('childUid').val() == auth.uid && newData.child('parentId').val() == data.child('parentId').val()))))",
+
+        "parentId": {
+
+          ".validate": "newData.isString() && (!data.exists() || newData.val() == data.val())"
+
+        },
+
+        "status": {
+
+          ".validate": "newData.isString()"
+
+        }
+
+      }
+
     }
 
   }

@@ -85,6 +85,9 @@ type DashboardContractImageCardProps = {
   imageUrl: string | null;
   childName: string;
   onClose: () => void;
+  /** Defaults to the agreement title. */
+  title?: string;
+  emptyLabel?: string;
 };
 
 /** In-app card preview of the share/contract image. */
@@ -93,9 +96,12 @@ export function DashboardContractImageCard({
   imageUrl,
   childName,
   onClose,
+  title,
+  emptyLabel = 'אין תמונת חוזה זמינה כרגע',
 }: DashboardContractImageCardProps) {
   const titleId = 'contract-image-card-title';
   const name = childName || 'הילד';
+  const heading = title || `החוזה עם ${name}`;
 
   return (
     <DashboardBlurCardOverlay
@@ -105,12 +111,12 @@ export function DashboardContractImageCard({
       compact
       footer={null}
     >
-      <ChallengeTitle id={titleId}>{`החוזה עם ${name}`}</ChallengeTitle>
+      <ChallengeTitle id={titleId}>{heading}</ChallengeTitle>
       <div className="relative mx-auto w-full max-w-[280px] overflow-hidden rounded-[18px] border border-white/20 bg-black/30">
         {imageUrl ? (
           <Image
             src={imageUrl}
-            alt={`החוזה עם ${name}`}
+            alt={heading}
             width={560}
             height={700}
             className="h-auto w-full object-contain"
@@ -118,7 +124,7 @@ export function DashboardContractImageCard({
           />
         ) : (
           <p className="px-4 py-10 text-center font-simpler text-[15px] text-white/70">
-            אין תמונת חוזה זמינה כרגע
+            {emptyLabel}
           </p>
         )}
       </div>

@@ -77,6 +77,10 @@ export interface FirestoreChild {
   gender: 'boy' | 'girl';
   /** Legacy v0.2 — omit on v0.3 create. */
   deviceType?: 'ios' | 'android';
+  /** Kept cash from redeem. Separate from goal money. */
+  cashBalance?: number;
+  /** Kept goal-directed money from redeem. */
+  earnsBalance?: number;
   profilePicture?: string;
   nickname?: string;
   /**
@@ -168,6 +172,22 @@ export interface FirestoreChallenge {
   dailyScreenTimeGoal?: number;
   /** v0.3 — ₪ per screen hour (loss-aversion rate). */
   hourlyRate?: number;
+  /** Daily screen hours the parent is aiming for. */
+  targetDailyHours?: number;
+  /** Daily screen hours at the moment the deal was set. */
+  baselineDailyHours?: number;
+  /** Optional savings goal. Empty is valid. */
+  goalText?: string;
+  /** Sunday the terms take effect. */
+  effectiveFrom?: string;
+  status?: 'active' | 'scheduled' | 'paused' | 'ended' | 'replaced';
+  replacesDealId?: string;
+  /** Child choice waiting for the parent to add the balance. */
+  pendingRedeemChoice?: 'cash' | 'earn';
+  badge?: {
+    storagePath: string;
+    createdAt: string;
+  };
   /** Child money goals for this weekly deal (can change week to week). */
   moneyGoals?: string[];
   weekNumber: number;

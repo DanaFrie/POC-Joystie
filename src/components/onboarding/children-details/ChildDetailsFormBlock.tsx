@@ -66,7 +66,7 @@ export function ChildDetailsFormBlock({
           />
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5 overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5 overflow-visible">
           <span className={fieldLabelClass}>מין</span>
           <ChildGenderPicker
             value={child.gender}

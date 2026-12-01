@@ -43,7 +43,7 @@ iPhone SE (1st–3rd), iPhone 12/13 mini, iPhone 4/5, Galaxy A / older Android �
 | Layer | Action |
 |-------|--------|
 | `FunnelViewport` | `scaleMode="scroll"` — adaptive scale; `overflow-y-auto` only when `needsVerticalScroll` |
-| Step layout | Canonical stack in `v03-funnel-layout` — `FunnelStepRoot fitViewport` + foreground/footer |
+| Step layout | Canonical stack in `funnel-layout` — `FunnelStepRoot fitViewport` + foreground/footer |
 | Scrollable steps | Scroll inside `FunnelStepMain` (or equivalent); reserve space for footer CTAs |
 | Fixed / hero steps | Avoid `overflow-hidden` without a scroll sibling when content can overflow |
 | Portals / bleed math | `useFunnelViewportMetrics()` — `scale` reflects width-fit, not height-fit |
@@ -51,4 +51,4 @@ iPhone SE (1st–3rd), iPhone 12/13 mini, iPhone 4/5, Galaxy A / older Android �
 
 ## Scope
 
-Applies to **funnel routes** (`/onboarding/*`, `/login`, bonding, payment gate). Landing `/` is responsive (not 375×812). Dashboard uses `100dvh` — not this artboard scale model.
+Applies to every phone screen except landing (`/`, `/en`) and `/consultant`. New routes are included. The dashboard outer frame stays `100dvh` (no second scaled artboard); its screens still follow `funnel-layout`.

@@ -1,5 +1,6 @@
 'use client';
 
+import { Crossfade } from '@/components/onboarding/Crossfade';
 import { OnboardingLazyImage } from '@/components/onboarding/OnboardingLazyImage';
 import { SignupHowItWorksPill } from '@/components/onboarding/signup/SignupHowItWorksPill';
 import { SignupJourneyCopy } from '@/components/onboarding/signup/SignupJourneyCopy';
@@ -65,11 +66,7 @@ function SignupIntroStageVisual({
         <OnboardingLazyImage
           src={SIGNUP_COMPANION_IMAGES[0]}
           alt=""
-          className="relative max-h-full max-w-full object-contain"
-          style={{
-            width: companionSizePx,
-            height: companionSizePx,
-          }}
+          className="h-full w-auto max-w-full object-contain"
           draggable={false}
           priority
         />
@@ -114,7 +111,6 @@ export function SignupIntroStep({
         </div>
 
         <div
-          key={stage}
           className="w-full shrink-0"
           style={{ marginTop: pillToContentGapPx }}
         >
@@ -127,16 +123,20 @@ export function SignupIntroStep({
         </div>
 
         <div
-          className={`v03-funnel-enter-2 flex min-h-0 w-full flex-1 justify-center ${
+          className={`v03-funnel-enter-2 relative flex min-h-[48px] min-h-0 w-full flex-1 justify-center ${
             stage === 1 ? 'overflow-visible' : 'overflow-hidden'
           }`}
           style={{ marginTop: copyVisualGapPx }}
         >
-          <SignupIntroStageVisual
-            stage={stage}
-            vhScale={visualScale}
-            scaledPx={(figmaPx) => Math.round(figmaPx * visualScale)}
-          />
+          <Crossfade fadeKey={String(stage)} className="h-full w-full grid-rows-1">
+            <div className="flex h-full w-full items-center justify-center">
+              <SignupIntroStageVisual
+                stage={stage}
+                vhScale={visualScale}
+                scaledPx={(figmaPx) => Math.round(figmaPx * visualScale)}
+              />
+            </div>
+          </Crossfade>
         </div>
 
         <div
@@ -167,7 +167,6 @@ export function SignupIntroStep({
       </div>
 
       <div
-        key={stage}
         className="flex min-h-0 w-full flex-1 flex-col items-center"
         style={{ marginTop: pillToContentGapPx }}
       >
@@ -178,7 +177,7 @@ export function SignupIntroStep({
         />
 
         <div
-          className={`v03-funnel-enter-2 flex min-h-0 w-full flex-1 items-center justify-center ${
+          className={`v03-funnel-enter-2 relative flex min-h-[48px] min-h-0 w-full flex-1 items-center justify-center ${
             stage === 1 ? 'overflow-visible' : 'overflow-hidden'
           }`}
           style={{

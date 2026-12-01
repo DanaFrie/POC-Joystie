@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 export const dynamic = 'force-static';
 
 export const metadata: Metadata = {
-  title: 'קצת עלינו | Joystie',
+  title: 'About us | Joystie',
   alternates: {
     languages: {
       he: '/about',

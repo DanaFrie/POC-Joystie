@@ -6,7 +6,7 @@ export const PARENT_POST_GAME_WAIT_COOP_MS = 4_000;
 /** Post-win message 2 — «המשחק נועד כדי לשבור חומות…». */
 export const PARENT_POST_GAME_WAIT_WALLS_MS = 7_000;
 /** Idea bulb above walls message — Figma top 213 / left 168 / 34×34. */
-export const PARENT_POST_WIN_WALLS_IDEA_ICON = '/onboarding/parent/idea-01.svg' as const;
+export const PARENT_POST_WIN_WALLS_IDEA_ICON = '/onboarding/parent/idea.svg' as const;
 export const PARENT_POST_WIN_WALLS_IDEA_TOP_PX = 213;
 export const PARENT_POST_WIN_WALLS_IDEA_LEFT_PX = 168;
 export const PARENT_POST_WIN_WALLS_IDEA_SIZE_PX = 34;

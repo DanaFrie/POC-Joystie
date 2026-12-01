@@ -23,10 +23,16 @@ export function SignupStageDots({ activeStage, onSelect }: SignupStageDotsProps)
           aria-label={`שלב ${index + 1}`}
           onClick={() => onSelect?.(index)}
           disabled={!onSelect}
-          className={`h-3 w-3 shrink-0 rounded-full transition ${
-            index === activeStage ? 'bg-white' : 'bg-[#4D6260]'
-          } ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
-        />
+          className={`relative flex h-11 w-11 shrink-0 -m-4 items-center justify-center border-0 bg-transparent p-0 ${
+            onSelect ? 'cursor-pointer' : 'cursor-default'
+          }`}
+        >
+          <span
+            className={`h-3 w-3 rounded-full ${
+              index === activeStage ? 'bg-white' : 'bg-[#4D6260]'
+            }`}
+          />
+        </button>
       ))}
     </div>
   );

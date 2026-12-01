@@ -12,7 +12,6 @@ import { useFunnelFullBleed } from '@/components/ui/FunnelViewportContext';
 import {
   ONBOARDING_COMPLETION,
   ONBOARDING_COMPLETION_CHECK_IMAGE,
-  ONBOARDING_COMPLETION_IMAGE,
 } from '@/constants/onboarding-completion-layout';
 import { defaultSelfieAssetForChild } from '@/lib/onboarding/defaultSelfieAsset';
 import { loadImageBlob, shareImageFile } from '@/lib/share/shareImage';
@@ -24,7 +23,7 @@ type ParentOnboardingCompletionStepProps = {
   onContinue?: () => void;
   /**
    * Preloaded Storage agreement URL — page is only shown after prefetch.
-   * Falls back to gender default, then static completion art.
+   * Falls back to the gender default selfie.
    */
   agreementImageUrl?: string | null;
   childGender?: 'boy' | 'girl';
@@ -42,9 +41,7 @@ export function ParentOnboardingCompletionStep({
   const [shareHint, setShareHint] = useState<string | null>(null);
   const agreementBlobRef = useRef<Blob | null>(null);
 
-  const previewSrc =
-    agreementImageUrl ||
-    (childGender ? defaultSelfieAssetForChild(childGender) : ONBOARDING_COMPLETION_IMAGE);
+  const previewSrc = agreementImageUrl || defaultSelfieAssetForChild(childGender);
 
   useEffect(() => {
     let cancelled = false;

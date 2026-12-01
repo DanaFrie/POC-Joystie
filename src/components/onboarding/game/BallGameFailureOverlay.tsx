@@ -14,10 +14,23 @@ import { BALL_GAME_RETRY_LABEL } from '@/lib/onboarding/childBondingLabels';
 type BallGameFailureOverlayProps = {
   onRetry: () => void;
   busy?: boolean;
+  /** Defaults to the onboarding ball-game copy. */
+  kicker?: string;
+  lines?: readonly [string, string, string];
+  /** Blur the game behind the card. */
+  blur?: boolean;
 };
 
+const BALL_FAILURE_LINES = ['לא נורא,', 'נסו שוב להשלים', '10 מסירות רצופות :)'] as const;
+
 /** Figma 13598:6534 — failure slider (Dori 291×291, full headline copy). */
-export function BallGameFailureOverlay({ onRetry, busy }: BallGameFailureOverlayProps) {
+export function BallGameFailureOverlay({
+  onRetry,
+  busy,
+  kicker = 'לא הצלחתם הפעם',
+  lines = BALL_FAILURE_LINES,
+  blur = false,
+}: BallGameFailureOverlayProps) {
   const { usableCanvasHeightPx } = useFunnelViewportMetrics();
   const gapScale = usableCanvasHeightPx / V03_SCREEN_HEIGHT;
   const heroSize = Math.round(291 * Math.min(1, gapScale + 0.02));
@@ -25,7 +38,7 @@ export function BallGameFailureOverlay({ onRetry, busy }: BallGameFailureOverlay
   const isCompact = usableCanvasHeightPx < 560;
 
   return (
-    <BallGameBlurFrame zIndex={45} aria-labelledby="ball-game-failure-title">
+    <BallGameBlurFrame zIndex={45} blur={blur} aria-labelledby="ball-game-failure-title">
       <BallGameSliderCard
         compact={isCompact}
         footer={
@@ -53,30 +66,21 @@ export function BallGameFailureOverlay({ onRetry, busy }: BallGameFailureOverlay
 
         <div className="flex w-full shrink-0 flex-col items-center gap-[15px] self-stretch">
           <p className="w-full shrink-0 text-center font-assistant text-[16px] font-normal leading-[135%] tracking-[-0.24px] text-white">
-            לא הצלחתם הפעם
+            {kicker}
           </p>
           <div
             id="ball-game-failure-title"
             className="flex w-full shrink-0 flex-col items-center gap-0 self-stretch px-[15px]"
           >
-            <p
-              className="w-full shrink-0 text-center font-assistant font-black tracking-[-0.6px] text-white"
-              style={{ fontSize: headlineSize, lineHeight: `${headlineSize + 3}px` }}
-            >
-              לא נורא,
-            </p>
-            <p
-              className="w-full shrink-0 text-center font-assistant font-black tracking-[-0.6px] text-white"
-              style={{ fontSize: headlineSize, lineHeight: `${headlineSize + 3}px` }}
-            >
-              נסו שוב להשלים
-            </p>
-            <p
-              className="w-full shrink-0 text-center font-assistant font-black tracking-[-0.6px] text-white"
-              style={{ fontSize: headlineSize, lineHeight: `${headlineSize + 3}px` }}
-            >
-              10 מסירות רצופות :)
-            </p>
+            {lines.map((line) => (
+              <p
+                key={line}
+                className="w-full shrink-0 text-center font-assistant font-black tracking-[-0.6px] text-white"
+                style={{ fontSize: headlineSize, lineHeight: `${headlineSize + 3}px` }}
+              >
+                {line}
+              </p>
+            ))}
           </div>
         </div>
       </BallGameSliderCard>

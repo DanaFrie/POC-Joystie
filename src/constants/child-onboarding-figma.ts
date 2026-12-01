@@ -24,7 +24,7 @@ export const childOnboardingFigmaLinks = {
 export { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 export const CHILD_ONBOARDING_PLACEHOLDER_NAME = 'אלון' as const;
 
-export const CHILD_ONBOARDING_HERO_VIDEO = '/phone_hover_power.mp4' as const;
+export const CHILD_ONBOARDING_HERO_VIDEO = '/onboarding/child/phone-hover-power.mp4' as const;
 
 /** Auto-advance timings (ms) — screens 2→3 and 3→4. */
 export const CHILD_ONBOARDING_MINT_GLOW_AUTO_MS = 1500;

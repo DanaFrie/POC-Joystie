@@ -106,7 +106,7 @@ export function OnboardingSignupForm({
         oauthLoading={oauthPickerOpen}
       />
 
-      <div className="mt-5 flex w-full flex-col items-stretch gap-5">
+      <div className="v03-funnel-enter-2 mt-5 flex w-full flex-col items-stretch gap-5">
         {errors._oauth ? (
           <p className="w-full text-center font-simpler text-sm text-red-300">
             {errors._oauth}
@@ -180,17 +180,18 @@ export function OnboardingSignupForm({
             />
           </div>
         </div>
-
-        <FunnelInlineActions
-          variant="accent"
-          showLoginLink
-          disabled={ctaDisabled || formLocked}
-          onClick={onRegister}
-          errorMessage={errors._general}
-        >
-          {isRegistering ? 'נרשמים...' : 'הרשמה'}
-        </FunnelInlineActions>
       </div>
+
+      <FunnelInlineActions
+        className="v03-funnel-enter-3 mt-5"
+        variant="accent"
+        showLoginLink
+        disabled={ctaDisabled || formLocked}
+        onClick={onRegister}
+        errorMessage={errors._general}
+      >
+        {isRegistering ? 'נרשמים...' : 'הרשמה'}
+      </FunnelInlineActions>
     </div>
   );
 }
