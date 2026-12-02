@@ -121,7 +121,7 @@ export const ONBOARDING_SUBSCRIPTION = {
   },
 } as const;
 
-export type OnboardingSubscriptionPlan = 'annual' | 'monthly';
+export type OnboardingSubscriptionPlan = 'whatsapp' | 'personal';
 
 export const ONBOARDING_SUBSCRIPTION_PLANS: {
   id: OnboardingSubscriptionPlan;
@@ -129,14 +129,14 @@ export const ONBOARDING_SUBSCRIPTION_PLANS: {
   price: string;
 }[] = [
   {
-    id: 'annual',
-    title: 'מנוי שנתי',
-    price: '₪180 (₪15 לחודש)',
+    id: 'whatsapp',
+    title: 'ליווי בוואטסאפ',
+    price: '₪45 לחודש, ל-3 חודשים',
   },
   {
-    id: 'monthly',
-    title: 'מנוי חודשי',
-    price: '₪25 לחודש',
+    id: 'personal',
+    title: 'ליווי אישי',
+    price: '₪270 לחודש, ל-3 חודשים',
   },
 ];
 

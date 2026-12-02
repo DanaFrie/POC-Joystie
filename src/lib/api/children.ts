@@ -233,16 +233,16 @@ export async function ensureChildForParent(parentId: string): Promise<FirestoreC
   }
 
   const kid = user?.kidsAges?.[0];
+  const onboarding = user?.onboarding === true;
+  const deviceType = kid?.deviceType;
 
   const childId = await createChild({
     parentId,
     name: kid?.name?.trim() || 'ילד/ה',
     age: kid?.age || '',
     gender: kid?.gender === 'girl' ? 'girl' : 'boy',
-    baselineDailyMinutes:
-      typeof kid?.dailyScreenTimeHours === 'number'
-        ? Math.round(kid.dailyScreenTimeHours * 60)
-        : undefined,
+    ...(onboarding === false && deviceType ? { deviceType } : {}),
+    ...(onboarding === true && deviceType ? { deviceType } : {}),
   });
 
   const child = await getChild(childId, true);

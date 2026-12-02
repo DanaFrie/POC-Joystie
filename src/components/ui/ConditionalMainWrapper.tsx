@@ -29,7 +29,8 @@ export default function ConditionalMainWrapper({
     pathname === '/privacy' ||
     pathname === '/help' ||
     pathname === '/dashboard' ||
-    pathname?.startsWith('/dashboard/');
+    pathname?.startsWith('/dashboard/') ||
+    pathname === '/ops';
 
   if (isFullBleed) {
     return <>{children}</>;

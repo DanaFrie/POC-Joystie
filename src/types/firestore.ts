@@ -5,7 +5,10 @@ export type UserKidAgeScreenTime = {
   name?: string;
   age: string;
   gender?: 'boy' | 'girl';
-  dailyScreenTimeHours: number;
+  /** Phone the parent picked in onboarding. */
+  deviceType?: 'ios' | 'android';
+  /** Set only when the parent entered hours. Onboarding does not invent this. */
+  dailyScreenTimeHours?: number;
 };
 
 export type SubscriptionStatus =
@@ -14,13 +17,32 @@ export type SubscriptionStatus =
   | 'trialing'
   | 'payment_failed'
   | 'active'
+  | 'past_due'
+  | 'promoted'
+  | 'expired'
   | 'canceled';
+
+export type SubscriptionPlanId = 'whatsapp' | 'personal' | 'annual' | 'monthly';
 
 export type FirestoreUserSubscription = {
   provider: 'cardcom' | 'none';
   status: SubscriptionStatus;
-  plan?: 'annual' | 'monthly';
+  plan?: SubscriptionPlanId;
+  /** Legacy 30-day card trial. New checkouts do not set this. */
   trialEndsAt?: string;
+  startedAt?: string;
+  currentPeriodEnd?: string;
+  nextChargeAt?: string;
+  cancelAtPeriodEnd?: boolean;
+  doriAddon?: boolean;
+  failedAttempts?: number;
+  sessionsIncluded?: number;
+  sessionsUsed?: number;
+  amountShekels?: number;
+  promoCode?: string;
+  promoRedeemedAt?: string;
+  /** Jerusalem calendar day `YYYY-MM-DD`, or null when the code has no end date. */
+  promoExpiresOn?: string | null;
   lowProfileId?: string;
   returnValue?: string;
   cardcomVerifiedAt?: string;
@@ -75,7 +97,7 @@ export interface FirestoreChild {
   name: string;
   age: string;
   gender: 'boy' | 'girl';
-  /** Legacy v0.2 — omit on v0.3 create. */
+  /** Phone picked in onboarding. Written while `onboarding === false`, kept after it is true. */
   deviceType?: 'ios' | 'android';
   /** Kept cash from redeem. Separate from goal money. */
   cashBalance?: number;
@@ -114,10 +136,12 @@ export interface FirestoreChild {
 
 // Weekly upload data (single upload per week on redemption day)
 export interface WeeklyUpload {
-  screenshotUrl: string; // Screenshot URL from Firebase Storage
+  screenshotUrl: string; // Screenshot URL from Firebase Storage. Empty when an operator typed the numbers.
   uploadedAt: string; // ISO timestamp
-  uploadedBy: 'parent' | 'child'; // Who performed the upload
+  uploadedBy: 'parent' | 'child' | 'operator'; // Who entered the week
   status: 'pending' | 'approved' | 'rejected'; // Approval status
+  /** Sunday the minutes belong to, `YYYY-MM-DD`. Set when an operator enters the week. */
+  weekSunday?: string;
   // Child's self-assessment before seeing results
   childEstimate?: {
     metGoal: boolean; // Did they think they met the goal?
@@ -141,6 +165,38 @@ export interface WeeklyUpload {
   /** Set by image processing when manual review is needed (mismatch, all zero, etc.); reason is logged in service only */
   manualReviewRequired?: boolean;
 }
+
+/**
+ * Operator tags. Stored only in `ops_tags/{parentId}`, which admin@joystie.com can read and write.
+ * Pause and end are labels. They do not change the deal.
+ */
+export type FamilyOpsStage =
+  | 'waiting_group'
+  | 'waiting_child'
+  | 'deal_active'
+  | 'paused'
+  | 'ended';
+
+export type FamilyOpsFollowUp =
+  | 'redeem_open'
+  | 'needs_look'
+  | 'at_risk'
+  | 'child_only'
+  | 'parent_only'
+  | 'technical';
+
+export type FamilyOps = {
+  stage?: FamilyOpsStage;
+  followUp?: FamilyOpsFollowUp;
+  updatedAt?: string;
+};
+
+/** One measured Sunday kept beside `weeklyUpload` so two open weeks are not merged. */
+export type OpsWeekEntry = {
+  /** Screenshot was unreadable, the wrong week, or not detailed enough for Sunday-Friday. */
+  needsScreenshot?: boolean;
+  weeklyUpload?: WeeklyUpload;
+};
 
 /** One day's upload data – stored inside challenge.weekUploads (no separate collection) */
 export interface ChallengeDayUpload {
@@ -170,14 +226,16 @@ export interface FirestoreChallenge {
   dailyBudget?: number;
   /** @deprecated v0.3 — not written on new challenges. */
   dailyScreenTimeGoal?: number;
-  /** v0.3 — ₪ per screen hour (loss-aversion rate). */
+  /** עלות. ₪ per screen hour. */
   hourlyRate?: number;
   /** Daily screen hours the parent is aiming for. */
   targetDailyHours?: number;
   /** Daily screen hours at the moment the deal was set. */
   baselineDailyHours?: number;
-  /** Optional savings goal. Empty is valid. */
+  /** יעד חיסכון. Empty is valid. The first goal set in /ops. */
   goalText?: string;
+  /** Evaluated cost of that goal, in shekels. Complements `goalText`. */
+  goalAmount?: number | null;
   /** Sunday the terms take effect. */
   effectiveFrom?: string;
   status?: 'active' | 'scheduled' | 'paused' | 'ended' | 'replaced';
@@ -197,8 +255,10 @@ export interface FirestoreChallenge {
   challengeDays: number; // 6
   isActive: boolean;
   weekUploads?: ChallengeDayUpload[];
-  /** Results — weekly OCR / settlement upload. */
+  /** Results — weekly OCR / settlement upload. The parent app opens /deal-redeem when status is pending. */
   weeklyUpload?: WeeklyUpload;
+  /** Per-Sunday operator entries. The parent ceremony still reads `weeklyUpload` only. */
+  opsWeeks?: Record<string, OpsWeekEntry>;
   /** Redemption — set when week is settled. */
   redemptionAmount?: number;
   redemptionChoice?: 'cash' | 'donation' | 'activity' | 'save';

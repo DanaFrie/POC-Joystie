@@ -1,11 +1,15 @@
 'use client';
 
 import nextDynamic from 'next/dynamic';
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import { ChildInviteAccessFailure } from '@/components/onboarding/child/ChildInvalidInviteStep';
 import { useChildBondingBootstrap } from '@/hooks/useChildBondingBootstrap';
 import { useChildInviteAccess } from '@/hooks/useChildInviteAccess';
+import { ensureAdminPreview } from '@/lib/auth/adminPreview';
+import { setChildBondingContext } from '@/lib/onboarding/childBondingContext';
+import { getCurrentUserId } from '@/utils/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +21,34 @@ const OnboardingChildFlow = nextDynamic(
   { loading: () => <FunnelRouteLoading />, ssr: false }
 );
 
-function OnboardingChildPageInner() {
+function AdminChildOnboardingPreview() {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const allowed = await ensureAdminPreview(router, '/onboarding/child?preview=1');
+      if (cancelled || !allowed) return;
+      const uid = await getCurrentUserId();
+      if (cancelled || !uid) return;
+      setChildBondingContext({
+        parentId: uid,
+        childName: 'הילד',
+        parentName: 'הורה',
+      });
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  if (!ready) return <FunnelRouteLoading />;
+  return <OnboardingChildFlow />;
+}
+
+function InviteChildOnboarding() {
   const access = useChildInviteAccess();
 
   useChildBondingBootstrap(access.status === 'ready' ? access : null);
@@ -31,6 +62,12 @@ function OnboardingChildPageInner() {
   }
 
   return <OnboardingChildFlow />;
+}
+
+function OnboardingChildPageInner() {
+  const preview = useSearchParams()?.get('preview') === '1';
+  if (preview) return <AdminChildOnboardingPreview />;
+  return <InviteChildOnboarding />;
 }
 
 /** `/onboarding/child` — kid onboarding funnel (bonding invite). */

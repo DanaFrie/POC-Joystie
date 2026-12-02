@@ -24,7 +24,8 @@ export const TEMP_REDEEM_ASSETS = {
   cardDivider: '/deals/redeem-card-divider.svg',
   wallet: '/deals/redeem-wallet.webp',
   savingsRing: '/deals/redeem-savings-ring.svg',
-  savingsBurst: '/deals/redeem-savings-burst.webp',
+  /** Coin traveling the savings ring. Figma 15391:94791. */
+  savingsCoin: '/deals/savings-coin.gif',
   arrowUp: '/deals/redeem-arrow-up.svg',
   arrowDown: '/deals/redeem-arrow-down.svg',
   arrowLeft: '/deals/redeem-arrow-left.svg',
@@ -55,7 +56,7 @@ export const TEMP_REDEEM_STEPS = [
   { id: 'stage3-intro', figma: '15282:76719', name: 'Screen 849' },
   { id: 'payout', figma: '15282:76720', name: 'Screen 842' },
   { id: 'cash-waiting', figma: 'cash-waiting', name: 'Cash waiting' },
-  { id: 'savings', figma: '15282:76725', name: 'Screen 877' },
+  { id: 'savings', figma: '15391:94791', name: 'Screen 907' },
   /** Zero final 15391:94792 · positive final 15282:76728. */
   { id: 'final', figma: '15282:76728', name: 'Deal closed' },
 ] as const;

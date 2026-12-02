@@ -256,7 +256,7 @@ export async function updateWeeklyUpload(
   challengeId: string,
   uploadData: {
     screenshotUrl: string;
-    uploadedBy: 'parent' | 'child';
+    uploadedBy: 'parent' | 'child' | 'operator';
     childEstimate?: {
       metGoal: boolean;
       estimatedEarnings: number;

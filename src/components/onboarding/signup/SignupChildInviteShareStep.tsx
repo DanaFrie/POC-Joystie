@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { TrackAnalyticsEvent } from '@/components/analytics/TrackAnalyticsEvent';
+import { DisappointedDoriNotice } from '@/components/onboarding/game/DisappointedDoriNotice';
 import {
   SignupCopyLinkIcon,
   SignupWhatsAppIcon,
@@ -132,6 +133,7 @@ export function SignupChildInviteShareStep({
   flow = false,
 }: SignupChildInviteShareStepProps) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [childUrl, setChildUrl] = useState(() => {
     const cached = getBondingChildUrl();
     return inviteMatchesChild(cached, childName, childGender) ? cached : '';
@@ -198,17 +200,22 @@ export function SignupChildInviteShareStep({
   };
 
   const handleCopy = async () => {
+    let url = '';
     try {
-      const url = await ensureInvite();
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-      onShared?.();
+      url = await ensureInvite();
     } catch {
-      const url = childUrl || getBondingChildUrl();
-      window.prompt('העתיקו את הלינק:', url);
-      onShared?.();
+      return;
     }
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      setCopyFailed(true);
+      return;
+    }
+    setCopyFailed(false);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+    onShared?.();
   };
 
   const body = (
@@ -283,27 +290,43 @@ export function SignupChildInviteShareStep({
     </>
   );
 
+  const copyNotice = copyFailed ? (
+    <DisappointedDoriNotice
+      title="משהו השתבש בהעתקה"
+      primaryLabel="נסו שוב"
+      primaryBusy={preparing}
+      onPrimary={() => void handleCopy()}
+      onClose={() => setCopyFailed(false)}
+    />
+  ) : null;
+
   if (flow) {
     return (
+      <>
+        <div
+          dir="rtl"
+          className="pointer-events-auto mx-auto flex w-full max-w-v03-content flex-col items-stretch self-stretch"
+          style={{ gap: SIGNUP_CHILD_INVITE_SHARE_OUTER_GAP_PX }}
+          aria-label="שיתוף הזמנה לילד"
+        >
+          {body}
+        </div>
+        {copyNotice}
+      </>
+    );
+  }
+
+  return (
+    <>
       <div
         dir="rtl"
-        className="pointer-events-auto mx-auto flex w-full max-w-v03-content flex-col items-stretch self-stretch"
+        className="absolute left-v03-gutter top-1/2 z-[10] flex w-v03-content -translate-y-1/2 flex-col items-stretch"
         style={{ gap: SIGNUP_CHILD_INVITE_SHARE_OUTER_GAP_PX }}
         aria-label="שיתוף הזמנה לילד"
       >
         {body}
       </div>
-    );
-  }
-
-  return (
-    <div
-      dir="rtl"
-      className="absolute left-v03-gutter top-1/2 z-[10] flex w-v03-content -translate-y-1/2 flex-col items-stretch"
-      style={{ gap: SIGNUP_CHILD_INVITE_SHARE_OUTER_GAP_PX }}
-      aria-label="שיתוף הזמנה לילד"
-    >
-      {body}
-    </div>
+      {copyNotice}
+    </>
   );
 }

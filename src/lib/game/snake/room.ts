@@ -1,5 +1,5 @@
 import { get, onValue, ref, runTransaction, update, type Unsubscribe } from 'firebase/database';
-import { createSnakeMatch, safeDir, type SnakeDir, type SnakeMatch, type SnakeRole } from '@/lib/game/snake/engine';
+import { createSnakeMatch, type SnakeDir, type SnakeMatch, type SnakeRole } from '@/lib/game/snake/engine';
 import { snakeRoomPath } from '@/lib/game/paths';
 import { getDatabaseInstance } from '@/lib/firebase';
 import { getCurrentUserId } from '@/utils/auth';
@@ -16,6 +16,14 @@ export type SnakeRoom = {
   inputs: { parent: SnakeDir | null; child: SnakeDir | null };
   match: SnakeMatch | null;
   restartRequested: boolean;
+  /** Child opened the close-deal funnel. */
+  childArrived: boolean;
+  /** Child revealed the savings amount. */
+  childJarSeen: boolean;
+  /** Child chose cash or savings. */
+  childPayout: 'cash' | 'save' | null;
+  /** Parent confirmed the cash payout. */
+  parentCashApproved: boolean;
   seq: number;
   /** Wall-clock stamp so a late poll cannot rewind a newer tick. */
   updatedAt?: number;
@@ -111,6 +119,10 @@ export function parseSnakeRoom(value: unknown): SnakeRoom | null {
     },
     match: parseMatch(raw.match),
     restartRequested: raw.restartRequested === true,
+    childArrived: raw.childArrived === true,
+    childJarSeen: raw.childJarSeen === true,
+    childPayout: raw.childPayout === 'cash' || raw.childPayout === 'save' ? raw.childPayout : null,
+    parentCashApproved: raw.parentCashApproved === true,
     seq: typeof raw.seq === 'number' ? raw.seq : 0,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : undefined,
     stepAt: typeof raw.stepAt === 'number' ? raw.stepAt : null,
@@ -160,6 +172,10 @@ export async function openParentSnakeRoom(parentId: string): Promise<void> {
       inputs: { parent: null, child: null },
       match: null,
       restartRequested: false,
+      childArrived: false,
+      childJarSeen: false,
+      childPayout: null,
+      parentCashApproved: false,
       seq: 0,
       stepAt: null,
       createdAt: nowIso(),
@@ -172,6 +188,7 @@ export async function openParentSnakeRoom(parentId: string): Promise<void> {
     throw new Error('חדר המשחק לא שייך לחשבון הזה');
   }
   const replay = room.status === 'won' || room.status === 'crashed';
+  if (room.status !== 'lobby' && !replay) return;
   const patch: Record<string, unknown> = {
     'ready/parent': true,
     updatedAt: now,
@@ -191,8 +208,70 @@ export async function openParentSnakeRoom(parentId: string): Promise<void> {
   await update(roomRef, patch);
 }
 
-/** Child is already signed in from the deal-redeem token. This only marks them in the room. */
-export async function joinChildSnakeRoom(parentId: string): Promise<void> {
+/**
+ * A new close starts clean. An old match must not keep moving or show an old score.
+ * The child staying in the funnel is kept, so "מחכים שיכנס" does not ask twice.
+ */
+export async function resetRedeemLobby(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  const now = Date.now();
+  const existing = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  await update(roomRef, {
+    parentId,
+    childUid: existing?.childUid ?? null,
+    joinCode: 'SNAKE1',
+    status: 'lobby',
+    countdownAt: null,
+    ready: { parent: false, child: false },
+    inputs: { parent: null, child: null },
+    match: null,
+    restartRequested: false,
+    childArrived: existing?.childArrived === true,
+    childJarSeen: false,
+    childPayout: null,
+    parentCashApproved: false,
+    seq: 0,
+    stepAt: null,
+    createdAt: nowIso(),
+    updatedAt: now,
+  });
+}
+
+/** Parent creates the shared room as soon as the funnel opens, before anyone is ready. */
+export async function ensureRedeemLobby(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  if (snap.exists()) return;
+  const now = Date.now();
+  await update(roomRef, {
+    parentId,
+    childUid: null,
+    joinCode: 'SNAKE1',
+    status: 'lobby',
+    countdownAt: null,
+    ready: { parent: false, child: false },
+    inputs: { parent: null, child: null },
+    match: null,
+    restartRequested: false,
+    childArrived: false,
+    childJarSeen: false,
+    childPayout: null,
+    parentCashApproved: false,
+    seq: 0,
+    stepAt: null,
+    createdAt: nowIso(),
+    updatedAt: now,
+  });
+}
+
+/** Child opened the funnel. This does not mark them ready for the snake. */
+export async function markChildArrived(
+  parentId: string,
+  options?: { allowSameAccount?: boolean }
+): Promise<void> {
   const uid = await getCurrentUserId({ allowAnonymous: true });
   if (!uid) throw new Error('התחברות הילד נכשלה');
   const db = await getDatabaseInstance();
@@ -201,12 +280,83 @@ export async function joinChildSnakeRoom(parentId: string): Promise<void> {
   if (!snap.exists()) throw new Error('ההורה עוד לא פתח את המשחק');
   const room = parseSnakeRoom(snap.val());
   if (!room) throw new Error('חדר המשחק לא תקין');
-  if (room.parentId === uid) {
+  if (room.parentId === uid && !options?.allowSameAccount) {
     throw new Error('פתחו את קישור הילד בחלון פרטי או במכשיר אחר');
   }
   if (room.childUid && room.childUid !== uid) {
     throw new Error('כבר יש ילד במשחק הזה');
   }
+  if (room.childArrived && room.childUid === uid) return;
+  await update(roomRef, {
+    childUid: uid,
+    childArrived: true,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function markChildJarSeen(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  if (!room || room.childJarSeen) return;
+  await update(roomRef, { childJarSeen: true, updatedAt: Date.now() });
+}
+
+export async function markChildPayout(parentId: string, choice: 'cash' | 'save'): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  if (!room || room.childPayout === choice) return;
+  await update(roomRef, { childPayout: choice, updatedAt: Date.now() });
+}
+
+/** Child left the goal screen before confirming a save. Cash is left as the parent already saw it. */
+export async function clearChildPayout(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  await runTransaction(roomRef, (current) => {
+    const room = current ? parseSnakeRoom(current) : null;
+    if (!room || room.childPayout !== 'save') return current;
+    return { ...asRecord(current), childPayout: null, updatedAt: Date.now() };
+  });
+}
+
+export async function markParentCashApproved(parentId: string): Promise<void> {
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  if (!room || room.parentCashApproved) return;
+  await update(roomRef, { parentCashApproved: true, updatedAt: Date.now() });
+}
+
+/** Child is already signed in from the deal-redeem token. This only marks them in the room. */
+export async function joinChildSnakeRoom(
+  parentId: string,
+  options?: { allowSameAccount?: boolean }
+): Promise<void> {
+  const uid = await getCurrentUserId({ allowAnonymous: true });
+  if (!uid) throw new Error('התחברות הילד נכשלה');
+  const db = await getDatabaseInstance();
+  const roomRef = ref(db, snakeRoomPath(parentId));
+  const snap = await get(roomRef);
+  if (!snap.exists()) throw new Error('ההורה עוד לא פתח את המשחק');
+  const room = parseSnakeRoom(snap.val());
+  if (!room) throw new Error('חדר המשחק לא תקין');
+  if (room.parentId === uid && !options?.allowSameAccount) {
+    throw new Error('פתחו את קישור הילד בחלון פרטי או במכשיר אחר');
+  }
+  if (room.childUid && room.childUid !== uid) {
+    throw new Error('כבר יש ילד במשחק הזה');
+  }
+  if (room.status !== 'lobby') {
+    if (room.childUid === uid) return;
+    await update(roomRef, { childUid: uid, updatedAt: Date.now() });
+    return;
+  }
+  if (room.childUid === uid && room.ready.child) return;
   await update(roomRef, {
     childUid: uid,
     'ready/child': true,
@@ -245,7 +395,7 @@ export async function startSnakeMatch(parentId: string): Promise<SnakeRoom | nul
   return parseSnakeRoom(result.snapshot.val());
 }
 
-/** Opening countdown finished. The child's snake is already set to move. */
+/** Opening countdown finished. Neither snake moves until its player taps a direction. */
 export async function releaseSnakePlay(parentId: string): Promise<SnakeRoom | null> {
   const db = await getDatabaseInstance();
   const roomRef = ref(db, snakeRoomPath(parentId));
@@ -288,7 +438,7 @@ export async function requestSnakeRestart(parentId: string): Promise<void> {
   });
 }
 
-/** After a fail: score and both snakes start over. The other player takes the turn. */
+/** After a fail the other player takes the turn. Score and length stay. Neither snake moves until its player taps. */
 export async function continueSnakeTurn(parentId: string): Promise<SnakeRoom | null> {
   const db = await getDatabaseInstance();
   const roomRef = ref(db, snakeRoomPath(parentId));
@@ -299,9 +449,6 @@ export async function continueSnakeTurn(parentId: string): Promise<SnakeRoom | n
     if (!existing || !match || match.phase !== 'crashed') return current;
     const crashed = match.crashedRole ?? match.turn;
     const nextTurn = crashed === 'parent' ? 'child' : 'parent';
-    const fresh = createSnakeMatch();
-    const parentDir = safeDir(fresh.parent, fresh.child.body);
-    const childDir = safeDir(fresh.child, fresh.parent.body);
     const stepAt = Date.now();
     return {
       ...asRecord(current),
@@ -312,14 +459,13 @@ export async function continueSnakeTurn(parentId: string): Promise<SnakeRoom | n
       seq: existing.seq + 1,
       updatedAt: stepAt,
       match: {
-        ...fresh,
-        score: 0,
+        ...match,
         phase: 'playing',
         crashedRole: null,
         crash: null,
         turn: nextTurn,
-        parent: { ...fresh.parent, dir: parentDir, queued: parentDir, ready: nextTurn === 'parent' },
-        child: { ...fresh.child, dir: childDir, queued: childDir, ready: nextTurn === 'child' },
+        parent: { ...match.parent, ready: false },
+        child: { ...match.child, ready: false },
       },
     };
   });

@@ -36,6 +36,7 @@ export function formatCountdown(ms: number) {
   return { days, hours, minutes, seconds };
 }
 
+/** TODO: Unused visual. Only formatCountdown from this file is used. */
 export function DashboardScreenTimeRing({
   savedMinutes = 0,
   goalMinutes = 0,

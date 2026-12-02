@@ -3,12 +3,17 @@
  * SessionStorage is a cache; RTDB milestones + live room decide where each device resumes.
  */
 import { readOnboardingBondingPublic } from '@/lib/game/bondingPublic';
+import { gameRoomPath } from '@/lib/game/paths';
+import { getDatabaseInstance } from '@/lib/firebase';
+import { ref, remove } from 'firebase/database';
 import {
   readOnboardingChildProgress,
+  resetOnboardingChildProgress,
   type OnboardingChildProgress,
 } from '@/lib/onboarding/childProgress';
 import {
   readOnboardingParentProgress,
+  resetOnboardingParentProgress,
   type OnboardingParentProgress,
 } from '@/lib/onboarding/parentProgress';
 import {
@@ -193,4 +198,23 @@ export function childPathWithInvite(
   const id = inviteId?.trim();
   if (!id) return path;
   return `${path}?invite=${encodeURIComponent(id)}`;
+}
+
+/** Sync already started and has not finished. A parent refresh restarts it. */
+export function pairingSyncInProgress(stage: PairingStage): boolean {
+  return stage === 'child_funnel' || stage === 'game' || stage === 'post_game';
+}
+
+/** Clear the live pairing so the parent invite can start again. Names in meta stay. */
+export async function restartOnboardingSync(parentId: string): Promise<void> {
+  const pub = await readOnboardingBondingPublic(parentId).catch(() => null);
+  const db = await getDatabaseInstance();
+  await Promise.all([
+    resetOnboardingChildProgress(parentId).catch(() => undefined),
+    resetOnboardingParentProgress(parentId).catch(() => undefined),
+    remove(ref(db, `onboardingBondingPublic/${parentId}`)).catch(() => undefined),
+    pub?.roomId
+      ? remove(ref(db, gameRoomPath(pub.roomId))).catch(() => undefined)
+      : Promise.resolve(),
+  ]);
 }

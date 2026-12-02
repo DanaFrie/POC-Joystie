@@ -28,8 +28,14 @@ function randomJoinCode(): string {
   return code;
 }
 
+/**
+ * Idle ball on the parent side of the shared court.
+ * Keep in sync with `BALL_PARENT_SIDE_Y` in `src/lib/game/physics.ts`.
+ */
+const BALL_PARENT_SIDE_Y = 0.9451898734177215;
+
 function defaultBall(now: string): GameRoomRecord['ball'] {
-  return { x: 0.5, y: 0.5, vx: 0, vy: 0, updatedBy: 'parent', updatedAt: now };
+  return { x: 0.5, y: BALL_PARENT_SIDE_Y, vx: 0, vy: 0, updatedBy: 'parent', updatedAt: now };
 }
 
 function isRoomMember(room: GameRoomRecord, uid: string): boolean {

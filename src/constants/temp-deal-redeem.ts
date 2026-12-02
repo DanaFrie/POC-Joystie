@@ -1,7 +1,6 @@
 /** Temp UX review — parent deal redeem. Figma Closing-a-deal parent row. Not production. */
 
 export const TEMP_DEAL_REDEEM_ASSETS = {
-  doriPlaystation: '/deals/dori-playstation.webp',
   progressRing: '/deals/redeem-progress-ring.svg',
   close: '/deals/redeem-close.svg',
   check: '/deals/redeem-check.svg',
@@ -17,9 +16,8 @@ export const TEMP_DEAL_REDEEM_ASSETS = {
   celebrateCheck: '/deals/check.svg',
 } as const;
 
-/** PlayStation goal snapshot on the savings reveal (Figma 15282:76694). */
+/** Weekly amount on the savings reveal (Figma 15282:76694). The goal cost comes from /ops. */
 export const TEMP_DEAL_REDEEM_SAVED_LABEL = '39.2';
-export const TEMP_DEAL_REDEEM_GOAL_LABEL = '2,000';
 /** Screen-time win copy (Figma 15282:76696). */
 export const TEMP_DEAL_REDEEM_HOURS_SAVED = '7.2';
 

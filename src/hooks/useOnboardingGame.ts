@@ -48,6 +48,8 @@ export type UseOnboardingGameOptions = {
   onParentGameWon?: () => void;
   /** Child `/game/child` — court fade-out before onboarding handoff. */
   onChildGameWon?: () => void;
+  /** Admin review on the same account. The child window keeps the admin session. */
+  preview?: boolean;
 };
 
 export function useOnboardingGame({
@@ -59,6 +61,7 @@ export function useOnboardingGame({
   showMissionIntro = false,
   onParentGameWon,
   onChildGameWon,
+  preview = false,
 }: UseOnboardingGameOptions) {
   const router = useRouter();
   const [roomIdParam, setRoomIdParam] = useState('');
@@ -108,6 +111,7 @@ export function useOnboardingGame({
     childBasePath: '/game/child',
     autoCreateParent: role === 'parent',
     createRoomContext,
+    keepSignedInChild: preview && role === 'child',
   });
 
   useEffect(() => {
@@ -255,12 +259,12 @@ export function useOnboardingGame({
     if (role === 'parent') {
       sessionStorage.setItem(ONBOARDING_PARENT_GAME_WON_KEY, '1');
       sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'parentPostGame');
-      router.push('/onboarding', { scroll: false });
+      router.push(preview ? '/onboarding?preview=1' : '/onboarding', { scroll: false });
     } else {
       sessionStorage.setItem(ONBOARDING_CHILD_GAME_WON_KEY, '1');
-      router.push('/onboarding/child', { scroll: false });
+      router.push(preview ? '/onboarding/child?preview=1' : '/onboarding/child', { scroll: false });
     }
-  }, [role, router]);
+  }, [role, router, preview]);
 
   /** First transition to `playing` — parent device only (funnel → trial). */
   useEffect(() => {

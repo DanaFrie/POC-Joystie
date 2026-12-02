@@ -12,6 +12,14 @@ import {
 import { extractTokenFromLpResult, saveBillingToken } from './tokenStore';
 import { sendConsultantMeetingConfirmedEmail } from '../../mail/sendLifecycle';
 import { getServiceAccount } from '../../serviceAccount';
+import { isPaidPlan, packageAmount, sessionsIncluded, type PaidPlan } from './pricing';
+import {
+  cardcomSecrets,
+  getBaseUrl,
+  getCardcomWebhookUrl,
+  getCreds,
+} from './runtime';
+import { handleHostedBillingWebhook } from './subscriptionWebhook';
 import type { CardcomWebhookPayload, SubscriptionPlan } from './types';
 
 type ConsultantOfferId = 'private' | 'group';
@@ -119,10 +127,6 @@ async function assertCheckoutRateLimit(email: string, ip: string): Promise<void>
   }
 }
 
-const cardcomTerminal = defineSecret('CARDCOM_TERMINAL_NUMBER');
-const cardcomApiName = defineSecret('CARDCOM_API_NAME');
-const cardcomApiPassword = defineSecret('CARDCOM_API_PASSWORD');
-const baseUrlSecret = defineSecret('SERVICE_FUNCTION_BASE_URL');
 const emailUser = defineSecret('SERVICE_FUNCTION_EMAIL_USER');
 const emailPassword = defineSecret('SERVICE_FUNCTION_EMAIL_PASSWORD');
 const emailFrom = defineSecret('SERVICE_FUNCTION_EMAIL_FROM');
@@ -133,45 +137,20 @@ function getDb() {
   return admin.firestore();
 }
 
-function getCreds() {
-  return {
-    terminalNumber: Number(cardcomTerminal.value()),
-    apiName: cardcomApiName.value(),
-    apiPassword: cardcomApiPassword.value() || undefined,
-  };
-}
-
-function getBaseUrl(): string {
-  let raw = (baseUrlSecret.value() || 'https://joystie.com').trim().replace(/\/$/, '');
-  if (!/^https?:\/\//i.test(raw)) {
-    raw = `https://${raw}`;
-  }
-  return raw;
-}
-
-/** Cardcom must POST to a stable HTTPS endpoint (Cloud Function URL). */
-function getCardcomWebhookUrl(): string {
-  const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
-  if (project) {
-    return `https://us-central1-${project}.cloudfunctions.net/cardcomWebhook`;
-  }
-  return `${getBaseUrl()}/api/cardcom/webhook`;
-}
-
-function parsePlan(raw: unknown): SubscriptionPlan | undefined {
-  return raw === 'annual' || raw === 'monthly' ? raw : undefined;
+function parsePlan(raw: unknown): PaidPlan | undefined {
+  return isPaidPlan(raw) ? raw : undefined;
 }
 
 /**
- * Start 30-day trial — hosted Cardcom page (card tokenization).
+ * Charge month 1 and store the card. There is no trial.
  */
-export const createCardcomTrialCheckout = functions.https.onCall(
+export const createCardcomSubscriptionCheckout = functions.https.onCall(
   {
     region: 'us-central1',
     // Browser callable + CORS preflight — auth enforced in handler via request.auth.
     invoker: 'public',
     serviceAccount: getServiceAccount(),
-    secrets: [cardcomTerminal, cardcomApiName, cardcomApiPassword, baseUrlSecret],
+    secrets: [...cardcomSecrets],
   },
   async (request) => {
     if (!request.auth?.uid) {
@@ -181,27 +160,26 @@ export const createCardcomTrialCheckout = functions.https.onCall(
     const plan = parsePlan(request.data?.plan);
 
     try {
+      if (!plan) {
+        throw new functions.https.HttpsError('invalid-argument', 'יש לבחור מסלול');
+      }
+      const amount = packageAmount(plan);
       const base = getBaseUrl();
-      const returnValue = `trial_${uid}_${Date.now()}`;
+      const returnValue = `sub_${plan}_${uid}_${Date.now()}`;
 
       const result = await createLowProfileDeal(getCreds(), {
-        Operation: 'CreateTokenOnly',
+        Operation: 'ChargeAndCreateToken',
         ReturnValue: returnValue,
-        Amount: 0,
-        ProductName: 'Joystie 30-day trial',
+        Amount: amount,
+        ProductName: plan === 'personal' ? 'Joystie ליווי אישי' : 'Joystie ליווי בוואטסאפ',
         SuccessRedirectUrl: `${base}${CARDCOM_PAY_SUCCESS_PATH}`,
         FailedRedirectUrl: `${base}${CARDCOM_PAY_FAILED_PATH}`,
         WebHookUrl: getCardcomWebhookUrl(),
         Language: 'he',
         ISOCoinId: 1,
-        AdvancedDefinition: {
-          JValidateType: 2, // J2 — card validity only; no hold or charge
-        },
       });
 
       const now = new Date();
-      const trialEnds = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-
       await getDb()
         .collection('users')
         .doc(uid)
@@ -210,8 +188,10 @@ export const createCardcomTrialCheckout = functions.https.onCall(
             subscription: {
               provider: 'cardcom',
               status: 'checkout_pending',
-              ...(plan ? { plan } : {}),
-              trialEndsAt: trialEnds.toISOString(),
+              plan,
+              amountShekels: amount,
+              sessionsIncluded: sessionsIncluded(plan, 0),
+              sessionsUsed: 0,
               lowProfileId: result.LowProfileId,
               returnValue,
               updatedAt: now.toISOString(),
@@ -224,11 +204,12 @@ export const createCardcomTrialCheckout = functions.https.onCall(
       return {
         checkoutUrl: result.Url,
         lowProfileId: result.LowProfileId,
-        trialEndsAt: trialEnds.toISOString(),
+        amountShekels: amount,
       };
     } catch (err) {
+      if (err instanceof functions.https.HttpsError) throw err;
       const message = err instanceof Error ? err.message : String(err);
-      console.error('[createCardcomTrialCheckout]', err);
+      console.error('[createCardcomSubscriptionCheckout]', err);
       if (message.includes('invalid_grant')) {
         throw new functions.https.HttpsError(
           'failed-precondition',
@@ -253,7 +234,7 @@ export const createCardcomConsultantCheckout = functions.https.onCall(
     region: 'us-central1',
     invoker: 'public',
     serviceAccount: getServiceAccount(),
-    secrets: [cardcomTerminal, cardcomApiName, cardcomApiPassword, baseUrlSecret],
+    secrets: [...cardcomSecrets],
   },
   async (request) => {
     const offerId = parseConsultantOffer(request.data?.offerId);
@@ -499,9 +480,7 @@ export const cardcomWebhook = functions.https.onRequest(
     invoker: 'public',
     serviceAccount: getServiceAccount(),
     secrets: [
-      cardcomTerminal,
-      cardcomApiName,
-      cardcomApiPassword,
+      ...cardcomSecrets,
       emailUser,
       emailPassword,
       emailFrom,
@@ -545,6 +524,22 @@ export const cardcomWebhook = functions.https.onRequest(
       const returnValue = verifiedReturn;
       const description = String(verified.Description || '');
 
+      const hostedStatus = await handleHostedBillingWebhook(
+        returnValue,
+        lowProfileId,
+        responseCode,
+        description,
+        verified,
+        payload
+      );
+      if (hostedStatus !== null) {
+        res.status(hostedStatus).send(hostedStatus === 200 ? 'OK' : 'Invalid payload');
+        return;
+      }
+
+      // TODO(code-review): after one successful intgr checkout, delete the old function.
+      // Prod stays until intgr is correct.
+      // firebase functions:delete createCardcomTrialCheckout
       const isTrial = returnValue.startsWith('trial_');
       const isConsultant = returnValue.startsWith('consultant_');
       if (!isTrial && !isConsultant) {

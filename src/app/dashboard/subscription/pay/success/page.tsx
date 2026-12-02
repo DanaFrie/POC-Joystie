@@ -25,7 +25,7 @@ export default function SubscriptionPaySuccessPage() {
   const [timedOut, setTimedOut] = useState(false);
   const trialTrackedRef = useRef(false);
 
-  const subscriptionReady = status === 'trialing' || challengeUnlocked;
+  const subscriptionReady = status === 'active' || challengeUnlocked;
 
   useEffect(() => {
     if (!ready || loading) return;

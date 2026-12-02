@@ -1,52 +1,31 @@
 'use client';
 
 import Image from 'next/image';
-import {
-  ChallengeBody,
-  ChallengeCardHero,
-  ChallengeTitle,
-} from '@/components/dashboard/challenge/ChallengeCardPrimitives';
-import {
-  DashboardBlurCardOverlay,
-  OverlayPrimaryButton,
-} from '@/components/dashboard/challenge/DashboardBlurCardOverlay';
-import { formatCountdown } from '@/components/dashboard/DashboardScreenTimeRing';
-import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
-import { useEffect, useState } from 'react';
+import { ChallengeTitle } from '@/components/dashboard/challenge/ChallengeCardPrimitives';
+import { DashboardBlurCardOverlay } from '@/components/dashboard/challenge/DashboardBlurCardOverlay';
+import { TEMP_DEAL_SETUP_ASSETS } from '@/constants/temp-deal-setup-review';
+import { TempDealBadgeCard } from '@/components/temp/TempDealBadgeCard';
 
-function pad2(n: number) {
-  return String(Math.max(0, n)).padStart(2, '0');
-}
-
-type DashboardDealRunningCardProps = {
+type DashboardDealBadgeCardProps = {
   visible: boolean;
   childName: string;
-  countdownTarget?: Date | null;
+  weeklyBudget: number;
+  targetHours: number;
+  hourlyRate: number;
   onClose: () => void;
 };
 
-/** Shown when parent taps "create deal" while a deal is already live. */
-export function DashboardDealRunningCard({
+/** Deal badge from the live deal — the image sent with the deal. */
+export function DashboardDealBadgeCard({
   visible,
   childName,
-  countdownTarget = null,
+  weeklyBudget,
+  targetHours,
+  hourlyRate,
   onClose,
-}: DashboardDealRunningCardProps) {
-  const [now, setNow] = useState(() => Date.now());
+}: DashboardDealBadgeCardProps) {
+  const titleId = 'deal-badge-card-title';
   const name = childName || 'הילד';
-  const titleId = 'deal-already-running-title';
-
-  useEffect(() => {
-    if (!visible || !countdownTarget) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [visible, countdownTarget]);
-
-  const remainingMs = countdownTarget
-    ? Math.max(0, countdownTarget.getTime() - now)
-    : 0;
-  const countdown = formatCountdown(remainingMs);
-  const countdownLabel = `${countdown.days}:${pad2(countdown.hours)}:${pad2(countdown.minutes)}:${pad2(countdown.seconds)}`;
 
   return (
     <DashboardBlurCardOverlay
@@ -54,28 +33,21 @@ export function DashboardDealRunningCard({
       titleId={titleId}
       onClose={onClose}
       compact
-      footer={
-        <OverlayPrimaryButton onClick={onClose}>הבנתי</OverlayPrimaryButton>
-      }
+      contentBleed
+      footer={null}
     >
-      <ChallengeCardHero
-        src={PARENT_DASHBOARD_ASSETS.doriMoneySit}
-        frameWidth={180}
-        frameHeight={160}
-      />
-      <ChallengeTitle id={titleId}>הדיל כבר רץ</ChallengeTitle>
-      <ChallengeBody>
-        {`סוף השבוע תיפגש עם ${name} — ותוסיף ריצה לאחור של הזמן.`}
-      </ChallengeBody>
-      {countdownTarget ? (
-        <p
-          className="w-full text-center font-simpler text-[28px] font-black tracking-[-0.5px] text-[#00E7A2]"
-          dir="ltr"
-          aria-label="ספירה לאחור עד סוף השבוע"
-        >
-          {countdownLabel}
-        </p>
-      ) : null}
+      <ChallengeTitle id={titleId}>{`תג הדיל עם ${name}`}</ChallengeTitle>
+      <div className="flex w-full justify-center">
+        <TempDealBadgeCard
+          childName={name}
+          weeklyBudget={weeklyBudget}
+          targetHours={targetHours}
+          hourlyRate={hourlyRate}
+          jarSrc={TEMP_DEAL_SETUP_ASSETS.dealJar}
+          doriSrc={TEMP_DEAL_SETUP_ASSETS.dealDori}
+          timerSrc={TEMP_DEAL_SETUP_ASSETS.dealTimer}
+        />
+      </div>
     </DashboardBlurCardOverlay>
   );
 }

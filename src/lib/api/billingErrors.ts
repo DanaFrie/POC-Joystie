@@ -33,7 +33,7 @@ export function billingCallableErrorMessage(err: unknown): string {
     ) {
       return (
         'לא ניתן להגיע לשרת התשלום (CORS / רשת). ' +
-        'סביר ש-createCardcomTrialCheckout לא deployed — הריצו deploy אחרי תיקון Secret Manager (CARDCOM-SETUP.md).'
+        'סביר ש-createCardcomSubscriptionCheckout לא deployed — הריצו deploy אחרי תיקון Secret Manager (CARDCOM-SETUP.md).'
       );
     }
     return err.message;

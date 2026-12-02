@@ -20,7 +20,9 @@ import {
   syncFunnelKidsAgesToUser,
 } from '@/lib/onboarding/persistOnboardingAccount';
 import type { FirestoreChild, FirestoreUser } from '@/types/firestore';
+import { consumeAdminPreviewReturn, isAdminEmail } from '@/lib/auth/adminPreview';
 import { showSessionWaiter } from '@/lib/auth/sessionRouteWaiter';
+import { getAuthInstance } from '@/lib/firebase';
 import { createSession } from '@/utils/session';
 import { createContextLogger } from '@/utils/logger';
 
@@ -58,6 +60,11 @@ export type NavigateAfterLoginOptions = {
   replace?: boolean;
   /** Skip a second children query when login already loaded them. */
   prefetchedChildren?: FirestoreChild[] | null;
+  /**
+   * Only the admin preview gate (`/login?email=admin@joystie.com`) may resume a
+   * saved review URL. A normal login must not inherit one.
+   */
+  allowAdminPreview?: boolean;
 };
 
 /** Warm dashboard cache so /dashboard can paint without a second waiter. */
@@ -323,6 +330,20 @@ export async function navigateAfterLogin(
   router: { push: (path: string) => void; replace: (path: string) => void },
   options?: NavigateAfterLoginOptions
 ): Promise<UserOnboardingRouteKind> {
+  const auth = await getAuthInstance();
+  const email = auth.currentUser?.email ?? user.email;
+  if (options?.allowAdminPreview && isAdminEmail(email)) {
+    const previewReturn = consumeAdminPreviewReturn();
+    if (previewReturn) {
+      if (options?.replace) {
+        router.replace(previewReturn);
+      } else {
+        router.push(previewReturn);
+      }
+      return 'fresh';
+    }
+  }
+
   const { path, kind } = await resolveAuthenticatedUserDestination(user, options);
   if (path === '/dashboard') {
     showSessionWaiter();

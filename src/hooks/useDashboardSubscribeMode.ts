@@ -26,7 +26,9 @@ export function useDashboardSubscribeMode(): { challengeEnabled: boolean; loadin
   const challengeEnabled =
     challengeUnlocked ||
     status === 'trialing' ||
-    status === 'active';
+    status === 'active' ||
+    status === 'past_due' ||
+    status === 'promoted';
 
   return { challengeEnabled, loading };
 }

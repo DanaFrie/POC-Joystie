@@ -483,6 +483,7 @@ type DashboardChildCompanionProps = {
   src: string;
 };
 
+/** TODO: Unused. Nothing renders this companion. */
 export function DashboardChildCompanion({ src }: DashboardChildCompanionProps) {
   const { width, height, top, right, rotateDeg } = CHILD_DASHBOARD_LAYOUT.companion;
 

@@ -5,7 +5,8 @@ export type UserKidAgeScreenTime = {
   name?: string;
   age: string;
   gender?: 'boy' | 'girl';
-  dailyScreenTimeHours: number;
+  deviceType?: 'ios' | 'android';
+  dailyScreenTimeHours?: number;
 };
 
 export interface FirestoreUser {

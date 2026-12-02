@@ -16,6 +16,8 @@ import {
   resetOnboardingParentFlowStart,
 } from '@/lib/onboarding/parentFlowSession';
 import { getCurrentUserId as getCurrentUserIdAsync } from '@/utils/auth';
+import { ensureAdminPreview } from '@/lib/auth/adminPreview';
+import { clearStalePreviewState, setFunnelPreview } from '@/lib/onboarding/finishParentOnboarding';
 import { createContextLogger } from '@/utils/logger';
 import {
   hideSessionWaiter,
@@ -30,6 +32,7 @@ const logger = createContextLogger('OnboardingPage');
 export default function OnboardingPage() {
   const router = useRouter();
   const [phase, setPhase] = useState<'loading' | 'landing' | 'parent'>('loading');
+  const [preview, setPreview] = useState(false);
 
   useLayoutEffect(() => {
     showSessionWaiter();
@@ -40,7 +43,25 @@ export default function OnboardingPage() {
         const uid = await getCurrentUserIdAsync();
         if (cancelled) return;
 
+        const previewRequested =
+          new URLSearchParams(window.location.search).get('preview') === '1';
+        if (!previewRequested) clearStalePreviewState();
+        if (previewRequested) {
+          const allowed = await ensureAdminPreview(router, '/onboarding?preview=1');
+          if (cancelled) return;
+          if (!allowed) {
+            hideSessionWaiter();
+            return;
+          }
+          setFunnelPreview(true);
+          setPreview(true);
+          hideSessionWaiter();
+          setPhase('parent');
+          return;
+        }
+
         if (!uid) {
+          setFunnelPreview(false);
           hideSessionWaiter();
           setPhase(hasParentFlowStarted() ? 'parent' : 'landing');
           return;
@@ -103,6 +124,7 @@ export default function OnboardingPage() {
     return (
       <OnboardingParentFlow
         key="parent-flow"
+        preview={preview}
         onBackToLanding={handleBackToLanding}
       />
     );

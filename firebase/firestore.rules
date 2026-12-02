@@ -54,9 +54,32 @@ service cloud.firestore {
 
       allow create: if true;
 
-      // Allow update/delete only for own data (after authentication)
+      // Paid subscription and challengeUnlocked are Cloud Functions only.
+      // The client may still mark a new parent as freemium during onboarding.
 
-      allow update, delete: if isOwner(userId);
+      function subscriptionUntouched() {
+        return request.resource.data.get('subscription', null) == resource.data.get('subscription', null)
+          && request.resource.data.get('challengeUnlocked', false) == resource.data.get('challengeUnlocked', false);
+      }
+
+      function freemiumInitOnly() {
+        let next = request.resource.data.get('subscription', null);
+        let prev = resource.data.get('subscription', null);
+        return request.resource.data.get('challengeUnlocked', false) == false
+          && next != null
+          && next.keys().hasOnly(['provider', 'status', 'updatedAt'])
+          && next.status == 'freemium'
+          && next.provider == 'none'
+          && (prev == null || prev.status == 'freemium' || prev.status == 'payment_failed');
+      }
+
+      allow update: if isOwner(userId) && (subscriptionUntouched() || freemiumInitOnly());
+
+      allow delete: if isOwner(userId) && (
+        !resource.data.keys().hasAny(['subscription'])
+        || resource.data.subscription.status == 'freemium'
+        || resource.data.subscription.status == 'payment_failed'
+      );
 
     }
 
@@ -200,6 +223,54 @@ service cloud.firestore {
     // Cardcom charge tokens — Cloud Functions only (never expose to clients).
     match /billing_tokens/{userId} {
       allow read, write: if false;
+    }
+
+    match /billing_charges/{chargeId} {
+      allow read, write: if false;
+    }
+
+    match /promo_redemptions/{userId} {
+      allow read, write: if false;
+    }
+
+    match /users_archive/{userId} {
+      allow read, write: if false;
+    }
+
+    match /children_archive/{childId} {
+      allow read, write: if false;
+    }
+
+    match /challenges_archive/{challengeId} {
+      allow read, write: if false;
+      match /weeks/{weekId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /bonding_invites_archive/{inviteId} {
+      allow read, write: if false;
+    }
+
+    match /billing_tokens_archive/{userId} {
+      allow read, write: if false;
+    }
+
+    match /billing_charges_archive/{chargeId} {
+      allow read, write: if false;
+    }
+
+    match /promo_redemptions_archive/{userId} {
+      allow read, write: if false;
+    }
+
+    match /consultant_orders_archive/{orderId} {
+      allow read, write: if false;
+    }
+
+    // Operator tags for /ops. The signed-in admin@joystie.com account only.
+    match /ops_tags/{parentId} {
+      allow read, write: if isAdmin();
     }
 
     // English landing waitlist — create only (no client reads).

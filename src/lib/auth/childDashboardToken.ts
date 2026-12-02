@@ -53,7 +53,9 @@ export async function validateChildDashboardToken(
     const challengeEnabled =
       Boolean(parent.challengeUnlocked) ||
       parent.subscription?.status === 'trialing' ||
-      parent.subscription?.status === 'active';
+      parent.subscription?.status === 'active' ||
+      parent.subscription?.status === 'past_due' ||
+      parent.subscription?.status === 'promoted';
 
     // Prefer real Firestore child — ignore onboarding draft-* ids in old tokens.
     let resolvedChildId: string | null = null;

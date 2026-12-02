@@ -1,6 +1,48 @@
-# Backend — payment gate (`feat/v03-payment-gate` → merged on `intgrV03-design-tokens`)
+# CardCom billing
 
-Cardcom LowProfile API v11: token capture + 30-day trial before challenge unlock.
+Joystie charges the saved card each month. CardCom hosts the first payment (`ChargeAndCreateToken`, ₪45 or ₪270) and one-off sessions (`ChargeOnly`, ₪260). Do not create an הוראת קבע record in the CardCom console. A standing order there would charge again on top of the daily token charge.
+
+There is no 30-day trial. Legacy `trialing` documents stay valid until `trialEndsAt`.
+
+## What you change in CardCom and Firebase
+
+Do this yourself. The app does not deploy these.
+
+1. Ask CardCom to enable the Tokens model and a terminal that can charge a token without CVV.
+2. Ask whether the terminal type is הוראת קבע. Only then set the secret below to `true`. Otherwise set it to `false`. `IsAutoRecurringPayment` does not create a standing order.
+3. Keep Low Profile. Leave Documents off until the accountant confirms the receipt type.
+4. Do not create הוראת קבע products in the console.
+5. Webhook URL Cardcom stores is `{SERVICE_FUNCTION_BASE_URL}/api/cardcom/webhook` (`https://joystie.com/api/cardcom/webhook` on prod, `https://intgr.joystie.com/api/cardcom/webhook` on intgr). The app forwards that POST to the Cloud Function. Do not register the `cloudfunctions.net` host with Cardcom.
+6. Redirects stay `/dashboard/subscription/pay/success` and `/dashboard/subscription/pay/failed`.
+7. intgr can stay on the test terminal. Real charges use the production terminal on `joystie-poc-prod` only.
+
+```bash
+firebase use intgr
+firebase functions:secrets:set CARDCOM_RECURRING_TERMINAL
+# paste false, or true only after CardCom confirms מסוף הוראת קבע
+
+firebase deploy --only firestore:rules,firestore:indexes
+firebase deploy --only functions:createCardcomSubscriptionCheckout,functions:cardcomWebhook,functions:cancelSubscription,functions:setDoriAddon,functions:createCardUpdateCheckout,functions:buyPersonalSession,functions:redeemPromoCode,functions:scheduledBillingRenewals,functions:deleteMyAccount
+```
+
+Promotion codes are added in `functions/src/billing/cardcom/promoCodes.ts`, then the `redeemPromoCode` function is deployed again. The list starts empty.
+
+TODO(code-review): after one successful intgr checkout, delete the old trial function. Prod stays until intgr is correct.
+
+```bash
+firebase functions:delete createCardcomTrialCheckout
+```
+
+Firestore indexes required before the daily job can query due charges:
+
+- `users`: `subscription.status` + `subscription.nextChargeAt`
+- `users`: `subscription.status` + `subscription.promoExpiresOn`
+
+Archive collections are server-only. `npm run archive-user -- <userId>` moves the parent and related documents. It stops if `users_archive/<userId>` already exists.
+
+## Previous trial gate
+
+The notes below describe the old token-only trial and the secret / IAM setup that is still required.
 
 ## Secrets (Firebase Functions)
 
@@ -50,26 +92,26 @@ After checkout, Cardcom redirects the parent to:
 
 ## Webhook
 
-Cardcom server-to-server POST goes to the **Cloud Function** URL (not Next.js):
+Cardcom server-to-server POST goes to the **official app host**, not the Cloud Functions project host:
 
-`https://us-central1-<PROJECT_ID>.cloudfunctions.net/cardcomWebhook`
+| Environment | URL Cardcom calls |
+|-------------|-------------------|
+| prod | `https://joystie.com/api/cardcom/webhook` |
+| intgr | `https://intgr.joystie.com/api/cardcom/webhook` |
 
-For `joystie-poc` (intgr):
+The host is `SERVICE_FUNCTION_BASE_URL`. Each `Create` call also sends that URL as `WebHookUrl`.
 
-`https://us-central1-joystie-poc.cloudfunctions.net/cardcomWebhook`
-
-Register this URL in Cardcom Low Profile settings (`WebHookUrl` is also sent on each `Create` call).
-
-The handler always verifies with `GetLpResult` before updating Firestore.
+`src/app/api/cardcom/webhook` forwards the raw body to `cardcomWebhook` in `us-central1`. Billing, `GetLpResult`, and the token write stay in that function. The function must stay publicly invokable, because the forwarder calls it. Cardcom itself never sees `cloudfunctions.net` or the project id.
 
 ## Callable
 
 | Function | Role |
 |----------|------|
-| `createCardcomTrialCheckout` | Creates LowProfile deal (`CreateTokenOnly`, ₪1), stores `subscription.checkout_pending` |
-| `cardcomWebhook` | On success → `trialing`, `challengeUnlocked: true`; on failure → `payment_failed` |
+| `createCardcomSubscriptionCheckout` | Hosted `ChargeAndCreateToken` for month 1 (₪45 or ₪270) |
+| `cardcomWebhook` | On success → `active` and a stored token; card updates only replace the token |
+| `scheduledBillingRenewals` | Daily token charge in Asia/Jerusalem |
 
-Client: `src/lib/api/billing.ts` → `createCardcomTrialCheckout({ plan })`.
+Client: `src/lib/api/billing.ts` → `createCardcomSubscriptionCheckout({ plan })`.
 
 ## Manual test (frontend)
 
@@ -113,7 +155,7 @@ Top-level `challengeUnlocked: true` after successful webhook.
 ```bash
 npm run build
 cd functions && npm run build && cd ..
-firebase deploy --only functions:createCardcomTrialCheckout,functions:cardcomWebhook
+firebase deploy --only functions:createCardcomSubscriptionCheckout,functions:cardcomWebhook,functions:scheduledBillingRenewals
 ```
 
 ## Troubleshooting
@@ -198,7 +240,7 @@ Repeat for any other secrets the deploy log names (`CARDCOM_*`).
 
 ### `cardcomWebhook` IAM / org policy
 
-If deploy logs `Failed to set invoker function cardcomWebhook` with org-policy errors, Cardcom cannot POST until the webhook URL is publicly reachable. Ask a GCP org admin to allow `allUsers` as Cloud Run invoker for that function, or set invoker manually in Cloud Console → Cloud Run → `cardcomwebhook` → Permissions.
+If deploy logs `Failed to set invoker function cardcomWebhook` with org-policy errors, the official `/api/cardcom/webhook` path cannot forward until the function is publicly reachable. Ask a GCP org admin to allow `allUsers` as Cloud Run invoker for that function, or set invoker manually in Cloud Console → Cloud Run → `cardcomwebhook` → Permissions.
 
 ### `SERVICE_FUNCTION_BASE_URL` value
 

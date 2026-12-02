@@ -57,19 +57,19 @@ function SignupPricingCue() {
   return (
     <div
       className="flex h-[30px] w-full items-center justify-center rounded-[8px] bg-white/5 px-1.5 backdrop-blur-[7.5px]"
-      aria-label="30 ימי ניסיון בחינם, ללא התחייבות, החל מ־₪15 לחודש"
+      aria-label="ליווי מ-₪45 לחודש, 3 חודשים, אפשר לבטל בכל חודש"
     >
       <div className="flex w-full items-center justify-between gap-1.5">
         <span className="shrink-0 whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-white/80">
-          30 ימי ניסיון בחינם
+          מ-₪45 לחודש
         </span>
         <PricingCueDot />
         <span className="shrink-0 whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-white/80">
-          ללא התחייבות
+          3 חודשי ליווי
         </span>
         <PricingCueDot />
         <span className="shrink-0 whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-white/80">
-          החל מ₪15 לחודש
+          אפשר לבטל בכל חודש
         </span>
       </div>
     </div>

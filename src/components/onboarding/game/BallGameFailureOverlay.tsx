@@ -19,6 +19,8 @@ type BallGameFailureOverlayProps = {
   lines?: readonly [string, string, string];
   /** Blur the game behind the card. */
   blur?: boolean;
+  /** Snake: say who plays next. The ball game keeps its own label. */
+  actionLabel?: string;
 };
 
 const BALL_FAILURE_LINES = ['לא נורא,', 'נסו שוב להשלים', '10 מסירות רצופות :)'] as const;
@@ -30,6 +32,7 @@ export function BallGameFailureOverlay({
   kicker = 'לא הצלחתם הפעם',
   lines = BALL_FAILURE_LINES,
   blur = false,
+  actionLabel,
 }: BallGameFailureOverlayProps) {
   const { usableCanvasHeightPx } = useFunnelViewportMetrics();
   const gapScale = usableCanvasHeightPx / V03_SCREEN_HEIGHT;
@@ -48,7 +51,7 @@ export function BallGameFailureOverlay({
             onClick={onRetry}
             className={BALL_GAME_SLIDER_CTA_CLASS}
           >
-            {BALL_GAME_RETRY_LABEL}
+            {actionLabel ?? BALL_GAME_RETRY_LABEL}
           </button>
         }
       >

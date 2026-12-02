@@ -159,6 +159,7 @@ type ParentDealExtrasProps = {
   visible: boolean;
 };
 
+/** TODO: Unused. Nothing renders this conversion bar. */
 /** Conversion under the challenge CTA when a deal is running. */
 export function ParentDealExtras({ hourlyRate, visible }: ParentDealExtrasProps) {
   const moneyLabel = useMemo(

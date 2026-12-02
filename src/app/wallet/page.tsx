@@ -15,6 +15,7 @@ import { readChildDashboardTokenFromLocation } from '@/utils/url-encoding';
 import { createContextLogger } from '@/utils/logger';
 import { getCurrentUserId as getCurrentUserIdAsync, onAuthStateChange } from '@/utils/auth';
 import { ensureAnonymousChildAuth } from '@/lib/game/anonymousChildAuth';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import { getAuthInstance } from '@/lib/firebase';
 
 const logger = createContextLogger('Wallet');
@@ -66,6 +67,7 @@ function DashboardChildPageContent() {
     tokenChallengeEnabled != null ? tokenChallengeEnabled : parentSubscribe.challengeEnabled;
 
   useEffect(() => {
+    clearStalePreviewState();
     hideSessionWaiter();
   }, []);
 

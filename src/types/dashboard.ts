@@ -30,6 +30,12 @@ export interface Challenge {
   dailyBudget?: number;
   dailyScreenTimeGoal?: number;
   hourlyRate?: number;
+  /** Daily screen hours the parent is aiming for. */
+  targetDailyHours?: number;
+  /** First savings goal from /ops. */
+  goalText?: string;
+  /** Evaluated cost of that goal. */
+  goalAmount?: number | null;
   moneyGoals?: string[];
   weekNumber: number;
   totalWeeks?: number;
@@ -45,7 +51,7 @@ export interface WeeklyUploadSummary {
   status: 'waiting' | 'pending_approval' | 'approved' | 'rejected' | 'not_uploaded';
   screenshotUrl?: string;
   uploadedAt?: string;
-  uploadedBy?: 'parent' | 'child';
+  uploadedBy?: 'parent' | 'child' | 'operator';
   // Child's estimate
   childEstimate?: {
     metGoal: boolean;

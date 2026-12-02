@@ -24,11 +24,20 @@ import { generateSelfie } from './selfie/generateSelfie';
 import { saveChildShareCard } from './shareCard/saveChildShareCard';
 import { getChildShareCardAccess } from './shareCard/getChildShareCardAccess';
 import {
-  createCardcomTrialCheckout,
+  createCardcomSubscriptionCheckout,
   createCardcomConsultantCheckout,
   getConsultantCheckoutStatus,
   cardcomWebhook,
 } from './billing/cardcom/handlers';
+import {
+  buyPersonalSession,
+  cancelSubscription,
+  createCardUpdateCheckout,
+  redeemPromoCode,
+  setDoriAddon,
+} from './billing/cardcom/billingActions';
+import { scheduledBillingRenewals } from './billing/cardcom/renewals';
+import { deleteMyAccount } from './account/archiveParent';
 import {
   onEnglishWaitlistCreated,
   onUserLifecycleMail,
@@ -61,10 +70,17 @@ export {
   generateSelfie,
   saveChildShareCard,
   getChildShareCardAccess,
-  createCardcomTrialCheckout,
+  createCardcomSubscriptionCheckout,
   createCardcomConsultantCheckout,
   getConsultantCheckoutStatus,
   cardcomWebhook,
+  cancelSubscription,
+  setDoriAddon,
+  createCardUpdateCheckout,
+  buyPersonalSession,
+  redeemPromoCode,
+  scheduledBillingRenewals,
+  deleteMyAccount,
   onUserLifecycleMail,
   onEnglishWaitlistCreated,
   scheduledLifecycleMails,

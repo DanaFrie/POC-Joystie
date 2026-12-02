@@ -1,5 +1,7 @@
 /** Marketing landing — assets + copy (Figma Home 15329:17364). */
 
+import { DORI_WHATSAPP_CONSULT_MESSAGE } from '@/constants/whatsapp';
+
 export const LANDING_ASSETS = {
   heroDesktop: '/landing/hero/desktop.webp',
   heroMobile: '/landing/hero/mobile.webp',
@@ -189,11 +191,11 @@ export const LANDING_FAQ = [
   },
   {
     q: 'האם אפשר לנסות את Joystie לפני שמתחייבים?',
-    a: 'כן. אפשר להתחיל בתקופת ניסיון, להכיר את התהליך יחד עם הילדים, ורק אחר כך להחליט אם זה מתאים למשפחה שלכם.',
+    a: 'החיוב מתחיל מהיום הראשון, ואפשר לבטל בכל חודש בלי דמי ביטול. יש גם קודי הטבה לפתיחת השימוש בלי כרטיס.',
   },
   {
     q: 'כמה עולה השימוש ב-Joystie?',
-    a: 'מתחילים ב־30 ימי ניסיון בחינם, כדי לבדוק אם Joystie מתאימה למשפחה שלכם. לאחר מכן אפשר לבחור בין מנוי חודשי ב־₪25 לחודש, או מנוי שנתי ב־₪180 לשנה (₪15 בחישוב חודשי).',
+    a: 'הארנק של ג׳ויסטי וליווי בוואטסאפ ₪45 לחודש ל-3 חודשים, או ליווי אישי ₪270 לחודש ל-3 חודשים. החל מהחודש הרביעי - ₪20 לחודש עד סוף השנה הראשונה. המשך ליווי של דורי תשלום נוסף של ₪40 לחודש, ופגישה אישית ₪260.',
   },
   {
     q: 'איך אתם שומרים על המידע של המשפחה שלי?',
@@ -677,12 +679,14 @@ export const LANDING_SOCIAL = [
 ] as const;
 
 /**
- * Page + desktop footer bar — LinkedIn, Facebook, ליווי אישי, דברו איתנו.
+ * Page + desktop footer bar — LinkedIn, Facebook, וואטסאפ, ליווי אישי, דברו איתנו.
  * (Not the mobile hamburger menu — mountain footer strip only.)
+ * `whatsappMessage` opens Dori in the app composer instead of navigating `href`.
  */
 export const LANDING_FOOTER_LINKS = [
   { href: 'https://www.linkedin.com/company/joystie', label: 'לינקדאין' },
   { href: 'https://www.facebook.com/profile.php?id=61586594025586', label: 'פייסבוק' },
+  { href: '', label: 'וואטסאפ', whatsappMessage: DORI_WHATSAPP_CONSULT_MESSAGE },
   { href: '/consultant', label: 'ליווי אישי' },
   { href: 'https://calendar.app.google/XxKAvtFC2Na2zipD9', label: 'דברו איתנו' },
 ] as const;

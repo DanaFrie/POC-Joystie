@@ -180,7 +180,7 @@ export function createSnakeMatch(): SnakeMatch {
   const food = spawnFood(parent.body, child.body) ?? { x: 7, y: 8 };
   return {
     parent,
-    child: { ...child, ready: true },
+    child,
     food,
     score: 0,
     turn: 'child',
@@ -281,8 +281,8 @@ export function stepSnake(match: SnakeMatch): SnakeMatch {
   return {
     ...match,
     [role]: { body, dir: intent.dir, queued: intent.dir, ready: !handoff },
-    ...(handoff && starter && starterDir
-      ? { [nextTurn]: { ...starter, dir: starterDir, queued: starterDir, ready: true } }
+      ...(handoff && starter && starterDir
+      ? { [nextTurn]: { ...starter, dir: starterDir, queued: starterDir, ready: false } }
       : {}),
     food,
     score,

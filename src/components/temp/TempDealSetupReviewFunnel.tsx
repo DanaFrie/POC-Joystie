@@ -474,7 +474,7 @@ function targetRecommendationNote(
 
 /**
  * Temp deal-setup funnel for UX review.
- * Route: `/temp/deal-setup` — Figma 15121:50593 → 15121:50622.
+ * Parent deal setup, opened from the dashboard. Figma 15121:50593 → 15121:50622.
  */
 export function TempDealSetupReviewFunnel({
   childName = TEMP_DEAL_CHILD_NAME,

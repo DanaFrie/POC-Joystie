@@ -1,8 +1,8 @@
 'use client';
 
 import nextDynamic from 'next/dynamic';
-import { Suspense, useCallback, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import { ChildInviteAccessFailure } from '@/components/onboarding/child/ChildInvalidInviteStep';
 import { ChildMissionOneStep } from '@/components/onboarding/child/ChildMissionOneStep';
@@ -14,6 +14,9 @@ import { useChildBondingContext } from '@/hooks/useChildBondingContext';
 import { useChildInviteAccess } from '@/hooks/useChildInviteAccess';
 import { useOnboardingGame } from '@/hooks/useOnboardingGame';
 import { usePairingResume } from '@/hooks/usePairingResume';
+import { ensureAdminPreview } from '@/lib/auth/adminPreview';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
+import { getCurrentUserId } from '@/utils/auth';
 import { parseBondingInviteQueryParams } from '@/utils/url-encoding';
 
 const ChildGamePostWinFlow = nextDynamic(
@@ -25,7 +28,14 @@ const ChildGamePostWinFlow = nextDynamic(
 );
 
 function ChildGameInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const preview = searchParams?.get('preview') === '1';
+
+  useEffect(() => {
+    if (!preview) clearStalePreviewState();
+  }, [preview]);
+  const [adminParentId, setAdminParentId] = useState<string | null>(null);
   const inviteAccess = useChildInviteAccess();
   const hasInvite = Boolean(searchParams?.get('invite')?.trim());
   const bonding = useChildBondingContext();
@@ -33,9 +43,25 @@ function ChildGameInner() {
 
   useChildBondingBootstrap(inviteAccess.status === 'ready' ? inviteAccess : null);
 
-  const parentId =
-    bonding?.parentId ??
-    (inviteAccess.status === 'ready' ? inviteAccess.parentId : null);
+  useEffect(() => {
+    if (!preview) return undefined;
+    let cancelled = false;
+    void (async () => {
+      const allowed = await ensureAdminPreview(router, '/game/child?preview=1');
+      if (cancelled || !allowed) return;
+      const uid = await getCurrentUserId();
+      if (cancelled || !uid) return;
+      setAdminParentId(uid);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [preview, router]);
+
+  const parentId = preview
+    ? adminParentId
+    : bonding?.parentId ??
+      (inviteAccess.status === 'ready' ? inviteAccess.parentId : null);
   const inviteId =
     bonding?.inviteId ??
     (inviteAccess.status === 'ready' ? inviteAccess.inviteId : undefined) ??
@@ -64,6 +90,7 @@ function ChildGameInner() {
     parentName,
     showMissionIntro: true,
     onChildGameWon,
+    preview,
   });
 
   usePairingResume({
@@ -74,7 +101,11 @@ function ChildGameInner() {
     enabled: Boolean(parentId) && !inviteFailed && postGamePhase === 'game',
   });
 
-  if (hasInvite && inviteAccess.status !== 'ready') {
+  if (preview && !adminParentId) {
+    return <FunnelRouteLoading />;
+  }
+
+  if (!preview && hasInvite && inviteAccess.status !== 'ready') {
     if (inviteAccess.status === 'loading') {
       return <FunnelRouteLoading />;
     }

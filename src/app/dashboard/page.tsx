@@ -17,6 +17,7 @@ import {
   isRedemptionOpen,
   redemptionOpenDateFromStart,
 } from '@/lib/challenge/v03ChallengeMath';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import { createContextLogger } from '@/utils/logger';
 import { getFirestoreInstance } from '@/lib/firebase';
 import { getCurrentUserId as getCurrentUserIdAsync, onAuthStateChange } from '@/utils/auth';
@@ -24,6 +25,12 @@ import {
   getSessionWaiterMode,
   hideSessionWaiter,
 } from '@/lib/auth/sessionRouteWaiter';
+import {
+  adminLoginPath,
+  isAdminEmail,
+  normalizeAdminPreviewPath,
+  rememberAdminPreviewReturn,
+} from '@/lib/auth/adminPreview';
 
 const logger = createContextLogger('Dashboard');
 
@@ -93,6 +100,11 @@ function DashboardPageContent() {
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
+    if (searchParams?.get('preview')) return;
+    clearStalePreviewState();
+  }, [searchParams]);
+
+  useEffect(() => {
     if (searchParams?.get('subscription') !== '1' && searchParams?.get('openChallenge') !== '1') {
       return;
     }
@@ -103,6 +115,7 @@ function DashboardPageContent() {
   const [noChallengeExists, setNoChallengeExists] = useState(false);
   const [weeklyUpload, setWeeklyUpload] = useState<WeeklyUpload | null>(null);
   const [activeChallengeData, setActiveChallengeData] = useState<FirestoreChallenge | null>(null);
+  const [adminPreviewReady, setAdminPreviewReady] = useState(false);
 
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
@@ -110,9 +123,33 @@ function DashboardPageContent() {
     const checkAuth = async () => {
       try {
         unsubscribe = await onAuthStateChange(async (user) => {
+          const preview = searchParams?.get('preview');
+          const previewReturn = preview
+            ? normalizeAdminPreviewPath(`/dashboard?${searchParams?.toString() ?? ''}`)
+            : null;
           if (!user) {
             logger.warn('User not authenticated, redirecting to login');
+            setAdminPreviewReady(false);
+            if (previewReturn) {
+              rememberAdminPreviewReturn(previewReturn);
+              router.replace(adminLoginPath());
+              return;
+            }
             router.push('/login');
+            return;
+          }
+          if (previewReturn && !isAdminEmail(user.email)) {
+            setAdminPreviewReady(false);
+            rememberAdminPreviewReturn(previewReturn);
+            router.replace(adminLoginPath());
+            return;
+          }
+          setAdminPreviewReady(Boolean(previewReturn) && isAdminEmail(user.email));
+          if (
+            previewReturn &&
+            previewReturn.startsWith('/child/deal-redeem')
+          ) {
+            router.replace(previewReturn);
             return;
           }
           updateLastActivity();
@@ -138,7 +175,7 @@ function DashboardPageContent() {
       window.removeEventListener('keydown', handleActivity);
       window.removeEventListener('scroll', handleActivity);
     };
-  }, [router]);
+  }, [router, searchParams]);
 
   useLayoutEffect(() => {
     const uid = getSession()?.userId;
@@ -309,10 +346,8 @@ function DashboardPageContent() {
         unsubscribe = onSnapshot(challengeRef, (snapshot) => {
           if (!snapshot.exists()) return;
           const data = snapshot.data() as FirestoreChallenge;
-          if (data.weeklyUpload) {
-            setWeeklyUpload(data.weeklyUpload);
-            setActiveChallengeData(data);
-          }
+          setActiveChallengeData(data);
+          setWeeklyUpload(data.weeklyUpload ?? null);
         });
       } catch (listenerError) {
         logger.error('Error setting up weekly upload listener:', listenerError);
@@ -427,6 +462,8 @@ function DashboardPageContent() {
       noChallengeExists={noChallengeExists}
       initialSubscriptionOpen={openSubscription}
       initialChallengeSetupOpen={openChallengeSetup}
+      adminPreview={adminPreviewReady ? (searchParams?.get('preview') ?? null) : null}
+      skipGame={adminPreviewReady && searchParams?.get('skipGame') === '1'}
       challengeEnabled={challengeEnabled}
       onRefresh={refreshDashboard}
     />

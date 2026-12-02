@@ -2,15 +2,22 @@
 
 import nextDynamic from 'next/dynamic';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import type { ParentPostGamePhase } from '@/components/onboarding/parent/ParentGamePostWinFlow';
 import { ONBOARDING_PARENT_GAME_WON_KEY } from '@/constants/onboarding-game';
 import { useOnboardingGame } from '@/hooks/useOnboardingGame';
 import { usePairingResume } from '@/hooks/usePairingResume';
 import { endOnboardingGameRoom } from '@/lib/api/game';
+import { ensureAdminPreview } from '@/lib/auth/adminPreview';
 import { getBondingChildGender, getSelectedFirstChildGender, getSelectedFirstChildName } from '@/lib/onboarding/bondingInvite';
-import { FLOW_STEP_STORAGE_KEY } from '@/lib/onboarding/parentFlowSession';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
+import {
+  pairingSyncInProgress,
+  readPairingSnapshot,
+  restartOnboardingSync,
+} from '@/lib/onboarding/pairingResume';
+import { FLOW_STEP_STORAGE_KEY, clearInviteWaitingTimedOut } from '@/lib/onboarding/parentFlowSession';
 
 const ParentGamePostWinFlow = nextDynamic(
   () =>
@@ -21,7 +28,7 @@ const ParentGamePostWinFlow = nextDynamic(
 );
 
 /** Only mounts after parent auth — avoids auto-create error for logged-out `/game`. */
-function ParentGameAuthed({ parentId }: { parentId: string }) {
+function ParentGameAuthed({ parentId, preview }: { parentId: string; preview: boolean }) {
   const router = useRouter();
   const childName = getSelectedFirstChildName();
   const childGender = getBondingChildGender() ?? getSelectedFirstChildGender();
@@ -51,6 +58,7 @@ function ParentGameAuthed({ parentId }: { parentId: string }) {
     role: 'parent',
     childName,
     onParentGameWon,
+    preview,
   });
 
   usePairingResume({
@@ -66,8 +74,8 @@ function ParentGameAuthed({ parentId }: { parentId: string }) {
     }
     sessionStorage.setItem(ONBOARDING_PARENT_GAME_WON_KEY, '1');
     sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'parentPostGame');
-    router.push('/onboarding', { scroll: false });
-  }, [roomId, router]);
+    router.push(preview ? '/onboarding?preview=1' : '/onboarding', { scroll: false });
+  }, [preview, roomId, router]);
 
   return (
     <ParentGamePostWinFlow
@@ -94,32 +102,55 @@ function ParentGameAuthed({ parentId }: { parentId: string }) {
 
 function ParentGameInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preview = searchParams?.get('preview') === '1';
   const [parentId, setParentId] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
+    if (!preview) clearStalePreviewState();
+  }, [preview]);
+
+  useEffect(() => {
     let cancelled = false;
-    void import('@/utils/auth').then(({ getCurrentUserId }) => {
-      void getCurrentUserId().then((uid) => {
+    void (async () => {
+      if (preview) {
+        const allowed = await ensureAdminPreview(router, '/game?preview=1');
+        if (cancelled || !allowed) return;
+      }
+      const { getCurrentUserId } = await import('@/utils/auth');
+      const uid = await getCurrentUserId();
+      if (cancelled) return;
+      if (!uid) {
+        router.replace(preview ? '/onboarding?preview=1' : '/onboarding');
+        return;
+      }
+      if (!preview) {
+        const snapshot = await readPairingSnapshot(uid);
         if (cancelled) return;
-        if (!uid) {
+        if (pairingSyncInProgress(snapshot.stage)) {
+          await restartOnboardingSync(uid);
+          if (cancelled) return;
+          sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'childInviteShare');
+          sessionStorage.removeItem(ONBOARDING_PARENT_GAME_WON_KEY);
+          clearInviteWaitingTimedOut();
           router.replace('/onboarding');
           return;
         }
-        setParentId(uid);
-        setAuthChecked(true);
-      });
-    });
+      }
+      setParentId(uid);
+      setAuthChecked(true);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [preview, router]);
 
   if (!authChecked || !parentId) {
     return <FunnelRouteLoading />;
   }
 
-  return <ParentGameAuthed parentId={parentId} />;
+  return <ParentGameAuthed parentId={parentId} preview={preview} />;
 }
 
 /** `/game` — parent cooperative ball game; win fade then `/onboarding` post-game funnel. */

@@ -104,13 +104,17 @@ export type PhysicsStepResult = PhysicsStepInput & {
   missedBy: GamePlayerRole | null;
 };
 
-/** Serve from center toward the child paddle (shared y → 0). */
+/** Shared-court Y just inside the parent paddle — not mid-court. */
+export const BALL_PARENT_SIDE_Y =
+  PHYSICS_PARENT_PADDLE_SURFACE_Y - PHYSICS_BALL_RADIUS_Y - 0.02;
+
+/** Serve from the parent side toward the child paddle (shared y → 0). */
 export function createStartBall(
   serveSpeed = BALL_START_VY,
   evasiveness = BALL_EVASIVENESS
 ): BallVector {
   const { vx, vy } = velocityToward('child', serveSpeed);
-  return { x: 0.5, y: 0.5, vx: vx * evasiveness, vy, toward: 'child' };
+  return { x: 0.5, y: BALL_PARENT_SIDE_Y, vx: vx * evasiveness, vy, toward: 'child' };
 }
 
 /** Kick a stationary ball — preserve intended receiver. */

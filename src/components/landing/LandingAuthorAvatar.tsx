@@ -15,15 +15,13 @@ const SIZE = {
 } as const;
 
 /**
- * About-team avatar — soft white ring, diffused shadow, teal fill + turquoise glow.
- *
- * Glow is a contained radial-gradient (no `filter: blur`) so Safari/iOS won’t
- * bleed the ellipse past the circular frame.
- * Photo is slightly zoomed out so faces aren’t hard-cropped at the rim.
+ * About-team avatar — soft white ring, diffused shadow, turquoise glow.
+ * Meir and Dana cutouts cover the bottom of the circle so the glow does not stick out.
  */
 export function LandingAuthorAvatar({ src, alt = '', size = 'sm' }: LandingAuthorAvatarProps) {
   const s = SIZE[size];
   const ring = Math.max(3, Math.round((s.outer - s.inner) / 2));
+  const coverBottom = src.includes('/meir') || src.includes('/dana');
 
   return (
     <div
@@ -33,7 +31,6 @@ export function LandingAuthorAvatar({ src, alt = '', size = 'sm' }: LandingAutho
       <div
         className="relative isolate h-full w-full overflow-hidden rounded-full bg-[#05161a] [mask-image:radial-gradient(white,black)] [-webkit-mask-image:-webkit-radial-gradient(white,black)]"
       >
-        {/* Soft ellipse — no CSS filter blur (Safari clip bug) */}
         <div
           className="pointer-events-none absolute inset-0 z-0"
           style={{
@@ -50,7 +47,11 @@ export function LandingAuthorAvatar({ src, alt = '', size = 'sm' }: LandingAutho
           unoptimized
           loading="lazy"
           decoding="async"
-          className="relative z-[1] h-full w-full origin-center scale-[0.92] object-cover object-[center_18%]"
+          className={
+            coverBottom
+              ? 'relative z-[1] h-full w-full object-cover object-[center_22%]'
+              : 'relative z-[1] h-full w-full origin-center scale-[0.92] object-cover object-[center_18%]'
+          }
         />
         {/* Soft edge vignette — eases the hard circular cut */}
         <div

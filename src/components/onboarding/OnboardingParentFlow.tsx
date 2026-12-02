@@ -3,6 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useParentChildProgress } from '@/hooks/useParentChildProgress';
 import { usePairingResume } from '@/hooks/usePairingResume';
+import { ONBOARDING_PARENT_GAME_WON_KEY } from '@/constants/onboarding-game';
+import {
+  pairingSyncInProgress,
+  readPairingSnapshot,
+  restartOnboardingSync,
+} from '@/lib/onboarding/pairingResume';
 import { flushSync } from 'react-dom';
 import {
   useCallback,
@@ -39,6 +45,7 @@ import {
 import { BAD_NEWS_FOOTER_REVEAL_MS } from '@/components/onboarding/bad-news/OnboardingBadNewsStep';
 import { SignupChildInviteIntroStep } from '@/components/onboarding/signup/SignupChildInviteIntroStep';
 import { SignupChildInviteShareStep } from '@/components/onboarding/signup/SignupChildInviteShareStep';
+import { DisappointedDoriNotice } from '@/components/onboarding/game/DisappointedDoriNotice';
 import { OnboardingWaitingScreenShell } from '@/components/onboarding/OnboardingWaitingScreenShell';
 import { OnboardingWaitingCenterContent } from '@/components/onboarding/signup/OnboardingWaitingCenterContent';
 import { SignupChildInviteWaitingStep } from '@/components/onboarding/signup/SignupChildInviteWaitingStep';
@@ -67,7 +74,6 @@ const ParentGamePostWinFlow = nextDynamic(
 );
 import { getBondingChildName, getBondingChildGender, getSelectedFirstChildGender, getSelectedFirstChildName, setBondingChildGender, setBondingChildName, clearBondingChildUrl } from '@/lib/onboarding/bondingInvite';
 import { clearOnboardingBondingInviteId, prepareBondingInvite } from '@/lib/onboarding/bondingShare';
-import { ONBOARDING_PARENT_GAME_WON_KEY } from '@/constants/onboarding-game';
 import { SIGNUP_CHILD_INVITE_WAITING_STALL_MS } from '@/constants/signup-child-invite-layout';
 import type { OnboardingSubscriptionPlan } from '@/constants/onboarding-subscription-layout';
 import {
@@ -158,7 +164,12 @@ import {
   IS_APPLE_OAUTH_ENABLED,
 } from '@/utils/auth-oauth';
 import { getAuthErrorFromUnknown } from '@/utils/auth-errors';
-import { finishParentOnboardingAndGoToDashboard } from '@/lib/onboarding/finishParentOnboarding';
+import {
+  finishParentOnboardingAndGoToDashboard,
+  setFunnelPreview,
+} from '@/lib/onboarding/finishParentOnboarding';
+import { createCardcomSubscriptionCheckout, redeemPromoCode } from '@/lib/api/billing';
+import { billingCallableErrorMessage } from '@/lib/api/billingErrors';
 import { preloadSubscriptionHero } from '@/lib/onboarding/preloadSubscriptionHero';
 import {
   FLOW_STEP_STORAGE_KEY,
@@ -342,8 +353,10 @@ function isRevealStep(step: ParentFlowStep) {
 /** Unified funnel — parent → reveal → signup on `/onboarding`. */
 export function OnboardingParentFlow({
   onBackToLanding,
+  preview = false,
 }: {
   onBackToLanding?: () => void;
+  preview?: boolean;
 } = {}) {
   const router = useRouter();
   const exitingToLandingRef = useRef(false);
@@ -456,9 +469,11 @@ export function OnboardingParentFlow({
   );
   const [subscriptionPlan, setSubscriptionPlan] =
     useState<OnboardingSubscriptionPlan | null>(null);
+  const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
   const [waitingSessionStartedAt, setWaitingSessionStartedAt] = useState<string | null>(
     null
   );
+  const [syncReady, setSyncReady] = useState(preview);
   const [parentPostGamePhase, setParentPostGamePhase] =
     useState<ParentPostGamePhase>('postWinCoop');
   const [parentPostGameParentId, setParentPostGameParentId] = useState<string | null>(null);
@@ -468,6 +483,32 @@ export function OnboardingParentFlow({
       if (uid) setParentPostGameParentId(uid);
     });
   }, []);
+
+  useEffect(() => {
+    if (preview) return undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const uid = await getCurrentUserIdAsync();
+        if (!uid || cancelled) return;
+        const snapshot = await readPairingSnapshot(uid);
+        if (cancelled || !pairingSyncInProgress(snapshot.stage)) return;
+        await restartOnboardingSync(uid);
+        if (cancelled) return;
+        sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'childInviteShare');
+        sessionStorage.removeItem(ONBOARDING_PARENT_GAME_WON_KEY);
+        clearInviteWaitingTimedOut();
+        setAccountCreated(true);
+        setWaitingSessionStartedAt(new Date().toISOString());
+        setStep('childInviteShare');
+      } finally {
+        if (!cancelled) setSyncReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [preview, setStep]);
 
   const applyPairingResumeStep = useCallback(
     (next: 'childInviteWaiting' | 'parentPostGame') => {
@@ -482,7 +523,7 @@ export function OnboardingParentFlow({
     parentId: parentPostGameParentId,
     currentPath: '/onboarding',
     currentStep: step,
-    enabled: accountCreated && oauthFinishing === null,
+    enabled: syncReady && accountCreated && oauthFinishing === null,
     onStep: applyPairingResumeStep,
   });
 
@@ -959,9 +1000,9 @@ export function OnboardingParentFlow({
       stepRef.current === 'childInviteShare'
     ) {
       clearInviteWaitingTimedOut();
-      router.push('/game');
+      router.push(preview ? '/game?preview=1' : '/game');
     }
-  }, [router]);
+  }, [preview, router]);
 
   const onInviteShared = useCallback(() => {
     if (stepRef.current === 'childInviteWaiting') return;
@@ -973,7 +1014,7 @@ export function OnboardingParentFlow({
     step === 'childInviteWaiting' || step === 'childInviteShare' ? step : null;
 
   const { inviteWaitingVariant } = useParentChildProgress({
-    enabled: parentProgressStep !== null,
+    enabled: syncReady && parentProgressStep !== null,
     parentStep: parentProgressStep,
     waitingSessionStartedAt,
     onMissionReady,
@@ -1395,7 +1436,7 @@ export function OnboardingParentFlow({
       return;
     }
     if (step === 'parentPostGame') {
-      router.push('/game');
+      router.push(preview ? '/game?preview=1' : '/game');
       return;
     }
     if (step === 'childInviteWaiting') {
@@ -1506,9 +1547,22 @@ export function OnboardingParentFlow({
     !(accountCreated && step === 'signupForm') &&
     !(accountCreated && step === 'signupWelcome');
 
+  const [profileSaveFailed, setProfileSaveFailed] = useState(false);
+  const [profileSaveBusy, setProfileSaveBusy] = useState(false);
+  const saveProfileAndContinue = useCallback(() => {
+    setProfileSaveBusy(true);
+    void finishParentOnboardingAndGoToDashboard(router, { subscription: true })
+      .then(() => setProfileSaveFailed(false))
+      .catch(() => setProfileSaveFailed(true))
+      .finally(() => setProfileSaveBusy(false));
+  }, [router]);
+
   /** After Google/Apple auth returns — waiting layout until account persist finishes. */
   const stageKey = oauthFinishing !== null && !accountCreated && !isRegistering ? 'oauth-finishing' : step;
   const stage = (() => {
+  if (!preview && !syncReady) {
+    return <FunnelRouteLoading />;
+  }
   if (oauthFinishing !== null && !accountCreated && !isRegistering) {
     return (
       <>
@@ -1525,6 +1579,11 @@ export function OnboardingParentFlow({
 
   if (step === 'subscription') {
     const handleSubscriptionClose = () => {
+      if (preview) {
+        setFunnelPreview(false);
+        router.replace('/dashboard');
+        return;
+      }
       exitingToLandingRef.current = true;
       clearParentFlowSession();
       if (onBackToLanding) {
@@ -1544,6 +1603,34 @@ export function OnboardingParentFlow({
             selectedPlan={subscriptionPlan}
             onPlanChange={setSubscriptionPlan}
             onClose={handleSubscriptionClose}
+            preview={preview}
+            promoError={subscriptionError}
+            onContinue={
+              preview
+                ? undefined
+                : () => {
+                    if (!subscriptionPlan) return;
+                    setSubscriptionError(null);
+                    void createCardcomSubscriptionCheckout({ plan: subscriptionPlan })
+                      .then(({ checkoutUrl }) => {
+                        window.location.href = checkoutUrl;
+                      })
+                      .catch((err) => setSubscriptionError(billingCallableErrorMessage(err)));
+                  }
+            }
+            onRedeemPromo={
+              preview
+                ? undefined
+                : async (code) => {
+                    setSubscriptionError(null);
+                    try {
+                      await redeemPromoCode(code);
+                      await finishParentOnboardingAndGoToDashboard(router);
+                    } catch (err) {
+                      setSubscriptionError(billingCallableErrorMessage(err));
+                    }
+                  }
+            }
           />
         </div>
       </>
@@ -1565,13 +1652,7 @@ export function OnboardingParentFlow({
         onArenaPointer={() => {}}
         onConfirmReady={() => {}}
         onRetry={() => {}}
-        onFlowComplete={() => {
-          void finishParentOnboardingAndGoToDashboard(router, { subscription: true }).catch(
-            () => {
-              window.alert('משהו השתבש בשמירת הפרופיל. נסו שוב.');
-            }
-          );
-        }}
+        onFlowComplete={saveProfileAndContinue}
         parentId={parentPostGameParentId}
       />
     );
@@ -1583,13 +1664,7 @@ export function OnboardingParentFlow({
         <OnboardingFunnelStepSlot stepKey={step} clipOverflow={false}>
           <ParentOnboardingCompletionStep
             childGender={selectedChildGender}
-            onContinue={() => {
-              void finishParentOnboardingAndGoToDashboard(router, { subscription: true }).catch(
-                () => {
-                  window.alert('משהו השתבש בשמירת הפרופיל. נסו שוב.');
-                }
-              );
-            }}
+            onContinue={saveProfileAndContinue}
           />
         </OnboardingFunnelStepSlot>
       </>
@@ -2042,5 +2117,21 @@ export function OnboardingParentFlow({
   return null;
   })();
 
-  return <FlowScreenStage stepKey={stageKey}>{stage}</FlowScreenStage>;
+  return (
+    <FlowScreenStage stepKey={stageKey}>
+      {stage}
+      {profileSaveFailed ? (
+        <DisappointedDoriNotice
+          title="משהו השתבש בשמירת הפרופיל"
+          primaryLabel="נסו שוב"
+          primaryBusy={profileSaveBusy}
+          onPrimary={saveProfileAndContinue}
+          onClose={() => {
+            if (profileSaveBusy) return;
+            setProfileSaveFailed(false);
+          }}
+        />
+      ) : null}
+    </FlowScreenStage>
+  );
 }

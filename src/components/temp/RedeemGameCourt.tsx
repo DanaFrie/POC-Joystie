@@ -12,6 +12,7 @@ import {
   type SnakeRole,
 } from '@/lib/game/snake/engine';
 import { viewAhead, viewCell } from '@/lib/game/snake/view';
+import { logSnakeCourt } from '@/lib/game/snake/phaseLog';
 
 /** Figma court board — 343×502 @ top 42 (15282:76712 / 76705). */
 const COURT_W = 343;
@@ -65,13 +66,28 @@ const LIVE_TILE = SNAKE_CELL;
 const FRAME_PRESS = 0.18;
 const SNAKE_CELL_MS = 1000 / SNAKE_SPEED;
 
-/** Top and bottom rows sit on the frame, the same way the side columns do. */
-function placeCell(width: number, height: number, x: number, y: number): { left: number; top: number } {
-  const pitchX = (width - LIVE_TILE) / (SNAKE_COLS - 1 + FRAME_PRESS * 2);
-  const pitchY = (height - LIVE_TILE) / (SNAKE_ROWS - 1 + FRAME_PRESS * 2);
+/** One square per cell. Neighbors touch the frame and each other, and never stack. */
+function boardMetrics(width: number, height: number): { pitchX: number; pitchY: number; size: number } {
+  const spanX = Math.max(SNAKE_COLS - 1 + FRAME_PRESS * 2, 1);
+  const spanY = Math.max(SNAKE_ROWS - 1 + FRAME_PRESS * 2, 1);
+  const fit = Math.min(LIVE_TILE, width / spanX, height / spanY);
+  const size = Math.max(1, fit);
   return {
-    left: (x + FRAME_PRESS) * pitchX,
-    top: (y + FRAME_PRESS) * pitchY,
+    pitchX: (width - size) / spanX,
+    pitchY: (height - size) / spanY,
+    size,
+  };
+}
+
+/** Top and bottom rows sit on the frame, the same way the side columns do. */
+function placeCell(
+  metrics: { pitchX: number; pitchY: number },
+  x: number,
+  y: number
+): { left: number; top: number } {
+  return {
+    left: (x + FRAME_PRESS) * metrics.pitchX,
+    top: (y + FRAME_PRESS) * metrics.pitchY,
   };
 }
 
@@ -129,35 +145,105 @@ function LiveSnakeBoard({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef({ match, viewer, stepAt });
+  const traceRef = useRef<{ w: number; h: number; child: string; parent: string } | null>(null);
+  /** A late snapshot must start its glide now. The parent's stamp is already one cell old. */
+  const seenStepRef = useRef<{ stepAt: number | null; seenAt: number }>({
+    stepAt: null,
+    seenAt: 0,
+  });
   dataRef.current = { match, viewer, stepAt };
 
   const paint = () => {
     const root = rootRef.current;
     const data = dataRef.current;
-    if (!root) return;
+    if (!root || root.clientWidth <= 0 || root.clientHeight <= 0) return;
+    try {
+    const remoteStep = data.stepAt;
+    if (remoteStep == null) {
+      seenStepRef.current.stepAt = null;
+    } else if (seenStepRef.current.stepAt !== remoteStep) {
+      seenStepRef.current = { stepAt: remoteStep, seenAt: Date.now() };
+    }
     const moving = Boolean(
       data.match.phase === 'playing' && data.match[data.match.turn].ready
     );
-    const slide = slideOf(data.stepAt, moving);
+    const slide = slideOf(remoteStep == null ? null : seenStepRef.current.seenAt, moving);
+    const metrics = boardMetrics(root.clientWidth, root.clientHeight);
     const nodes = root.querySelectorAll<HTMLElement>('[data-cell]');
     let node = 0;
+    let childAt: { left: number; top: number } | null = null;
+    let parentAt: { left: number; top: number } | null = null;
     for (const snakeRole of ['child', 'parent'] as const) {
       data.match[snakeRole].body.forEach((_, index) => {
         const el = nodes[node];
         node += 1;
         if (!el) return;
         const cell = drawnCell(data.match, snakeRole, index, slide, data.viewer);
-        const at = placeCell(root.clientWidth, root.clientHeight, cell.x, cell.y);
+        const at = placeCell(metrics, cell.x, cell.y);
+        if (index === 0) {
+          if (snakeRole === 'child') childAt = at;
+          else parentAt = at;
+        }
         el.style.left = `${at.left}px`;
         el.style.top = `${at.top}px`;
+        el.style.width = `${metrics.size}px`;
+        el.style.height = `${metrics.size}px`;
       });
     }
     const food = nodes[node];
     if (food) {
       const foodCell = viewCell(data.viewer, data.match.food);
-      const at = placeCell(root.clientWidth, root.clientHeight, foodCell.x, foodCell.y);
+      const at = placeCell(metrics, foodCell.x, foodCell.y);
       food.style.left = `${at.left}px`;
       food.style.top = `${at.top}px`;
+      food.style.width = `${metrics.size}px`;
+      food.style.height = `${metrics.size}px`;
+    }
+    if (data.viewer === 'child') {
+      const width = root.clientWidth;
+      const height = root.clientHeight;
+      const spot = (point: { left: number; top: number } | null) =>
+        point ? `${Math.round(point.left)},${Math.round(point.top)}` : 'none';
+      const jumped = (from: string, point: { left: number; top: number } | null) => {
+        if (!point || from === 'none') return 0;
+        const [x, y] = from.split(',').map(Number);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return 0;
+        return Math.hypot(point.left - x, point.top - y);
+      };
+      const prev = traceRef.current;
+      const limit = Math.max(metrics.pitchX, metrics.pitchY) * 0.35;
+      if (!prev || Math.abs(prev.w - width) >= 1 || Math.abs(prev.h - height) >= 1) {
+        logSnakeCourt({
+          event: 'resize',
+          from: prev ? `${prev.w}x${prev.h}` : 'none',
+          to: `${Math.round(width)}x${Math.round(height)}`,
+          pitch: `${metrics.pitchX.toFixed(1)}x${metrics.pitchY.toFixed(1)}`,
+        });
+      }
+      if (prev && jumped(prev.child, childAt) > limit) {
+        logSnakeCourt({
+          event: 'child-pixel-jump',
+          from: prev.child,
+          to: spot(childAt),
+          px: Math.round(jumped(prev.child, childAt)),
+          stepAt: data.stepAt,
+          slide: Number(slide.toFixed(2)),
+        });
+      }
+      if (prev && jumped(prev.parent, parentAt) > limit) {
+        logSnakeCourt({
+          event: 'parent-pixel-jump',
+          from: prev.parent,
+          to: spot(parentAt),
+          px: Math.round(jumped(prev.parent, parentAt)),
+          stepAt: data.stepAt,
+          slide: Number(slide.toFixed(2)),
+        });
+      }
+      traceRef.current = { w: width, h: height, child: spot(childAt), parent: spot(parentAt) };
+    }
+    } catch {
+      /* A bad frame must not reset the funnel. */
     }
   };
 

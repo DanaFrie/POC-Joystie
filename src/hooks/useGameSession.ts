@@ -5,6 +5,7 @@ import {
   createGameRoom,
   joinGameRoom,
 } from '@/lib/api/game';
+import { joinGameRoomLocal } from '@/lib/game/localRooms';
 import { pointerXToCourt } from '@/lib/game/courtView';
 import { buildChildGameUrl, isGameWon } from '@/lib/game/onboarding';
 import {
@@ -76,6 +77,8 @@ export type UseGameSessionOptions = {
   /** When set with empty roomId, auto-create as parent on mount. */
   autoCreateParent?: boolean;
   createRoomContext?: GameOnboardingContext;
+  /** Admin review: stay on the signed-in account and take the child seat of that same room. */
+  keepSignedInChild?: boolean;
 };
 
 export function useGameSession({
@@ -85,6 +88,7 @@ export function useGameSession({
   childBasePath = '/game/child',
   autoCreateParent = false,
   createRoomContext,
+  keepSignedInChild = false,
 }: UseGameSessionOptions) {
   const [roomId, setRoomId] = useState(roomIdParam);
   const [joinCode, setJoinCode] = useState(joinCodeParam);
@@ -371,11 +375,17 @@ export function useGameSession({
     setChildJoinBlocked(false);
     setBusy(true);
     try {
-      const uid = await ensureAnonymousChildAuth();
-      if (!uid) {
-        throw new Error('Must be signed in');
+      if (keepSignedInChild) {
+        const uid = await getCurrentUserId();
+        if (!uid) throw new Error('Must be signed in');
+        await joinGameRoomLocal(roomIdParam, joinCodeParam, { allowSameAccount: true });
+      } else {
+        const uid = await ensureAnonymousChildAuth();
+        if (!uid) {
+          throw new Error('Must be signed in');
+        }
+        await joinGameRoom({ roomId: roomIdParam, joinCode: joinCodeParam });
       }
-      await joinGameRoom({ roomId: roomIdParam, joinCode: joinCodeParam });
       setRoomId(roomIdParam);
       setJoinCode(joinCodeParam);
       setRole('child');
@@ -396,7 +406,7 @@ export function useGameSession({
     } finally {
       setBusy(false);
     }
-  }, [roomIdParam, joinCodeParam, ensureAnonymousChildAuth]);
+  }, [roomIdParam, joinCodeParam, ensureAnonymousChildAuth, keepSignedInChild]);
 
   useEffect(() => {
     childJoinAttempted.current = false;
@@ -452,7 +462,8 @@ export function useGameSession({
     let effectiveRole = role;
     if (!effectiveRole && room) {
       const uid = await getCurrentUserId({ allowAnonymous: true });
-      if (uid && uid === room.parentId) effectiveRole = 'parent';
+      if (keepSignedInChild && uid && uid === room.parentId) effectiveRole = 'child';
+      else if (uid && uid === room.parentId) effectiveRole = 'parent';
       else if (uid && uid === room.childUid) effectiveRole = 'child';
     }
     if (!effectiveRole) {
@@ -474,7 +485,7 @@ export function useGameSession({
     } finally {
       playReadyInFlight.current = false;
     }
-  }, [roomId, role, room]);
+  }, [roomId, role, room, keepSignedInChild]);
 
   const onRetry = useCallback(async () => {
     if (!roomId || playReadyInFlight.current) return;

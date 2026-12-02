@@ -49,6 +49,54 @@ export async function createLowProfileDeal(
   return data;
 }
 
+export interface CardcomTokenChargeInput {
+  token: string;
+  cardExpirationMMYY: string;
+  amount: number;
+  externalUniqTranId: string;
+  productName?: string;
+  isAutoRecurringPayment?: boolean;
+}
+
+/**
+ * Charge a stored token. ResponseCode 0 is success. Does not throw on a card decline.
+ * TODO(code-review): Receipts (מודול מסמכים) stay off until the accountant confirms
+ * the document type. Charges work without a document payload. Do not add one here yet.
+ */
+export async function chargeStoredToken(
+  creds: CardcomCredentials,
+  input: CardcomTokenChargeInput
+): Promise<Record<string, unknown>> {
+  const res = await fetch(`${CARDCOM_API_BASE}/Transactions/Transaction`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      TerminalNumber: creds.terminalNumber,
+      ApiName: creds.apiName,
+      ApiPassword: creds.apiPassword,
+      Token: input.token,
+      CardExpirationMMYY: input.cardExpirationMMYY,
+      Amount: input.amount,
+      ISOCoinId: 1,
+      ExternalUniqTranId: input.externalUniqTranId,
+      ExternalUniqTranIdResponse: true,
+      ...(input.productName ? { ProductName: input.productName } : {}),
+      ...(input.isAutoRecurringPayment ? { IsAutoRecurringPayment: true } : {}),
+    }),
+  });
+  const text = await res.text();
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new Error(`Cardcom invalid JSON: ${text.slice(0, 200)}`);
+  }
+  if (!res.ok) {
+    throw new Error(`Cardcom HTTP ${res.status}: ${String(data.Description || text)}`);
+  }
+  return data;
+}
+
 export async function getLowProfileResult(
   creds: CardcomCredentials,
   lowProfileId: string

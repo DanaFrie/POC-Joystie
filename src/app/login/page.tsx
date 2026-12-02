@@ -7,6 +7,7 @@ import { LoginScreen } from '@/components/login/LoginScreen';
 import { isLoggedIn, clearSession } from '@/utils/session';
 import { signIn, getCurrentUserId as getCurrentUserIdAsync } from '@/utils/auth';
 import { finishAuthenticatedUserNavigation } from '@/lib/auth/postLoginNavigation';
+import { isAdminEmail, peekAdminPreviewReturn, clearAdminPreviewReturn, ADMIN_PREVIEW_EMAIL } from '@/lib/auth/adminPreview';
 import {
   hideSessionWaiter,
   showSessionWaiter,
@@ -65,9 +66,11 @@ function LoginPageContent() {
       await finishAuthenticatedUserNavigation(uid, router, {
         source: showResumeSignupBanner ? 'signup_existing' : 'login',
         replace,
+        allowAdminPreview:
+          searchParams?.get('email')?.trim().toLowerCase() === ADMIN_PREVIEW_EMAIL,
       });
     },
-    [router, showResumeSignupBanner]
+    [router, searchParams, showResumeSignupBanner]
   );
 
   const completeOAuthLogin = useCallback(
@@ -160,6 +163,18 @@ function LoginPageContent() {
               return;
             }
           }
+        }
+
+        const pendingPreview = peekAdminPreviewReturn();
+        const adminGate =
+          searchParams?.get('email')?.trim().toLowerCase() === ADMIN_PREVIEW_EMAIL;
+        if (pendingPreview && !adminGate) {
+          clearAdminPreviewReturn();
+        }
+        if (pendingPreview && adminGate && !isAdminEmail(firebaseAuth.currentUser?.email)) {
+          hideSessionWaiter();
+          setSessionChecking(false);
+          return;
         }
 
         await finishLogin(userId);

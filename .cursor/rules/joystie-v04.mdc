@@ -47,7 +47,7 @@ Carryover from v0.3: the ball starts too fast toward the child.
 
 - **CardCom** real subscription charge (not a trial-only gate).
 - Cover billing edge cases and ongoing billing management.
-- Webhook stays on the Cloud Function URL, not Next.js.
+- Webhook handler stays in the Cloud Function. Cardcom’s public URL is `{SERVICE_FUNCTION_BASE_URL}/api/cardcom/webhook` (joystie.com / intgr.joystie.com). The Next route only forwards the POST.
 - **Subscription page:** new content and pricing packages.
 - **Manage subscription by user:** UI and backend.
 

@@ -16,6 +16,7 @@ import { generateSelfieImage, getSelfieTransport } from '@/lib/api/selfie';
 import { ensureBondingChild, saveChildShareCard } from '@/lib/api/shareCard';
 import { shareImageFile } from '@/lib/share/shareImage';
 import { assignChildDashboard, generateChildUrl, isDraftChildId } from '@/utils/url-encoding';
+import { clearAdminPreviewReturn } from '@/lib/auth/adminPreview';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('SelfieMission');
@@ -415,6 +416,7 @@ export function ChildSelfieMissionFlow({
           logger.warn('Wallet — no parentId; cannot open child dashboard');
           return;
         }
+        clearAdminPreviewReturn();
         assignChildDashboard(target.parentId, target.childId);
       }}
     />

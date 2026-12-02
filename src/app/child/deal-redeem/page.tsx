@@ -4,7 +4,11 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TempChildDealRedeemFunnel } from '@/components/temp/TempChildDealRedeemFunnel';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
-import { persistChildRedeemChoice } from '@/lib/challenge/v03ChallengeFirestore';
+import { persistChildRedeemChoice, storedSavingsGoal } from '@/lib/challenge/v03ChallengeFirestore';
+import { getChildrenByParent } from '@/lib/api/children';
+import { getActiveChallenge } from '@/lib/api/challenges';
+import { ensureAdminPreview, normalizeAdminPreviewPath } from '@/lib/auth/adminPreview';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import { validateChildDashboardToken } from '@/lib/auth/childDashboardToken';
 import { ensureAnonymousChildAuth } from '@/lib/game/anonymousChildAuth';
 import { getAuthInstance } from '@/lib/firebase';
@@ -15,11 +19,35 @@ function ChildDealRedeemPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = readChildDashboardTokenFromLocation(searchParams);
+  const preview = searchParams?.get('preview') === '1';
+  const zero = searchParams?.get('zero') === '1';
+  const skipGame = searchParams?.get('skipGame') === '1';
   const [parentId, setParentId] = useState<string | null>(null);
+  const [previewUnlocked, setPreviewUnlocked] = useState(false);
+  const [childName, setChildName] = useState('');
+  const [savingsGoal, setSavingsGoal] = useState('');
+  const [savingsGoalAmount, setSavingsGoalAmount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!preview) clearStalePreviewState();
+  }, [preview]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      if (preview) {
+        const returnPath =
+          normalizeAdminPreviewPath(`/child/deal-redeem?${searchParams?.toString() ?? ''}`) ??
+          '/child/deal-redeem?preview=1';
+        const allowed = await ensureAdminPreview(router, returnPath);
+        if (cancelled || !allowed) return;
+        const uid = await getCurrentUserId();
+        if (cancelled || !uid) return;
+        setPreviewUnlocked(true);
+        setParentId(uid);
+        return;
+      }
+      setPreviewUnlocked(false);
       if (token) {
         const auth = await getAuthInstance();
         if (!auth.currentUser || auth.currentUser.isAnonymous) {
@@ -45,25 +73,58 @@ function ChildDealRedeemPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [router, token]);
+  }, [preview, router, searchParams, token, zero]);
+
+  useEffect(() => {
+    if (!parentId) return;
+    let cancelled = false;
+    void getChildrenByParent(parentId)
+      .then((kids) => {
+        if (cancelled) return;
+        setChildName(kids.find((kid) => kid.name.trim())?.name.trim() ?? '');
+      })
+      .catch(() => {});
+    void getActiveChallenge(parentId, false)
+      .then((challenge) => {
+        if (cancelled) return;
+        const goal = storedSavingsGoal(challenge);
+        setSavingsGoal(goal.name);
+        setSavingsGoalAmount(goal.amount);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [parentId]);
 
   if (!parentId) {
-    return <FunnelRouteLoading headline="רגע" surface="dark" cover="funnel" />;
+    return <FunnelRouteLoading headline="מתחברים" surface="dark" cover="funnel" />;
   }
 
   return (
     <TempChildDealRedeemFunnel
       parentId={parentId}
-      onPayoutChoice={async (choice) => {
-        await persistChildRedeemChoice(parentId, choice === 'cash' ? 'cash' : 'earn');
-      }}
+      childName={childName}
+      savingsGoal={savingsGoal}
+      savingsGoalAmount={savingsGoalAmount}
+      zeroSavings={previewUnlocked && zero}
+      sameAccountChild={previewUnlocked}
+      startAtInvite={previewUnlocked}
+      skipGame={previewUnlocked && skipGame}
+      onPayoutChoice={
+        previewUnlocked
+          ? undefined
+          : async (choice) => {
+              await persistChildRedeemChoice(parentId, choice === 'cash' ? 'cash' : 'earn');
+            }
+      }
     />
   );
 }
 
 export default function ChildDealRedeemPage() {
   return (
-    <Suspense fallback={<FunnelRouteLoading headline="רגע" surface="dark" cover="funnel" />}>
+    <Suspense fallback={<FunnelRouteLoading headline="מתחברים" surface="dark" cover="funnel" />}>
       <ChildDealRedeemPageContent />
     </Suspense>
   );

@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import nextDynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DashboardFigmaBackground } from '@/components/dashboard/DashboardFigmaBackground';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
@@ -14,7 +13,7 @@ import {
   DashboardContractImageCard,
 } from '@/components/dashboard/DashboardQuickActionCards';
 import { ChildDashboardNonPaidOverlay } from '@/components/dashboard/ChildDashboardNonPaidOverlay';
-import type { ChildRedemptionFlowResult } from '@/components/dashboard/challenge/ChildRedemptionOverlay';
+import { ChildRedeemWaitingOverlay } from '@/components/dashboard/ChildRedeemWaitingOverlay';
 
 import {
   DashboardChildDealCountdown,
@@ -25,9 +24,6 @@ import {
 } from '@/components/dashboard/DashboardChildSections';
 import { CHILD_DASHBOARD_LAYOUT } from '@/constants/child-dashboard-layout';
 import { PARENT_DASHBOARD_COLORS } from '@/constants/parent-dashboard-layout';
-import {
-  persistChildRedemptionUpload,
-} from '@/lib/challenge/v03ChallengeFirestore';
 import {
   canOpenChildRedemption,
   deriveHourlyRate,
@@ -45,17 +41,9 @@ import { getChildShareCardAccess } from '@/lib/api/shareCard';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
-const ChildRedemptionOverlay = nextDynamic(
-  () =>
-    import('@/components/dashboard/challenge/ChildRedemptionOverlay').then((m) => ({
-      default: m.ChildRedemptionOverlay,
-    })),
-  { ssr: false }
-);
-
 const logger = createContextLogger('ChildDashboard');
 
-const DOCUMENT_SCREEN_TIME_LABEL = 'תיעוד זמן מסך שבועי';
+const WEEKLY_DEAL_CLOSE_LABEL = 'סגירת הדיל השבועי';
 
 type ChildDashPhase = 'beforePayment' | 'running' | 'redeem' | 'betweenDeals';
 
@@ -114,7 +102,7 @@ export function ChildDashboardScreen({
   dashboardData,
   noChallengeExists,
   challengeEnabled,
-  onRefresh,
+  onRefresh: _onRefresh,
   accessMode: _accessMode,
   dashboardToken = null,
 }: ChildDashboardScreenProps) {
@@ -128,7 +116,9 @@ export function ChildDashboardScreen({
 
   const { challenge, challengeNotStarted } = dashboardData;
   const [gateVisible, setGateVisible] = useState(false);
-  const [redemptionOpenOverlay, setRedemptionOpenOverlay] = useState(false);
+  const [redeemWaitOpen, setRedeemWaitOpen] = useState(false);
+  const [redeemChecking, setRedeemChecking] = useState(false);
+  const redeemCheckingRef = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   const [contractImageOpen, setContractImageOpen] = useState(false);
   const [contractImageUrl, setContractImageUrl] = useState<string | null>(null);
@@ -190,35 +180,43 @@ export function ChildDashboardScreen({
     ensurePwaInstallListener();
   }, []);
 
-  const handleStartCta = () => {
+  const handleStartCta = async () => {
     if (!challengeEnabled) {
       setGateVisible(true);
       return;
     }
-    if (!ctaEnabled) return;
+    if (!ctaEnabled || !redemptionOpen || redeemCheckingRef.current) return;
 
-    if (redemptionOpen) {
+    const challengeId = dashboardData.activeChallengeId;
+    redeemCheckingRef.current = true;
+    setRedeemChecking(true);
+    try {
+      if (!challengeId) {
+        setRedeemWaitOpen(true);
+        return;
+      }
+      const { getChallenge } = await import('@/lib/api/challenges');
+      const deal = await getChallenge(challengeId, false);
+      const minutes = deal?.weeklyUpload?.processedData?.screenTimeMinutes;
+      const perDay = deal?.weeklyUpload?.processedData?.minutesPerDay;
+      const hasTotal = typeof minutes === 'number' && Number.isFinite(minutes);
+      const hasDays =
+        perDay != null &&
+        Object.values(perDay).some((value) => typeof value === 'number' && Number.isFinite(value));
+      if (!hasTotal && !hasDays) {
+        setRedeemWaitOpen(true);
+        return;
+      }
       const query = dashboardToken ? `?token=${encodeURIComponent(dashboardToken)}` : '';
       router.push(`/child/deal-redeem${query}`);
+    } catch (error) {
+      logger.warn('Could not read weekly screen time:', error);
+      setRedeemWaitOpen(true);
+    } finally {
+      redeemCheckingRef.current = false;
+      setRedeemChecking(false);
     }
   };
-
-  const handleRedemptionAwaitParent = useCallback(
-    async (result: ChildRedemptionFlowResult) => {
-      const challengeId = dashboardData.activeChallengeId;
-      if (!challengeId || !dashboardData.parent.id) return;
-      await persistChildRedemptionUpload(dashboardData.parent.id, challengeId, result);
-    },
-    [dashboardData.activeChallengeId, dashboardData.parent.id]
-  );
-
-  const handleRedemptionComplete = useCallback(
-    async (_result: ChildRedemptionFlowResult) => {
-      setRedemptionOpenOverlay(false);
-      await onRefresh();
-    },
-    [onRefresh]
-  );
 
   const handleCardClick = () => {
     if (beforePayment) setGateVisible(true);
@@ -342,6 +340,7 @@ export function ChildDashboardScreen({
 
               {phase === 'beforePayment' ? (
                 <DashboardEnter index={2} className="w-full">
+                  {/* TODO: Disabled, so it never opens the gate. The savings card is the control that does. */}
                   <DashboardChildStartCta
                     onClick={handleStartCta}
                     label="התחלת דיל"
@@ -359,8 +358,9 @@ export function ChildDashboardScreen({
                     minutes={countdown.minutes}
                     seconds={countdown.seconds}
                   />
+                  {/* TODO: Disabled on purpose while the deal is running. Redeem window is the live path. */}
                   <DashboardChildStartCta
-                    label={DOCUMENT_SCREEN_TIME_LABEL}
+                    label={WEEKLY_DEAL_CLOSE_LABEL}
                     disabled
                     waitingIcon={false}
                     waitingCaption={`${childName}, ${comeBackVerb} הנה בסוף השבוע לתעד את זמן המסך!`}
@@ -373,8 +373,8 @@ export function ChildDashboardScreen({
                   <DashboardChildDealEndedBanner />
                   <DashboardChildStartCta
                     onClick={handleStartCta}
-                    label={DOCUMENT_SCREEN_TIME_LABEL}
-                    disabled={false}
+                    label={redeemChecking ? 'בבדיקה...' : WEEKLY_DEAL_CLOSE_LABEL}
+                    disabled={redeemChecking}
                     waitingIcon={false}
                     waitingCaption={`${childName}, הגיע הזמן לתעד את זמן המסך!`}
                   />
@@ -420,19 +420,11 @@ export function ChildDashboardScreen({
         onDismiss={() => setGateVisible(false)}
       />
 
-      {redemptionOpenOverlay ? (
-        <ChildRedemptionOverlay
-          visible
-          childName={childName}
-          parentLabel={parentLabel}
-          weeklyBudget={weeklyBudget}
-          hourlyRate={hourlyRate}
-          challengeId={dashboardData.activeChallengeId}
-          onClose={() => setRedemptionOpenOverlay(false)}
-          onSubmitForParentApproval={handleRedemptionAwaitParent}
-          onComplete={handleRedemptionComplete}
-        />
-      ) : null}
+      <ChildRedeemWaitingOverlay
+        visible={redeemWaitOpen}
+        parentLabel={parentLabel}
+        onDismiss={() => setRedeemWaitOpen(false)}
+      />
 
       <DashboardContractImageCard
         visible={contractImageOpen}

@@ -16,6 +16,7 @@ import {
   type LandingBlogPost,
 } from '@/constants/landing-marketing';
 import { LANDING_BLOG_EN } from '@/constants/landing-blog-en';
+import { DORI_WHATSAPP_CONSULT_MESSAGE_EN } from '@/constants/whatsapp';
 import type { LandingLocale } from '@/components/landing/LandingLocaleContext';
 
 export type LandingNavLink = { href: string; label: string };
@@ -133,11 +134,11 @@ const FAQ_EN = [
   },
   {
     q: 'Can we try Joystie before committing?',
-    a: 'Yes. You can start with a trial, experience the process with your kids, and only then decide if it’s right for your family.',
+    a: 'Charging starts on day one, and you can cancel any month with no cancellation fee. A promotion code can open the app without a card.',
   },
   {
     q: 'How much does Joystie cost?',
-    a: 'Start with a free 30-day trial to see if Joystie fits your family. Then you can choose a monthly plan at ₪25/month, or an annual plan at ₪180/year (₪15 monthly equivalent).',
+    a: 'The Joystie wallet and WhatsApp guidance are $12/month for 3 months, or personal guidance $73/month for 3 months. From the fourth month - $5/month through the end of the first year. Continued guidance from Dori is an extra $11/month, and a personal session is $70.',
   },
   {
     q: 'How do you protect my family’s information?',
@@ -290,8 +291,13 @@ const UI_EN = {
   scrollExplore: 'Scroll to explore',
 } as const;
 
-const FOOTER_LINKS_EN: readonly { href: string; label: string }[] = [
+const FOOTER_LINKS_EN: readonly {
+  href: string;
+  label: string;
+  whatsappMessage?: string;
+}[] = [
   { href: 'https://calendar.app.google/XxKAvtFC2Na2zipD9', label: 'Talk with us' },
+  { href: '', label: 'WhatsApp', whatsappMessage: DORI_WHATSAPP_CONSULT_MESSAGE_EN },
   { href: 'https://www.facebook.com/profile.php?id=61586594025586', label: 'Facebook' },
   { href: 'https://www.linkedin.com/company/joystie', label: 'LinkedIn' },
 ];

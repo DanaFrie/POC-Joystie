@@ -10,33 +10,71 @@ import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('BillingAPI');
 
-export interface CardcomTrialCheckoutResult {
+export interface CardcomSubscriptionCheckoutResult {
   checkoutUrl: string;
   lowProfileId: string;
-  trialEndsAt: string;
+  amountShekels: number;
 }
 
-export interface CardcomTrialCheckoutInput {
+export interface CardcomSubscriptionCheckoutInput {
   plan: OnboardingSubscriptionPlan;
 }
 
-/** Start 30-day trial — redirects parent to Cardcom hosted page. */
-export async function createCardcomTrialCheckout(
-  input: CardcomTrialCheckoutInput
-): Promise<CardcomTrialCheckoutResult> {
+/** Charge month 1 and store the card. Redirects the parent to CardCom. */
+export async function createCardcomSubscriptionCheckout(
+  input: CardcomSubscriptionCheckoutInput
+): Promise<CardcomSubscriptionCheckoutResult> {
   const functions = await getFunctionsInstance();
-  const fn = httpsCallable<CardcomTrialCheckoutInput, CardcomTrialCheckoutResult>(
+  const fn = httpsCallable<CardcomSubscriptionCheckoutInput, CardcomSubscriptionCheckoutResult>(
     functions,
-    'createCardcomTrialCheckout'
+    'createCardcomSubscriptionCheckout'
   );
-  logger.log('createCardcomTrialCheckout', { plan: input.plan });
+  logger.log('createCardcomSubscriptionCheckout', { plan: input.plan });
   try {
     const { data } = await fn(input);
     return data;
   } catch (err) {
-    logger.error('createCardcomTrialCheckout failed', err);
+    logger.error('createCardcomSubscriptionCheckout failed', err);
     throw new Error(billingCallableErrorMessage(err));
   }
+}
+
+async function callBilling<T>(name: string, payload?: Record<string, unknown>): Promise<T> {
+  const functions = await getFunctionsInstance();
+  const fn = httpsCallable<Record<string, unknown> | undefined, T>(functions, name);
+  try {
+    const { data } = await fn(payload);
+    return data;
+  } catch (err) {
+    logger.error(`${name} failed`, err);
+    throw new Error(billingCallableErrorMessage(err));
+  }
+}
+
+export function cancelSubscription(): Promise<{ currentPeriodEnd: string | null }> {
+  return callBilling('cancelSubscription');
+}
+
+export function setDoriAddon(enabled: boolean): Promise<{ doriAddon: boolean }> {
+  return callBilling('setDoriAddon', { enabled });
+}
+
+export function createCardUpdateCheckout(): Promise<{ checkoutUrl: string }> {
+  return callBilling('createCardUpdateCheckout');
+}
+
+export function buyPersonalSession(): Promise<
+  { charged: false; sessionsUsed: number } | { charged: true; checkoutUrl: string; amountShekels: number }
+> {
+  return callBilling('buyPersonalSession');
+}
+
+export function redeemPromoCode(code: string): Promise<{ status: 'promoted'; promoExpiresOn: string | null }> {
+  return callBilling('redeemPromoCode', { code });
+}
+
+export function deleteMyAccount(): Promise<{ ok: true }> {
+  return callBilling('deleteMyAccount');
 }
 
 export interface CardcomConsultantCheckoutInput {

@@ -9,7 +9,7 @@ import { PARENT_DASHBOARD_COLORS } from '@/constants/parent-dashboard-layout';
 const VERIFY_COPY = 'מאמתים את התשלום';
 
 type PaymentCheckoutSuccessFlowProps = {
-  /** Wait for Firestore `trialing` before parent navigates to real dashboard. */
+  /** Wait for Firestore `active` before the parent navigates to the dashboard. */
   subscriptionReady: boolean;
   subscriptionLoading: boolean;
 };

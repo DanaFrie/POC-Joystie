@@ -9,7 +9,7 @@ export interface CardcomCreateLowProfileRequest {
   TerminalNumber: number;
   ApiName: string;
   ApiPassword?: string;
-  Operation: 'CreateTokenOnly' | 'BillAndCreateToken' | 'ChargeOnly';
+  Operation: 'CreateTokenOnly' | 'ChargeAndCreateToken' | 'ChargeOnly';
   ReturnValue: string;
   Amount: number;
   ProductName?: string;
@@ -37,4 +37,4 @@ export interface CardcomWebhookPayload {
   [key: string]: unknown;
 }
 
-export type SubscriptionPlan = 'annual' | 'monthly';
+export type SubscriptionPlan = 'whatsapp' | 'personal' | 'annual' | 'monthly';

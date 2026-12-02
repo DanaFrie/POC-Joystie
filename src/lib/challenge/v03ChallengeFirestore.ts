@@ -5,12 +5,8 @@ import {
   getUserChallenges,
   listDealWeeks,
   updateChallenge,
-  updateWeeklyUpload,
   upsertDealWeek,
 } from '@/lib/api/challenges';
-import type { ChildChallengeSetupResult } from '@/components/dashboard/challenge/ChildChallengeSetupOverlay';
-import type { ChildRedemptionFlowResult } from '@/components/dashboard/challenge/ChildRedemptionOverlay';
-import type { ParentChallengeSetupResult } from '@/components/dashboard/challenge/ParentChallengeSetupOverlay';
 import type { ParentRedemptionConfirmResult } from '@/components/dashboard/challenge/ParentRedemptionConfirmOverlay';
 import {
   formatIsoDate,
@@ -22,6 +18,45 @@ import {
 } from '@/lib/challenge/v03ChallengeMath';
 import type { FirestoreChallenge } from '@/types/firestore';
 import { updateChild } from '@/lib/api/children';
+
+export type ParentChallengeSetupResult = {
+  weeklyBudget: number;
+  hourlyRate: number;
+  estimatedDailyHours: number;
+  projectedRemaining: number;
+  startDateIso: string;
+  redemptionOpenIso: string;
+};
+
+export type ChildChallengeSetupResult = {
+  moneyGoals: string[];
+  customGoal?: string;
+};
+
+/** First savings goal written in /ops, plus its evaluated cost. */
+export function storedSavingsGoal(
+  source: {
+    goalText?: string | null;
+    moneyGoals?: string[] | null;
+    goalAmount?: number | null;
+  } | null | undefined
+): { name: string; amount: number | null } {
+  const name =
+    source?.goalText?.trim() ||
+    source?.moneyGoals?.find((goal) => goal.trim())?.trim() ||
+    '';
+  const amount =
+    typeof source?.goalAmount === 'number' && Number.isFinite(source.goalAmount)
+      ? source.goalAmount
+      : null;
+  return { name, amount };
+}
+
+export function formatGoalAmount(amount: number): string {
+  return new Intl.NumberFormat('he-IL', {
+    maximumFractionDigits: Number.isInteger(amount) ? 0 : 1,
+  }).format(amount);
+}
 
 function invalidateDashboardCache(parentId: string) {
   void import('@/utils/data-cache').then(({ dataCache, cacheKeys }) => {
@@ -108,6 +143,7 @@ export async function persistParentChallengeSetup(
     targetDailyHours: result.targetDailyHours,
     baselineDailyHours: result.baselineDailyHours ?? result.estimatedDailyHours,
     goalText: existing?.goalText || '',
+    goalAmount: typeof existing?.goalAmount === 'number' ? existing.goalAmount : null,
     weekNumber,
     startDate: start.toISOString(),
     effectiveFrom,
@@ -201,7 +237,14 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
   const deal = await getActiveChallenge(parentId, false);
   if (!deal?.startDate) return;
   const choice = deal.pendingRedeemChoice === 'earn' ? 'earn' : 'cash';
-  const weeksToSettle = redeemSaturdaysSinceStart(new Date(deal.startDate)) >= 2 ? 2 : 1;
+  // An operator week names its Sunday. Those minutes stay on that Sunday.
+  // Older uploads have no Sunday, so they keep the previous two-week loop.
+  const pinnedSunday = deal.weeklyUpload?.weekSunday?.slice(0, 10);
+  const weeksToSettle = pinnedSunday
+    ? 1
+    : redeemSaturdaysSinceStart(new Date(deal.startDate)) >= 2
+      ? 2
+      : 1;
   const existing = await listDealWeeks(deal.id);
   const done = new Set(existing.filter((w) => w.status === 'done').map((w) => w.sunday));
   const hourly = deal.hourlyRate ?? 0;
@@ -214,8 +257,9 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
   for (let i = 0; settled < weeksToSettle && i < 8; i += 1) {
     const sunday = addDays(start, i * 7);
     const id = sundayId(sunday);
-    if (done.has(id)) continue;
     if (sunday.getTime() > Date.now()) break;
+    if (pinnedSunday && id !== pinnedSunday) continue;
+    if (done.has(id)) continue;
     await upsertDealWeek(deal.id, {
       id,
       dealId: deal.id,
@@ -243,33 +287,6 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
     parentId
   );
   await updateChallenge(deal.id, { pendingRedeemChoice: undefined });
-  invalidateDashboardCache(parentId);
-}
-
-/** Child redemption upload + OCR summary. */
-export async function persistChildRedemptionUpload(
-  parentId: string,
-  challengeId: string,
-  result: Pick<
-    ChildRedemptionFlowResult,
-    | 'uploadedBy'
-    | 'screenshotDataUrl'
-    | 'totalScreenMinutes'
-    | 'remainingAmount'
-    | 'minutesPerDay'
-  >
-): Promise<void> {
-  if (!result.screenshotDataUrl) return;
-
-  await updateWeeklyUpload(challengeId, {
-    screenshotUrl: result.screenshotDataUrl,
-    uploadedBy: result.uploadedBy,
-    processedData: {
-      screenTimeMinutes: result.totalScreenMinutes,
-      minutesPerDay: result.minutesPerDay,
-    },
-  });
-
   invalidateDashboardCache(parentId);
 }
 

@@ -1,5 +1,7 @@
 'use client';
 
+/** TODO: Unused. Week summary is /deal-redeem, and nothing mounts this overlay. */
+
 import { useMemo, useState } from 'react';
 import {
   DashboardBlurCardOverlay,

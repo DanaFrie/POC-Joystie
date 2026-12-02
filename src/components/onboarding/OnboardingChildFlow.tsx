@@ -79,6 +79,8 @@ import { usePairingResume } from '@/hooks/usePairingResume';
 import { usePostGameSync } from '@/hooks/usePostGameSync';
 
 import { signalChildOnboardingMilestone } from '@/lib/onboarding/childMilestones';
+import { clearAdminPreviewReturn } from '@/lib/auth/adminPreview';
+import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 
 import { getChildBondingContext } from '@/lib/onboarding/childBondingContext';
 import { getBondingChildName } from '@/lib/onboarding/bondingInvite';
@@ -216,6 +218,11 @@ export function OnboardingChildFlow() {
   const router = useRouter();
 
   const searchParams = useSearchParams();
+  const previewRoute = searchParams?.get('preview') === '1';
+
+  useEffect(() => {
+    if (!previewRoute) clearStalePreviewState();
+  }, [previewRoute]);
 
   const urlMeta = parseBondingInviteQueryParams(searchParams ?? new URLSearchParams());
 
@@ -276,6 +283,7 @@ export function OnboardingChildFlow() {
     const rawChildId = ctx?.childId;
     const childId =
       rawChildId && !isDraftChildId(rawChildId) ? rawChildId : undefined;
+    clearAdminPreviewReturn();
     assignChildDashboard(parentId, childId);
   }, [parentId]);
 
@@ -392,7 +400,12 @@ export function OnboardingChildFlow() {
   const goToBallGame = useCallback(() => {
     const inviteId =
       bonding?.inviteId ?? new URLSearchParams(window.location.search).get('invite');
-    const url = inviteId ? buildGameChildUrlWithInvite(inviteId) : '/game/child';
+    const preview = new URLSearchParams(window.location.search).get('preview') === '1';
+    const url = preview
+      ? '/game/child?preview=1'
+      : inviteId
+        ? buildGameChildUrlWithInvite(inviteId)
+        : '/game/child';
 
     if (bonding?.parentId) {
       void signalChildOnboardingMilestone(bonding.parentId, 'mission_ready').catch(() => {});
@@ -407,7 +420,10 @@ export function OnboardingChildFlow() {
     if (step !== 'doriRevealed') return;
     const inviteId =
       bonding?.inviteId ?? new URLSearchParams(window.location.search).get('invite');
-    router.prefetch(inviteId ? buildGameChildUrlWithInvite(inviteId) : '/game/child');
+    const preview = new URLSearchParams(window.location.search).get('preview') === '1';
+    router.prefetch(
+      preview ? '/game/child?preview=1' : inviteId ? buildGameChildUrlWithInvite(inviteId) : '/game/child'
+    );
   }, [bonding?.inviteId, router, step]);
 
 

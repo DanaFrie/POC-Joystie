@@ -55,7 +55,7 @@ async function assertInviteStillOpen(data: FirestoreBondingInvite): Promise<void
   }
 }
 
-async function clearParentOnboardingRtdb(parentId: string, roomIds: string[]): Promise<void> {
+export async function clearParentOnboardingRtdb(parentId: string, roomIds: string[]): Promise<void> {
   const rtdb = admin.database();
   const uniqueRoomIds = [...new Set(roomIds.filter(Boolean))];
   await Promise.all([

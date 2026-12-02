@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { queueTurn, SNAKE_SPEED, stepSnake, type SnakeDir, type SnakeRole } from '@/lib/game/snake/engine';
+import {
+  queueTurn,
+  SNAKE_SPEED,
+  stepSnake,
+  type SnakeDir,
+  type SnakeRole,
+} from '@/lib/game/snake/engine';
 import { shouldStartPlayFromCountdown } from '@/lib/game/stallGuards';
 import {
   continueSnakeTurn,
@@ -17,6 +23,7 @@ import {
   type SnakeRoom,
 } from '@/lib/game/snake/room';
 import { screenDirToWorld } from '@/lib/game/snake/view';
+import { logSnakeIgnored, logSnakeJump, logSnakeRoom } from '@/lib/game/snake/phaseLog';
 
 /** A steer belongs to the snake that is moving. An older arrow must not turn the next snake. */
 function mergeInputs(current: SnakeRoom, next: SnakeRoom): SnakeRoom['inputs'] {
@@ -27,11 +34,25 @@ function mergeInputs(current: SnakeRoom, next: SnakeRoom): SnakeRoom['inputs'] {
   };
 }
 
+/** The child's arrow is local until the parent clock has turned the body that way. */
+function preserveSteer(current: SnakeRoom, next: SnakeRoom): SnakeRoom {
+  const match = next.match;
+  const localMatch = current.match;
+  if (!match || match.phase !== 'playing' || !localMatch || localMatch.phase !== 'playing') return next;
+  if (match.turn !== localMatch.turn) return next;
+  const turn = match.turn;
+  const local = current.inputs[turn];
+  if (!local) return next;
+  const snake = match[turn];
+  if (snake.queued === local || snake.dir === local) return next;
+  return { ...next, inputs: { ...next.inputs, [turn]: local } };
+}
+
 /** A slow poll must not rewind a step. An older failure must not cover a match that is still running. */
 function keepLatest(current: SnakeRoom | null, next: SnakeRoom | null): SnakeRoom | null {
   if (!next) return current;
   if (!current) return next;
-  if (next.seq > current.seq) return next;
+  if (next.seq > current.seq) return preserveSteer(current, next);
   if (next.seq < current.seq) {
     const newerWrite =
       typeof next.updatedAt === 'number' &&
@@ -39,27 +60,49 @@ function keepLatest(current: SnakeRoom | null, next: SnakeRoom | null): SnakeRoo
       next.updatedAt > current.updatedAt;
     if (!newerWrite) return current;
     if (next.status === 'lobby' || next.status === 'countdown') return next;
-    return { ...current, inputs: mergeInputs(current, next) };
+    return applyChoice({ ...current, inputs: mergeInputs(current, next) }, next);
   }
-  if (current.status === 'playing' && next.status === 'crashed') return current;
+  if (current.status === 'playing' && next.status === 'crashed') {
+    return applyChoice(current, next);
+  }
   if (next.status !== current.status) return next;
   const inputs = mergeInputs(current, next);
   const stepAt =
     typeof next.stepAt === 'number' &&
-    (typeof current.stepAt !== 'number' || next.stepAt > current.stepAt)
+    (typeof current.stepAt !== 'number' || next.stepAt >= current.stepAt)
       ? next.stepAt
       : current.stepAt;
   if (current.status !== 'playing') {
-    return { ...next, inputs, stepAt };
+    return applyChoice({ ...next, inputs, stepAt }, next);
   }
   if (
     inputs.parent === current.inputs.parent &&
     inputs.child === current.inputs.child &&
     stepAt === current.stepAt
   ) {
-    return current;
+    return applyChoice(current, next);
   }
-  return { ...current, inputs, stepAt };
+  return applyChoice({ ...current, inputs, stepAt }, next);
+}
+
+/** A payout choice does not bump the match clock, so a step merge must not drop it. */
+function applyChoice(kept: SnakeRoom, incoming: SnakeRoom): SnakeRoom {
+  const incomingNewer =
+    typeof incoming.updatedAt === 'number' &&
+    (typeof kept.updatedAt !== 'number' || incoming.updatedAt >= kept.updatedAt);
+  const childPayout = incomingNewer
+    ? incoming.childPayout
+    : (kept.childPayout ?? incoming.childPayout);
+  const parentCashApproved = incomingNewer
+    ? incoming.parentCashApproved
+    : kept.parentCashApproved || incoming.parentCashApproved;
+  if (
+    childPayout === kept.childPayout &&
+    parentCashApproved === kept.parentCashApproved
+  ) {
+    return kept;
+  }
+  return { ...kept, childPayout, parentCashApproved };
 }
 
 /** Put the latest steer on the moving snake before the next cell, so a turn is not lost to the crash check. */
@@ -86,18 +129,24 @@ function errorText(error: unknown): string {
  * The child arrives with the deal-redeem token and joins that room.
  * The parent window is the only clock. The child only sends a direction.
  */
-export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId: string | null) {
+export function useRedeemSnakeSession(
+  role: SnakeRole,
+  active: boolean,
+  parentId: string | null,
+  allowSameAccount = false
+) {
   const [room, setRoom] = useState<SnakeRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const roomRef = useRef<SnakeRoom | null>(null);
   const starting = useRef(false);
   const releasing = useRef(false);
-  const pendingSync = useRef<SnakeRoom | null>(null);
+  const pendingSync = useRef<SnakeRoom[]>([]);
   const syncing = useRef(false);
   const applyRoomRef = useRef<(room: SnakeRoom | null) => void>(() => undefined);
 
   useEffect(() => {
-    roomRef.current = applyInput(keepLatest(roomRef.current, room));
+    const merged = keepLatest(roomRef.current, room);
+    roomRef.current = applyInput(merged);
   }, [room]);
 
   useEffect(() => {
@@ -111,7 +160,7 @@ export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId
           await openParentSnakeRoom(parentId);
           return;
         }
-        await joinChildSnakeRoom(parentId);
+        await joinChildSnakeRoom(parentId, { allowSameAccount });
       } catch (error) {
         if (!cancelled) setError(errorText(error));
       }
@@ -120,32 +169,44 @@ export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId
     return () => {
       cancelled = true;
     };
-  }, [active, role, parentId]);
+  }, [active, role, parentId, allowSameAccount]);
 
   useEffect(() => {
     if (!parentId) return undefined;
     const applyRoom = (next: SnakeRoom | null) => {
-      const merged = applyInput(keepLatest(roomRef.current, next));
-      roomRef.current = merged;
-      setRoom(merged);
+      const prev = roomRef.current;
+      const merged = keepLatest(prev, next);
+      const shown = applyInput(merged);
+      if (role === 'child' && next && prev && shown === prev && next.seq < prev.seq) {
+        logSnakeIgnored(prev, next, role);
+      }
+      if (role === 'child' && shown && shown !== prev) {
+        logSnakeRoom(shown, role);
+        logSnakeJump(prev, shown, role);
+      }
+      roomRef.current = shown;
+      setRoom(shown);
       if (next) setError(null);
     };
     applyRoomRef.current = applyRoom;
     return subscribeSnakeRoom(parentId, applyRoom);
-  }, [parentId]);
+  }, [parentId, role]);
 
   useEffect(() => {
     if (!active || role !== 'child' || !parentId) return undefined;
+    if (room && room.status !== 'lobby') return undefined;
     if (room?.ready.child && room.childUid) return undefined;
     const join = () => {
-      void joinChildSnakeRoom(parentId).catch((error) => setError(errorText(error)));
+      void joinChildSnakeRoom(parentId, { allowSameAccount }).catch((error) =>
+        setError(errorText(error))
+      );
     };
     const id = window.setInterval(join, 1000);
     return () => window.clearInterval(id);
-  }, [active, role, parentId, room?.ready.child, room?.childUid]);
+  }, [active, role, parentId, allowSameAccount, room?.status, room?.ready.child, room?.childUid]);
 
   useEffect(() => {
-    if (role !== 'parent' || !parentId || !room) return;
+    if (role !== 'parent' || !active || !parentId || !room) return;
     if (room.status !== 'lobby') return;
     if (!room.ready.parent || !room.ready.child || !room.childUid) return;
     if (starting.current) return;
@@ -158,10 +219,10 @@ export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId
       .finally(() => {
         starting.current = false;
       });
-  }, [role, parentId, room]);
+  }, [role, active, parentId, room]);
 
   useEffect(() => {
-    if (role !== 'parent' || !parentId || room?.status !== 'countdown') return undefined;
+    if (role !== 'parent' || !active || !parentId || room?.status !== 'countdown') return undefined;
     const countdownAt = room.countdownAt;
     const observedAtMs = Date.now();
     const id = window.setInterval(() => {
@@ -185,24 +246,28 @@ export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId
         });
     }, 100);
     return () => window.clearInterval(id);
-  }, [role, parentId, room?.status, room?.countdownAt]);
+  }, [role, active, parentId, room?.status, room?.countdownAt]);
 
   const publish = (next: SnakeRoom) => {
-    pendingSync.current = next;
-    if (syncing.current) return;
-    syncing.current = true;
-    void (async () => {
-      while (pendingSync.current) {
-        const snapshot = pendingSync.current;
-        pendingSync.current = null;
-        try {
-          await syncSnakeRoom(snapshot);
-        } catch {
-          /* the next tick sends a newer snapshot */
+    pendingSync.current.push(next);
+    const drain = () => {
+      if (syncing.current) return;
+      syncing.current = true;
+      void (async () => {
+        while (pendingSync.current.length > 0) {
+          const snapshot = pendingSync.current.shift();
+          if (!snapshot) break;
+          try {
+            await syncSnakeRoom(snapshot);
+          } catch {
+            /* a later tick still sends the steps that were kept */
+          }
         }
-      }
-      syncing.current = false;
-    })();
+        syncing.current = false;
+        if (pendingSync.current.length > 0) drain();
+      })();
+    };
+    drain();
   };
 
   useEffect(() => {
@@ -289,12 +354,12 @@ export function useRedeemSnakeSession(role: SnakeRole, active: boolean, parentId
   }, [role, active, parentId, room?.status]);
 
   useEffect(() => {
-    if (role !== 'parent' || !parentId || !room?.restartRequested) return;
+    if (role !== 'parent' || !active || !parentId || !room?.restartRequested) return;
     if (room.status !== 'crashed') return;
     void continueSnakeTurn(parentId)
       .then((next) => applyRoomRef.current(next))
       .catch((error) => setError(errorText(error)));
-  }, [role, parentId, room?.restartRequested, room?.status]);
+  }, [role, active, parentId, room?.restartRequested, room?.status]);
 
   const sendDir = (screenDir: SnakeDir) => {
     const current = roomRef.current;

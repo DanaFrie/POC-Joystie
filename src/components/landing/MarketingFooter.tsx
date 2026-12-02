@@ -7,6 +7,10 @@ import { useLandingLocale } from '@/components/landing/LandingLocaleContext';
 import { MarketingCtaButton } from '@/components/landing/MarketingCtaButton';
 import { JoystieWordmarkLogo } from '@/components/brand/JoystieWordmarkLogo';
 import { LandingLazyBackground } from '@/components/landing/LandingLazyBackground';
+import {
+  DORI_WHATSAPP_PHONE,
+} from '@/constants/whatsapp';
+import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
 
 type MarketingFooterProps = {
   /**
@@ -153,16 +157,32 @@ export function MarketingFooter({ surface = 'dark' }: MarketingFooterProps) {
               }`}
             >
               {footerLinks.map((item) => {
+                const linkClass = `shrink-0 whitespace-nowrap transition-colors duration-500 ease-out visited:text-inherit focus:text-inherit active:text-inherit ${
+                  light
+                    ? 'text-[#092125] [@media(hover:hover)_and_(pointer:fine)]:hover:text-[#092125]/70'
+                    : 'text-white [@media(hover:hover)_and_(pointer:fine)]:hover:text-v03-turquoise-300'
+                }`;
+                if ('whatsappMessage' in item && item.whatsappMessage) {
+                  const message = item.whatsappMessage;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={`${linkClass} border-0 bg-transparent p-0 font-[inherit] text-inherit`}
+                      onClick={() =>
+                        openWhatsAppWithMessage(message, DORI_WHATSAPP_PHONE)
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                }
                 const external = item.href.startsWith('http');
                 return (
                   <a
                     key={item.label}
                     href={item.href}
-                    className={`shrink-0 whitespace-nowrap transition-colors duration-500 ease-out visited:text-inherit focus:text-inherit active:text-inherit ${
-                      light
-                        ? 'text-[#092125] [@media(hover:hover)_and_(pointer:fine)]:hover:text-[#092125]/70'
-                        : 'text-white [@media(hover:hover)_and_(pointer:fine)]:hover:text-v03-turquoise-300'
-                    }`}
+                    className={linkClass}
                     {...(external
                       ? { target: '_blank', rel: 'noreferrer' }
                       : {})}

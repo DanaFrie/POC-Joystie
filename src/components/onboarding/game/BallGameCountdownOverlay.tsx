@@ -8,6 +8,8 @@ import { countdownElapsedMs } from '@/lib/game/stallGuards';
 
 type BallGameCountdownOverlayProps = {
   countdownAt: string;
+  /** Dim and blur the court behind the countdown. The ball court stays sharp. */
+  blur?: boolean;
 };
 
 /** Figma canvas coords — shared headline slot for מוכנים? / צאו לדרך!; numbers below. */
@@ -43,7 +45,10 @@ function CountdownHeadlineSlot({
 }
 
 /** First-rally countdown — מוכנים? → 3 → 2 → 1 → צאו לדרך! */
-export function BallGameCountdownOverlay({ countdownAt }: BallGameCountdownOverlayProps) {
+export function BallGameCountdownOverlay({
+  countdownAt,
+  blur = false,
+}: BallGameCountdownOverlayProps) {
   const scaleY = useFunnelProportionalTopPx;
   const headlineTopPx = scaleY(HEADLINE_TOP_PX);
   const numberTopPx = scaleY(NUMBER_TOP_PX);
@@ -86,7 +91,10 @@ export function BallGameCountdownOverlay({ countdownAt }: BallGameCountdownOverl
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-[22]"
+      className={`pointer-events-none absolute inset-0 z-[22] ${
+        blur ? 'isolate bg-[rgba(0,0,0,0.20)] backdrop-blur-[15px]' : ''
+      }`}
+      style={blur ? { WebkitBackdropFilter: 'blur(15px)' } : undefined}
       aria-live="assertive"
       aria-atomic
     >

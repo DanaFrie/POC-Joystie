@@ -135,7 +135,7 @@ function TeamCard({
     <article
       className={
         mobile
-          ? 'flex w-[280px] shrink-0 flex-col gap-5 rounded-[22px] bg-[#f5f5f5] px-5 py-6'
+          ? 'flex w-[280px] shrink-0 touch-pan-x flex-col gap-5 rounded-[22px] bg-[#f5f5f5] px-5 py-6'
           : 'flex flex-col gap-[26px] rounded-[25.671px] bg-[#f5f5f5] px-10 py-[30px]'
       }
     >
@@ -295,7 +295,7 @@ function AboutPageInner({ locale }: { locale: LandingLocale }) {
         </section>
 
         <div className="relative z-[2] bg-white">
-          <div className="mx-auto flex w-full max-w-[1200px] flex-col md:hidden">
+          <div className="mx-auto flex w-full min-w-0 max-w-[1200px] flex-col md:hidden">
             <LandingReveal className="flex flex-col items-center gap-8 px-6 pb-4 pt-12">
               <StoryMark size="mobile" title={copy.storyTitle} />
               <div className={`flex w-full items-stretch gap-4 ${isEn ? 'flex-row' : 'flex-row'}`}>
@@ -319,13 +319,22 @@ function AboutPageInner({ locale }: { locale: LandingLocale }) {
               </div>
             </LandingReveal>
 
-            <LandingReveal delayMs={80} className="flex flex-col gap-5 pt-10">
-              <h2 className="px-6 text-center font-rubik text-[28px] font-bold leading-[1.15] tracking-[-0.84px] text-[#092125]">
-                {copy.teamTitle}
-              </h2>
+            <div className="flex w-full min-w-0 flex-col gap-5 pt-10">
+              <LandingReveal delayMs={80}>
+                <h2 className="px-6 text-center font-rubik text-[28px] font-bold leading-[1.15] tracking-[-0.84px] text-[#092125]">
+                  {copy.teamTitle}
+                </h2>
+              </LandingReveal>
+              {/*
+                Scroller stays outside LandingReveal. That wrapper's transform
+                blocks finger-scrolling on phones.
+              */}
               <div
-                className="flex gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 v03-scroll-hidden"
+                className="flex w-full min-w-0 touch-pan-x gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-6 pb-2 [-webkit-overflow-scrolling:touch] v03-scroll-hidden"
                 dir={dir}
+                role="region"
+                aria-label={copy.teamTitle}
+                data-team-scroller=""
               >
                 {copy.team.map((member) => (
                   <TeamCard
@@ -337,7 +346,7 @@ function AboutPageInner({ locale }: { locale: LandingLocale }) {
                 ))}
                 <div className="w-2 shrink-0" aria-hidden />
               </div>
-            </LandingReveal>
+            </div>
           </div>
 
           <div className="mx-auto hidden w-full max-w-[1200px] flex-col items-center px-8 pb-0 pt-[180px] md:flex">

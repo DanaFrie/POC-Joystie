@@ -101,6 +101,7 @@ export function DashboardHeaderMenu({
   const [open, setOpen] = useState(false);
 
   if (variant === 'child') {
+    // TODO: Bell and avatar look tappable and do nothing. Wire them or stop presenting them as controls.
     return (
       <div className="flex items-center gap-4">
         <NotificationBellIcon />
@@ -128,7 +129,7 @@ export function DashboardHeaderMenu({
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex shrink-0 items-center justify-center"
-          aria-label=          {open ? 'סגור תפריט' : 'פתח תפריט'}
+          aria-label={open ? 'סגור תפריט' : 'פתח תפריט'}
           aria-expanded={open}
           aria-haspopup="menu"
         >
@@ -147,6 +148,7 @@ export function DashboardHeaderMenu({
               role="menu"
               className="absolute right-0 top-10 z-50 min-w-[160px] overflow-hidden rounded-[18px] border border-white/20 bg-v03-green-900/95 shadow-v03-display backdrop-blur-md"
             >
+              {/* TODO: ייעוץ overlaps the header WhatsApp button. Both are "talk to us". */}
               <Link
                 href="/consultant"
                 role="menuitem"
@@ -154,6 +156,14 @@ export function DashboardHeaderMenu({
                 className="block px-4 py-3 text-right font-simpler text-[15px] font-bold text-white transition hover:bg-white/10"
               >
                 ייעוץ
+              </Link>
+              <Link
+                href="/dashboard/subscription/manage"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="block px-4 py-3 text-right font-simpler text-[15px] font-bold text-white transition hover:bg-white/10"
+              >
+                ניהול מנוי
               </Link>
               <Link
                 href="/help"

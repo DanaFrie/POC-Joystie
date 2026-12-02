@@ -7,7 +7,7 @@ import { GAME_WIN_SCORE } from '@/constants/game';
 import { getDatabaseInstance } from '@/lib/firebase';
 import { readOnboardingBondingPublic } from '@/lib/game/bondingPublic';
 import { gameRoomPath, GAME_ROOMS_PATH } from '@/lib/game/paths';
-import { DEFAULT_PADDLE_WIDTH } from '@/lib/game/physics';
+import { BALL_PARENT_SIDE_Y, DEFAULT_PADDLE_WIDTH } from '@/lib/game/physics';
 import { beginCountdown } from '@/lib/game/rooms';
 import { shouldResetRoomToWaitingReady } from '@/lib/game/stallGuards';
 import { getCurrentUserId } from '@/utils/auth';
@@ -25,7 +25,7 @@ function randomJoinCode(): string {
 }
 
 function defaultBall(now: string) {
-  return { x: 0.5, y: 0.5, vx: 0, vy: 0, updatedBy: 'parent', updatedAt: now };
+  return { x: 0.5, y: BALL_PARENT_SIDE_Y, vx: 0, vy: 0, updatedBy: 'parent', updatedAt: now };
 }
 
 function isReusableLiveRoom(room: {
@@ -129,7 +129,11 @@ export async function createGameRoomLocal(input: GameOnboardingContext = {}) {
   return { roomId, joinCode, winScore: GAME_WIN_SCORE };
 }
 
-export async function joinGameRoomLocal(roomId: string, joinCode: string) {
+export async function joinGameRoomLocal(
+  roomId: string,
+  joinCode: string,
+  options?: { allowSameAccount?: boolean }
+) {
   const uid = await getCurrentUserId({ allowAnonymous: true });
   if (!uid) throw new Error('Must be signed in');
 
@@ -147,7 +151,7 @@ export async function joinGameRoomLocal(roomId: string, joinCode: string) {
   };
   const normalized = joinCode.trim().toUpperCase();
   if (room.joinCode !== normalized) throw new Error('Invalid join code');
-  if (room.parentId === uid) {
+  if (room.parentId === uid && !options?.allowSameAccount) {
     throw new Error('Parent cannot join as child in the same account');
   }
   if (room.childUid && room.childUid !== uid) {

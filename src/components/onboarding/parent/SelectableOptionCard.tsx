@@ -27,6 +27,12 @@ type SelectableOptionCardProps = {
   indicator?: 'radio' | 'tick';
   /** Centered mint ellipse for compact 2-col cards */
   compactGlow?: boolean;
+  /** CSS vertical padding (clamp). Overrides `paddingY` when set. */
+  paddingYCss?: string;
+  /** Floor for the card hit target. */
+  minHeightPx?: number;
+  /** Fade and scale the radio dot instead of mounting it on select. */
+  animateRadio?: boolean;
   children: ReactNode;
 };
 
@@ -47,6 +53,9 @@ export function SelectableOptionCard({
   showSelectedGlow = true,
   indicator = 'radio',
   compactGlow = false,
+  paddingYCss,
+  minHeightPx,
+  animateRadio = false,
   children,
 }: SelectableOptionCardProps) {
   const glow = ONBOARDING_SELECTABLE_OPTION.selectedGlow;
@@ -69,7 +78,8 @@ export function SelectableOptionCard({
       className={`relative flex w-full items-center justify-between overflow-hidden bg-white/5 transition ${outlineClass}`}
       style={{
         borderRadius,
-        padding: `${paddingY}px ${paddingX}px`,
+        padding: paddingYCss ? `${paddingYCss} ${paddingX}px` : `${paddingY}px ${paddingX}px`,
+        minHeight: minHeightPx,
       }}
     >
       {selected && showSelectedGlow ? (
@@ -102,7 +112,7 @@ export function SelectableOptionCard({
       {indicator === 'tick' ? (
         <SelectableOptionTick selected={selected} />
       ) : (
-        <SelectableOptionRadio selected={selected} />
+        <SelectableOptionRadio selected={selected} animate={animateRadio} />
       )}
 
       <div

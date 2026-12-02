@@ -2,6 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRedeemSnakeSession } from '@/hooks/useRedeemSnakeSession';
+import { TEMP_REDEEM_ASSETS } from '@/constants/temp-child-deal-redeem';
+import { formatGoalAmount } from '@/lib/challenge/v03ChallengeFirestore';
+import { markParentCashApproved, resetRedeemLobby } from '@/lib/game/snake/room';
 import { OnboardingMintGlow } from '@/components/onboarding/OnboardingMintGlow';
 import { OnboardingWaitingScreenShell } from '@/components/onboarding/OnboardingWaitingScreenShell';
 import { OnboardingWaitingCenterContent } from '@/components/onboarding/signup/OnboardingWaitingCenterContent';
@@ -33,10 +36,8 @@ import {
   FunnelStepRoot,
   FunnelStepSection,
 } from '@/components/ui/funnel-layout';
-import { TEMP_DEAL_CHILD_NAME } from '@/constants/temp-deal-setup-review';
 import {
   TEMP_DEAL_REDEEM_ASSETS,
-  TEMP_DEAL_REDEEM_GOAL_LABEL,
   TEMP_DEAL_REDEEM_HOURS_SAVED,
   TEMP_DEAL_REDEEM_SAVED_LABEL,
   TEMP_DEAL_REDEEM_STEPS,
@@ -47,11 +48,10 @@ import {
   V03_CHALLENGE_BUDGET,
   V03_CHALLENGE_HOURLY_RATE,
 } from '@/constants/v03-challenge';
-const CHILD = TEMP_DEAL_CHILD_NAME;
 const WAIT_HOLD_MS = 3200;
 const CELEBRATE_HOLD_MS = 2800;
 /** Invite backdrop score. The live match starts at 0. */
-const GAME_SCORE_START = 5;
+const GAME_SCORE_START = 0;
 const PROGRESS_RING_PX = 297.778;
 const DEAL_MOCKUP_PX = 412;
 const CTA_ARM_MS = 350;
@@ -129,7 +129,13 @@ function RedeemWaiting({
   );
 }
 
-function SavingsRing() {
+function SavingsRing({
+  childName,
+  goalAmount,
+}: {
+  childName: string;
+  goalAmount: number | null;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [s, setS] = useState(1);
 
@@ -173,7 +179,7 @@ function SavingsRing() {
       />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[clamp(8px,1.5dvh,14px)] text-center">
         <p className="font-simpler text-[clamp(14px,2.6dvh,20px)] font-normal leading-[1.2] tracking-[-0.4px] text-[#00FFB3]">
-          {`${CHILD} חסך עד עכשיו`}
+          {`${childName} חסך עד עכשיו`}
         </p>
         <div className="flex flex-col items-center">
           <p className="font-simpler font-extrabold leading-[1.1] tracking-[-1px] text-white">
@@ -181,7 +187,7 @@ function SavingsRing() {
             <span className="text-[clamp(32px,7dvh,50px)]">{TEMP_DEAL_REDEEM_SAVED_LABEL}</span>
           </p>
           <p className="font-simpler text-[clamp(14px,2.6dvh,20px)] font-normal leading-[1.28] tracking-[-0.4px] text-[#97ABB1]">
-            {`מתוך ₪${TEMP_DEAL_REDEEM_GOAL_LABEL}`}
+            {`מתוך ₪${formatGoalAmount(goalAmount ?? 200)}`}
           </p>
         </div>
       </div>
@@ -231,20 +237,45 @@ function SnakePreview() {
 
 /**
  * Temp deal-redeem funnel for UX review.
- * Route: `/temp/deal-redeem` — Figma 76702→76730, then 76729→76694→76693→76695→76696→76697.
+ * Parent close-deal. Route: `/deal-redeem`. Figma 76702→76730, then 76729→76694→76693→76695→76696→76697.
  * `?cash=1` skips the PlayStation savings screen. «לעריכת הדיל» opens מחשבון ג׳ויסטי.
  */
 export function TempDealRedeemFunnel({
   startAtGame = false,
+  startAtInvite = false,
+  skipGame = false,
   onApprove,
+  onDismiss,
   parentId = null,
+  childName = '',
+  savingsGoal = '',
+  savingsGoalAmount = null,
 }: {
   startAtGame?: boolean;
+  /** Preview close: invite, then wait, then the snake. */
+  startAtInvite?: boolean;
+  /** `skipGame=1`: יאללה, אני מוכן opens the screens after the game. */
+  skipGame?: boolean;
   onApprove?: () => void | Promise<void>;
+  /** Leave the running-deal screen back to the dashboard that opened it. */
+  onDismiss?: () => void;
   /** Signed-in parent. The snake room is this uid in Realtime Database. */
   parentId?: string | null;
+  /** The child on this deal. The game must not invent a different name. */
+  childName?: string;
+  /** First savings goal saved in /ops. Empty means no goal yet. */
+  savingsGoal?: string;
+  /** Evaluated cost of the first goal saved in /ops. */
+  savingsGoalAmount?: number | null;
 }) {
-  const [step, setStep] = useState(() => (startAtGame ? stepIndex('game') : 0));
+  const CHILD = childName.trim() || 'הילד';
+  const storedGoal = savingsGoal.trim();
+  const savingsHeadline = storedGoal
+    ? `${CHILD} בחר לחסוך את דמי הכיס לטובת ${storedGoal}!`
+    : `${CHILD} בחר לחסוך את דמי הכיס!`;
+  const [step, setStep] = useState(() =>
+    startAtGame ? stepIndex('game') : startAtInvite ? stepIndex('snake-invite') : 0
+  );
   const [exitStep, setExitStep] = useState<number | null>(null);
   const [navKind, setNavKind] = useState<'enter' | 'dissolve' | 'back'>('enter');
   const [ctaLive, setCtaLive] = useState(false);
@@ -267,6 +298,11 @@ export function TempDealRedeemFunnel({
   const id = TEMP_DEAL_REDEEM_STEPS[step]?.id;
   stepRef.current = step;
   const snake = useRedeemSnakeSession('parent', id === 'wait-ready' || id === 'game', parentId);
+
+  useEffect(() => {
+    if (!parentId) return;
+    void resetRedeemLobby(parentId).catch(() => {});
+  }, [parentId]);
   const liveMatch = snake.room?.match ?? null;
   const liveTurn = liveMatch?.turn ?? 'child';
   const countingDown = snake.room?.status === 'countdown';
@@ -328,17 +364,32 @@ export function TempDealRedeemFunnel({
   };
 
   const afterPayoutWait = () => {
+    const choice = snake.room?.childPayout;
+    if (choice === 'cash') {
+      setIsCashPath(true);
+      goId('cash-confirm', 'dissolve');
+      return;
+    }
+    if (choice === 'save') {
+      setIsCashPath(false);
+      goId('savings', 'dissolve');
+      return;
+    }
     goId(isCashPath ? 'cash-confirm' : 'savings', 'dissolve');
   };
 
   const afterSavings = () => {
-    goId('cash-confirm', 'enter');
+    goId('deal-running', 'enter');
   };
 
   const afterCashConfirm = () => {
-    void Promise.resolve(onApprove?.()).finally(() => {
-      goId('celebrate-goal', 'enter');
-    });
+    const releaseChild = parentId ? markParentCashApproved(parentId) : Promise.resolve();
+    void releaseChild
+      .catch(() => {})
+      .then(() => onApprove?.())
+      .finally(() => {
+        goId('deal-running', 'enter');
+      });
   };
 
   const enterGame = () => {
@@ -347,13 +398,7 @@ export function TempDealRedeemFunnel({
 
   /** Auto-advance waiting / celebrate holds. The snake wait stays until the child joins. */
   useEffect(() => {
-    const autoIds: TempDealRedeemStepId[] = [
-      'wait-enter',
-      'wait-discover',
-      'wait-payout',
-      'celebrate-goal',
-      'celebrate-hours',
-    ];
+    const autoIds: TempDealRedeemStepId[] = ['celebrate-goal', 'celebrate-hours'];
     if (!id || !autoIds.includes(id)) return undefined;
 
     const hold =
@@ -364,18 +409,6 @@ export function TempDealRedeemFunnel({
           : motionMs(WAIT_HOLD_MS, 700);
 
     const t = window.setTimeout(() => {
-      if (id === 'wait-enter') {
-        goId('snake-invite', 'dissolve');
-        return;
-      }
-      if (id === 'wait-discover') {
-        goId('wait-payout', 'dissolve');
-        return;
-      }
-      if (id === 'wait-payout') {
-        afterPayoutWait();
-        return;
-      }
       if (id === 'celebrate-goal') {
         goId('celebrate-hours', 'enter');
         return;
@@ -389,11 +422,42 @@ export function TempDealRedeemFunnel({
   }, [step, id, isCashPath]);
 
   useEffect(() => {
+    if (id !== 'wait-enter') return;
+    if (!snake.room?.childArrived) return;
+    goId('snake-invite', 'dissolve');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, snake.room?.childArrived]);
+
+  useEffect(() => {
     if (id !== 'wait-ready') return;
     if (snake.room?.status !== 'playing' && snake.room?.status !== 'countdown') return;
     enterGame();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, snake.room?.status]);
+
+  useEffect(() => {
+    if (id !== 'wait-discover') return;
+    if (!snake.room?.childJarSeen) return;
+    goId('wait-payout', 'dissolve');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, snake.room?.childJarSeen]);
+
+  useEffect(() => {
+    if (id !== 'wait-payout') return;
+    if (snake.room?.childPayout !== 'cash' && snake.room?.childPayout !== 'save') return;
+    afterPayoutWait();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, snake.room?.childPayout]);
+
+  const seenChildPayout = useRef(snake.room?.childPayout ?? null);
+  useEffect(() => {
+    const next = snake.room?.childPayout ?? null;
+    const prev = seenChildPayout.current;
+    seenChildPayout.current = next;
+    if (prev !== 'save' || next != null) return;
+    if (id === 'savings') goId('wait-payout', 'back');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, snake.room?.childPayout]);
 
   useEffect(() => {
     if (id !== 'game' || snake.room?.status !== 'won') return undefined;
@@ -452,10 +516,7 @@ export function TempDealRedeemFunnel({
   const renderScreen = (screenId: TempDealRedeemStepId) => (
     <>
         {screenId === 'wait-enter' && (
-          <RedeemWaiting
-            headline={`מחכים ש${CHILD} יכנס`}
-            onContinue={() => goId('snake-invite', 'dissolve')}
-          />
+          <RedeemWaiting locked headline={`מחכים ש${CHILD} יכנס`} />
         )}
 
         {/* Snake invite — Figma 15282:76703 */}
@@ -471,7 +532,9 @@ export function TempDealRedeemFunnel({
                   <button
                     type="button"
                     className={BALL_GAME_SLIDER_CTA_CLASS}
-                    onClick={() => goId('wait-ready', 'enter')}
+                    onClick={() =>
+                      goId(skipGame ? 'wait-discover' : 'wait-ready', 'enter')
+                    }
                   >
                     יאללה, אני מוכן!
                   </button>
@@ -521,32 +584,27 @@ export function TempDealRedeemFunnel({
               <RedeemGameDPad dimmed={controlTurn !== 'parent'} onDir={snake.sendDir} />
             </div>
             {countingDown && snake.room?.countdownAt ? (
-              <BallGameCountdownOverlay countdownAt={snake.room.countdownAt} />
+              <BallGameCountdownOverlay countdownAt={snake.room.countdownAt} blur />
             ) : null}
-            {liveMatch?.phase === 'crashed' &&
-            (liveMatch.crash === 'wall' || liveMatch.crash === 'other' || liveMatch.crash === 'self') ? (
+            {snake.room?.status === 'crashed' &&
+            (liveMatch?.crash === 'wall' || liveMatch?.crash === 'other' || liveMatch?.crash === 'self') ? (
               <BallGameFailureOverlay
                 onRetry={snake.requestRestart}
                 blur
                 kicker="לא הצלחתם הפעם"
                 lines={['לא נורא,', 'ממשיכים', 'לתור הבא :)']}
+                actionLabel={`עכשיו תורו של ${(liveMatch?.crashedRole ?? liveTurn) === 'child' ? 'אבא' : CHILD}`}
               />
             ) : null}
           </section>
         )}
 
         {screenId === 'wait-discover' && (
-          <RedeemWaiting
-            headline={`מחכים ש${CHILD} יגלה כמה דמי כיס חסך`}
-            onContinue={() => goId('wait-payout', 'dissolve')}
-          />
+          <RedeemWaiting locked headline={`מחכים ש${CHILD} יגלה כמה דמי כיס חסך`} />
         )}
 
         {screenId === 'wait-payout' && (
-          <RedeemWaiting
-            headline={`מחכים ש${CHILD} יבחר איך הוא רוצה לקבל דמי הכיס`}
-            onContinue={afterPayoutWait}
-          />
+          <RedeemWaiting locked headline={`מחכים ש${CHILD} יבחר איך הוא רוצה לקבל דמי הכיס`} />
         )}
 
         {screenId === 'savings' && (
@@ -564,7 +622,7 @@ export function TempDealRedeemFunnel({
                 <div className="flex w-full flex-col items-center gap-[clamp(8px,1.5dvh,11px)] text-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={TEMP_DEAL_REDEEM_ASSETS.doriPlaystation}
+                    src={TEMP_REDEEM_ASSETS.doriSavings}
                     alt=""
                     width={174}
                     height={174}
@@ -572,12 +630,12 @@ export function TempDealRedeemFunnel({
                     draggable={false}
                   />
                   <h1 className="w-full font-simpler text-[clamp(22px,4dvh,30px)] font-extrabold leading-[1.1] tracking-[-0.9px] text-white [text-shadow:0_0_20px_rgba(255,255,255,0.5)]">
-                    {`${CHILD} בחר לחסוך את דמי הכיס לטובת בחירת מטרה!`}
+                    {savingsHeadline}
                   </h1>
                 </div>
               </FunnelStepSection>
               <FunnelStepMain className="items-center justify-center overflow-hidden">
-                <SavingsRing />
+                <SavingsRing childName={CHILD} goalAmount={savingsGoalAmount} />
               </FunnelStepMain>
               <FunnelStepFooter variant="secondary" onClick={afterSavings}>
                 המשך
@@ -707,7 +765,11 @@ export function TempDealRedeemFunnel({
                   <button
                     type="button"
                     aria-label="סגירה"
-                    onClick={() => goId(isCashPath ? 'cash-confirm' : 'savings', 'back')}
+                    onClick={() =>
+                      onDismiss
+                        ? onDismiss()
+                        : goId(isCashPath ? 'cash-confirm' : 'savings', 'back')
+                    }
                     className="absolute left-0 top-0 z-10 flex items-center rounded-full bg-[rgba(206,206,206,0.3)] p-1.5 backdrop-blur-[10px] after:absolute after:-inset-[4px] after:content-['']"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -784,7 +846,7 @@ export function TempDealRedeemFunnel({
                   </div>
                 </div>
               </FunnelStepMain>
-              <FunnelStepFooter variant="secondary" overlay blur ctaHref="/">
+              <FunnelStepFooter variant="secondary" overlay blur ctaHref="/dashboard">
                 מעבר לדף הבית
               </FunnelStepFooter>
             </FunnelStepForeground>

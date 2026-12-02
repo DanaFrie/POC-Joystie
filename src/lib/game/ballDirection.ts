@@ -6,9 +6,10 @@ import type { GamePlayerRole } from '@/types/game';
  * (`PADDLE_SPEED_BOOST` in physics) so later rallies are faster.
  * Nothing damps the ball between hits.
  */
-/** Court-heights per second. */
+/** Court-heights per second. Snake speed multiplies this and stays here. */
 export const BALL_SERVE_SPEED = 0.54;
-export const BALL_START_VY = BALL_SERVE_SPEED;
+/** Opening ball speed only — 10% slower than BALL_SERVE_SPEED. */
+export const BALL_START_VY = BALL_SERVE_SPEED * 0.9;
 /** Serve angle scale — small so the ball crosses the court instead of sliding on a side wall. */
 export const BALL_START_VX = 0.32;
 

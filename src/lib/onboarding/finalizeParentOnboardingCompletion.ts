@@ -1,10 +1,6 @@
 import { createChild, getChildrenByParent, updateChild } from '@/lib/api/children';
 import { updateUser, getUser } from '@/lib/api/users';
 import { getLatestBondingInviteForParent } from '@/lib/api/bondingInvites';
-import {
-  DEFAULT_ONBOARDING_SCREEN_TIME_HOURS,
-  getOnboardingChildrenScreenTime,
-} from '@/lib/onboarding/childrenScreenTime';
 import { getOnboardingChildrenDetails } from '@/lib/onboarding/childrenDetails';
 import {
   getOnboardingFirstChildIndex,
@@ -12,6 +8,7 @@ import {
 } from '@/lib/onboarding/pickFirstChild';
 import type { FirestoreChild, UserKidAgeScreenTime } from '@/types/firestore';
 import { getCurrentUserId as getCurrentUserIdAsync } from '@/utils/auth';
+import { childPersistForOnboardingFlag } from '@/lib/onboarding/onboardingChildPersist';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('FinalizeOnboardingCompletion');
@@ -27,12 +24,10 @@ function resolveSelectedChildDraft(kidsAges: UserKidAgeScreenTime[] | undefined)
   name: string;
   age: string;
   gender: 'boy' | 'girl';
-  baselineDailyMinutes: number;
 } {
   const index = getOnboardingFirstChildIndex() ?? 0;
   const kidAge = kidsAges?.[index] ?? kidsAges?.[0];
   const drafts = getOnboardingChildrenDetails();
-  const times = getOnboardingChildrenScreenTime();
   const pick = getSignupPickChildOptions()[index];
   const draft = drafts?.[index];
 
@@ -58,21 +53,10 @@ function resolveSelectedChildDraft(kidsAges: UserKidAgeScreenTime[] | undefined)
         ? String(draft.age)
         : '';
 
-  const hours =
-    (typeof kidAge === 'object' &&
-    kidAge &&
-    typeof kidAge.dailyScreenTimeHours === 'number'
-      ? kidAge.dailyScreenTimeHours
-      : undefined) ??
-    times?.[index]?.hours ??
-    pick?.hours ??
-    DEFAULT_ONBOARDING_SCREEN_TIME_HOURS;
-
   return {
     name: name.trim() || 'ילד/ה',
     age,
     gender,
-    baselineDailyMinutes: Math.round(Number(hours) * 60),
   };
 }
 
@@ -113,6 +97,10 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
     return { childId: user.primaryChildId };
   }
   const selected = resolveSelectedChildDraft(user?.kidsAges);
+  const onboarding = user?.onboarding === true;
+  const storedDevice = user?.kidsAges?.find((kid) => kid.deviceType)?.deviceType;
+  const { deviceType: sessionDevice } = childPersistForOnboardingFlag(onboarding);
+  const deviceType = sessionDevice ?? storedDevice;
 
   const existing = await getChildrenByParent(parentId);
   let child: FirestoreChild | null =
@@ -129,7 +117,8 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
       name: selected.name,
       age: selected.age,
       gender: selected.gender,
-      baselineDailyMinutes: selected.baselineDailyMinutes,
+      ...(onboarding === false && deviceType ? { deviceType } : {}),
+      ...(onboarding === true && deviceType ? { deviceType } : {}),
     });
     child = {
       id: childId,
@@ -137,7 +126,7 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
       name: selected.name,
       age: selected.age,
       gender: selected.gender,
-      baselineDailyMinutes: selected.baselineDailyMinutes,
+      ...(deviceType ? { deviceType } : {}),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -147,7 +136,8 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
       name: selected.name || child.name,
       age: selected.age || child.age,
       gender: selected.gender || child.gender,
-      baselineDailyMinutes: selected.baselineDailyMinutes || child.baselineDailyMinutes,
+      ...(onboarding === false && deviceType ? { deviceType } : {}),
+      ...(onboarding === true && deviceType && !child.deviceType ? { deviceType } : {}),
     };
 
     await updateChild(child.id, patch, parentId);
@@ -191,7 +181,11 @@ async function runFinalizeParentOnboarding(parentId: string): Promise<{
   const keepPaid =
     existingStatus === 'trialing' ||
     existingStatus === 'active' ||
-    existingStatus === 'checkout_pending';
+    existingStatus === 'past_due' ||
+    existingStatus === 'promoted' ||
+    existingStatus === 'checkout_pending' ||
+    existingStatus === 'canceled' ||
+    existingStatus === 'expired';
 
   await updateUser(parentId, {
     onboarding: true,

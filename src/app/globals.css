@@ -345,14 +345,16 @@ body.layout-root:has(.v03-landing-root) > div.relative {
 html.layout-root:has(.v03-about-root) {
   background-color: #ffffff !important;
   background-image: none !important;
-  overflow-x: clip !important;
+  /* visible, not clip/hidden: those compute to hidden and block a sideways swipe of the team cards */
+  overflow-x: visible !important;
   overflow-y: auto !important;
 }
 
 body.layout-root:has(.v03-about-root) {
   background-color: #ffffff !important;
   background-image: none !important;
-  overflow: clip !important;
+  /* visible, not clip: clip on this ancestor blocks a sideways finger swipe of the team row */
+  overflow: visible !important;
   overscroll-behavior-y: none;
 }
 
@@ -379,7 +381,7 @@ body.layout-root:has(.v03-knowledge-article-root) {
   max-width: 100%;
   min-width: 100%;
   box-sizing: border-box;
-  overflow: clip;
+  overflow: visible;
   background-color: #ffffff;
 }
 
@@ -830,8 +832,8 @@ html.marketing-locale-exit .v03-knowledge-article-root > *:not([data-marketing-o
   }
 }
 
-/* Landing uses its own html overflow rules above; other routes clip X here */
-html.layout-root:not(:has(.v03-landing-root)) {
+/* Landing and about set their own html overflow; other routes clip X here */
+html.layout-root:not(:has(.v03-landing-root)):not(:has(.v03-about-root)) {
   overflow-x: hidden;
 }
 

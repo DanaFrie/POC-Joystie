@@ -23,6 +23,7 @@ import { hasV03KidsAgesReady, ONBOARDING_RESUME_KIND_KEY } from '@/lib/auth/user
 import type { UserKidAgeScreenTime } from '@/types/firestore';
 import { createSession } from '@/utils/session';
 import { trackMetaSignupSuccess } from '@/utils/meta-pixel';
+import { childPersistForOnboardingFlag } from '@/lib/onboarding/onboardingChildPersist';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('OnboardingSignupPersist');
@@ -74,18 +75,26 @@ export function getOnboardingChildIds(): string[] {
 
 function buildKidsAgesFromFunnel(
   children: OnboardingChildDraft[],
-  screenTimes: OnboardingChildScreenTime[]
+  onboarding: boolean
 ): UserKidAgeScreenTime[] {
+  const { deviceType } = childPersistForOnboardingFlag(onboarding);
   return children
     .map((child, index) => ({ child, index }))
     .filter(({ child }) => isHebrewChildName(child.name))
-    .map(({ child, index }) => ({
-      name: child.name.trim(),
-      age: String(child.age),
-      gender: child.gender,
-      dailyScreenTimeHours:
-        screenTimes[index]?.hours ?? DEFAULT_ONBOARDING_SCREEN_TIME_HOURS,
-    }));
+    .map(({ child }) => {
+      const row: UserKidAgeScreenTime = {
+        name: child.name.trim(),
+        age: String(child.age),
+        gender: child.gender,
+      };
+      if (onboarding === false && deviceType) {
+        row.deviceType = deviceType;
+      }
+      if (onboarding === true && deviceType) {
+        row.deviceType = deviceType;
+      }
+      return row;
+    });
 }
 
 /** Keep funnel child data in session/local storage only — no Firestore children yet. */
@@ -141,7 +150,7 @@ function readOnboardingPayload(options: {
 
   const role = getOnboardingParentRole();
   const gender = role ? parentRoleToGender(role) : ('female' as const);
-  const kidsAges = buildKidsAgesFromFunnel(children, screenTimes);
+  const kidsAges = buildKidsAgesFromFunnel(children, false);
 
   const fromSplit = splitDisplayName(options.displayName?.trim() ?? '');
   const firstName = options.firstName?.trim() || fromSplit.firstName;
@@ -261,7 +270,9 @@ export async function syncFunnelKidsAgesToUser(
   if (!screenTimes?.length) {
     screenTimes = createScreenTimesFromChildren(children);
   }
-  const kidsAges = buildKidsAgesFromFunnel(children, screenTimes ?? []);
+  const user = await getUser(uid, true);
+  const onboarding = user?.onboarding === true;
+  const kidsAges = buildKidsAgesFromFunnel(children, onboarding);
   if (!kidsAges.length) return null;
 
   saveFunnelChildrenToSession(children, screenTimes ?? []);
@@ -271,7 +282,6 @@ export async function syncFunnelKidsAgesToUser(
     const { getChildrenByParent, updateChild } = await import('@/lib/api/children');
     const childDocs = await getChildrenByParent(uid);
     if (childDocs.length) {
-      const user = await getUser(uid, true);
       const ordered = [...childDocs];
       if (user?.primaryChildId) {
         ordered.sort((a, b) => {
@@ -283,14 +293,16 @@ export async function syncFunnelKidsAgesToUser(
       const limit = Math.min(ordered.length, kidsAges.length);
       for (let i = 0; i < limit; i++) {
         const kid = kidsAges[i];
+        const deviceType = kid.deviceType;
         await updateChild(
           ordered[i].id,
           {
             name: kid.name?.trim() || ordered[i].name,
             age: String(kid.age ?? ordered[i].age ?? ''),
             gender: kid.gender === 'girl' ? 'girl' : 'boy',
-            ...(typeof kid.dailyScreenTimeHours === 'number'
-              ? { baselineDailyMinutes: Math.round(kid.dailyScreenTimeHours * 60) }
+            ...(onboarding === false && deviceType ? { deviceType } : {}),
+            ...(onboarding === true && deviceType && !ordered[i].deviceType
+              ? { deviceType }
               : {}),
           },
           uid
