@@ -236,6 +236,8 @@ function addDays(date: Date, days: number): Date {
 export async function persistParentRedeemApproval(parentId: string): Promise<void> {
   const deal = await getActiveChallenge(parentId, false);
   if (!deal?.startDate) return;
+  // TODO(bugbot): do not default missing pendingRedeemChoice to 'cash' — refuse until
+  // Firestore has 'earn' | 'cash' (child may still be writing choice after RTDB payout).
   const choice = deal.pendingRedeemChoice === 'earn' ? 'earn' : 'cash';
   // An operator week names its Sunday. Those minutes stay on that Sunday.
   // Older uploads have no Sunday, so they keep the previous two-week loop.
@@ -273,6 +275,8 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
     added += amount;
     settled += 1;
   }
+  // TODO(bugbot): settled === 0 still resolves as success — throw so redeem UI does not
+  // advance to deal-running when no week was settled / no balance update ran.
   if (settled === 0) return;
   const fresh = await getChallenge(deal.id, false);
   const childId = fresh?.childId || deal.childId;

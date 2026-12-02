@@ -164,9 +164,13 @@ export function useParentChildProgress({
       if (disposed) return;
       const merged = mergeProgress(firestoreProgress, rtdbProgress);
       setInviteWaitingVariant(
-        inviteWaitingVariantFromProgress(
-          Boolean(merged && isLinkOpenedForSession(merged, sessionStartedAtRef.current))
-        )
+        inviteWaitingVariantFromProgress({
+          linkOpened: Boolean(
+            merged && isLinkOpenedForSession(merged, sessionStartedAtRef.current)
+          ),
+          eggComplete: Boolean(merged?.eggComplete),
+          doriRevealed: Boolean(merged?.doriRevealed),
+        })
       );
       applyProgress(
         merged,

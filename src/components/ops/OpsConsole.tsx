@@ -392,7 +392,7 @@ function FamilyDetail({
       <section className="rounded-3xl bg-white p-4 shadow-v03-button">
         <h3 className="text-base font-medium">זמן מסך</h3>
         <p className="mt-1 text-sm">
-          שבוע נמדד מיום ראשון עד יום שישי. שבת היא יום המימוש, והחלון לא נסגר. המכשיר: {family.deviceLabel}.
+          שבוע נמדד מיום ראשון עד יום שישי. שבת הוא יום המימוש, והחלון לא נסגר. המכשיר: {family.deviceLabel}.
         </p>
         {family.openWeekCount > 1 ? (
           <p className="mt-2 text-sm">

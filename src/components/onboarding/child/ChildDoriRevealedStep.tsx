@@ -36,7 +36,7 @@ export function ChildDoriRevealedStep({
   return (
     <FunnelStepRoot
       fitViewport
-      aria-label="דורי מתעורר — שלוש משימות"
+      aria-label="דורי מתעורר - שלוש משימות"
       className="overflow-hidden bg-transparent"
     >
       <OnboardingMintGlow />

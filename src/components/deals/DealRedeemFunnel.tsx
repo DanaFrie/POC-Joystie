@@ -299,6 +299,8 @@ export function DealRedeemFunnel({
 
   useEffect(() => {
     if (!parentId) return;
+    // TODO(bugbot): resetRedeemLobby on every mount clears mid-close match/payout state —
+    // only reset when lobby / no live match so a parent refresh does not drop the child mid-flow.
     void resetRedeemLobby(parentId).catch(() => {});
   }, [parentId]);
   const liveMatch = snake.room?.match ?? null;

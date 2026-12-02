@@ -390,6 +390,8 @@ export function ChildDealRedeemFunnel({
     setJarPhase(2);
   };
   const publishPayout = (choice: 'cash' | 'save') => {
+    // TODO(bugbot): RTDB payout is written before Firestore pendingRedeemChoice — parent can
+    // settle savings as cash if approval runs before onPayoutChoice finishes. Prefer Firestore first.
     void Promise.resolve(parentId ? markChildPayout(parentId, choice) : undefined)
       .catch(() => {})
       .then(() => onPayoutChoice?.(choice));

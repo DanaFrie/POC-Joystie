@@ -7,6 +7,11 @@ export function parentInviteWaitingHeadline(
   childGender: 'boy' | 'girl' = 'boy'
 ): string {
   const isGirl = childGender === 'girl';
+  if (variant === 'doriReady') {
+    return isGirl
+      ? `מחכים ש${childName} תמשיך למשחק`
+      : `מחכים ש${childName} ימשיך למשחק`;
+  }
   if (variant === 'companionPick') {
     return isGirl
       ? `מחכים ש${childName} תעיר את דורי הדרקון`
@@ -20,11 +25,18 @@ export function parentInviteWaitingHeadline(
 export function parentInviteWaitingAriaLabel(
   variant: SignupChildInviteWaitingVariant
 ): string {
+  if (variant === 'doriReady') return 'ממתינים שהילד/ה ימשיך/תמשיך למשחק';
   return variant === 'companionPick'
     ? 'ממתינים שהילד/ה יעיר/תעיר את דורי הדרקון'
     : 'ממתינים לפתיחת הלינק';
 }
 
-export function inviteWaitingVariantFromProgress(linkOpened: boolean): SignupChildInviteWaitingVariant {
-  return linkOpened ? 'companionPick' : 'linkOpen';
+export function inviteWaitingVariantFromProgress(progress: {
+  linkOpened: boolean;
+  eggComplete?: boolean;
+  doriRevealed?: boolean;
+}): SignupChildInviteWaitingVariant {
+  if (progress.doriRevealed || progress.eggComplete) return 'doriReady';
+  if (progress.linkOpened) return 'companionPick';
+  return 'linkOpen';
 }

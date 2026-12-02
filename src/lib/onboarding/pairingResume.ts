@@ -200,7 +200,7 @@ export function childPathWithInvite(
   return `${path}?invite=${encodeURIComponent(id)}`;
 }
 
-/** Sync already started and has not finished. A parent refresh restarts it. */
+/** Sync already started and has not finished. Parent refresh should resume, not wipe. */
 export function pairingSyncInProgress(stage: PairingStage): boolean {
   return stage === 'child_funnel' || stage === 'game' || stage === 'post_game';
 }

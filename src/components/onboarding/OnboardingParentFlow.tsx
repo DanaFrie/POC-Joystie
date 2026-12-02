@@ -6,8 +6,8 @@ import { usePairingResume } from '@/hooks/usePairingResume';
 import { ONBOARDING_PARENT_GAME_WON_KEY } from '@/constants/onboarding-game';
 import {
   pairingSyncInProgress,
+  parentResumeAction,
   readPairingSnapshot,
-  restartOnboardingSync,
 } from '@/lib/onboarding/pairingResume';
 import { flushSync } from 'react-dom';
 import {
@@ -178,6 +178,7 @@ import {
   clearOAuthSignupWelcomePending,
   clearParentFlowSession,
   consumeFreshParentFlowStart,
+  isInviteWaitingTimedOut,
   markInviteWaitingTimedOut,
   markOAuthSignupWelcomePending,
   shouldShowOAuthSignupWelcome,
@@ -493,14 +494,27 @@ export function OnboardingParentFlow({
         if (!uid || cancelled) return;
         const snapshot = await readPairingSnapshot(uid);
         if (cancelled || !pairingSyncInProgress(snapshot.stage)) return;
-        await restartOnboardingSync(uid);
-        if (cancelled) return;
-        sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'childInviteShare');
-        sessionStorage.removeItem(ONBOARDING_PARENT_GAME_WON_KEY);
-        clearInviteWaitingTimedOut();
+        // Resume mid-pairing on refresh — do not wipe child milestones.
         setAccountCreated(true);
-        setWaitingSessionStartedAt(new Date().toISOString());
-        setStep('childInviteShare');
+        const storedStep =
+          typeof window !== 'undefined'
+            ? sessionStorage.getItem(FLOW_STEP_STORAGE_KEY)
+            : null;
+        const action = parentResumeAction(snapshot.stage, '/onboarding', storedStep, {
+          inviteWaitingTimedOut: isInviteWaitingTimedOut(),
+        });
+        if (cancelled) return;
+        if (action.type === 'route') {
+          router.replace(preview ? `${action.path}?preview=1` : action.path);
+          return;
+        }
+        if (action.type === 'step') {
+          sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, action.step);
+          if (action.step === 'parentPostGame') {
+            sessionStorage.setItem(ONBOARDING_PARENT_GAME_WON_KEY, '1');
+          }
+          setStep(action.step);
+        }
       } finally {
         if (!cancelled) setSyncReady(true);
       }
@@ -508,7 +522,7 @@ export function OnboardingParentFlow({
     return () => {
       cancelled = true;
     };
-  }, [preview, setStep]);
+  }, [preview, router, setStep]);
 
   const applyPairingResumeStep = useCallback(
     (next: 'childInviteWaiting' | 'parentPostGame') => {

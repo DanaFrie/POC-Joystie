@@ -167,6 +167,8 @@ export const createCardcomSubscriptionCheckout = functions.https.onCall(
       const existingStatus = String(
         (await getDb().collection('users').doc(uid).get()).data()?.subscription?.status || ''
       );
+      // TODO(bugbot): also block `checkout_pending` so a second hosted checkout cannot
+      // overwrite lowProfileId / returnValue while the first session may still charge.
       if (
         existingStatus === 'active' ||
         existingStatus === 'past_due' ||

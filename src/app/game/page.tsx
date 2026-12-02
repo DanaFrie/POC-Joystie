@@ -13,11 +13,13 @@ import { ensureAdminPreview } from '@/lib/auth/adminPreview';
 import { getBondingChildGender, getSelectedFirstChildGender, getSelectedFirstChildName } from '@/lib/onboarding/bondingInvite';
 import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import {
-  pairingSyncInProgress,
+  parentResumeAction,
   readPairingSnapshot,
-  restartOnboardingSync,
 } from '@/lib/onboarding/pairingResume';
-import { FLOW_STEP_STORAGE_KEY, clearInviteWaitingTimedOut } from '@/lib/onboarding/parentFlowSession';
+import {
+  FLOW_STEP_STORAGE_KEY,
+  isInviteWaitingTimedOut,
+} from '@/lib/onboarding/parentFlowSession';
 
 const ParentGamePostWinFlow = nextDynamic(
   () =>
@@ -128,15 +130,18 @@ function ParentGameInner() {
       if (!preview) {
         const snapshot = await readPairingSnapshot(uid);
         if (cancelled) return;
-        if (pairingSyncInProgress(snapshot.stage)) {
-          await restartOnboardingSync(uid);
-          if (cancelled) return;
-          sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, 'childInviteShare');
-          sessionStorage.removeItem(ONBOARDING_PARENT_GAME_WON_KEY);
-          clearInviteWaitingTimedOut();
+        const action = parentResumeAction(snapshot.stage, '/game', null, {
+          inviteWaitingTimedOut: isInviteWaitingTimedOut(),
+        });
+        if (action.type === 'step') {
+          sessionStorage.setItem(FLOW_STEP_STORAGE_KEY, action.step);
+          if (action.step === 'parentPostGame') {
+            sessionStorage.setItem(ONBOARDING_PARENT_GAME_WON_KEY, '1');
+          }
           router.replace('/onboarding');
           return;
         }
+        // stage === game → stay on /game; other "route" targets are not used from here.
       }
       setParentId(uid);
       setAuthChecked(true);

@@ -842,11 +842,14 @@ export function DealSetupReviewFunnel({
                       <span className="inline-flex items-center justify-center rounded-full bg-white/20 px-2 py-1.5 font-rubik text-[12px] font-bold leading-[1.1] tracking-[-0.36px] text-white">
                         {item.badge}
                       </span>
-                      <div className="flex w-full flex-col items-start justify-center gap-1">
-                        <h2 className="w-full text-right font-rubik text-[clamp(20px,3.3dvh,24px)] font-bold leading-[1.1] tracking-[-0.72px] text-white">
+                      <div
+                        className="flex w-full flex-col items-stretch justify-center gap-1 text-right"
+                        dir="rtl"
+                      >
+                        <h2 className="w-full font-rubik text-[clamp(20px,3.3dvh,24px)] font-bold leading-[1.1] tracking-[-0.72px] text-white">
                           {item.title}
                         </h2>
-                        <p className="w-full text-right font-rubik text-[clamp(14px,2.4dvh,18px)] font-normal leading-[1.25] tracking-[-0.36px] text-[#DCE4E6]">
+                        <p className="w-full font-rubik text-[clamp(14px,2.4dvh,18px)] font-normal leading-[1.25] tracking-[-0.36px] text-[#DCE4E6]">
                           {item.body}
                         </p>
                       </div>

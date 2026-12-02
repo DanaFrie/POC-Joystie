@@ -37,7 +37,11 @@ export const SIGNUP_CHILD_INVITE_QR_INNER_RADIUS_PX = 13.6;
 export const SIGNUP_CHILD_INVITE_QR_PAD_PX = 4;
 
 /** Child invite waiting — Screen 29 */
-export type SignupChildInviteWaitingVariant = 'linkOpen' | 'companionPick';
+export type SignupChildInviteWaitingVariant =
+  | 'linkOpen'
+  | 'companionPick'
+  /** Child already woke Dori - waiting for them to continue into the game. */
+  | 'doriReady';
 
 /** Each waiting variant (link / wake Dori) — then return to copy-invite. */
 export const SIGNUP_CHILD_INVITE_WAITING_STALL_MS = 3 * 60 * 1000;
