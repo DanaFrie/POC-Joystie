@@ -59,7 +59,8 @@ export async function handleHostedBillingWebhook(
 
   if (sub) {
     const userRef = db().collection('users').doc(sub.uid);
-    const existingStatus = String((await userRef.get()).data()?.subscription?.status || '');
+    const existingSub = asRecord((await userRef.get()).data()?.subscription);
+    const existingStatus = String(existingSub?.status || '');
     const keepCurrent =
       existingStatus === 'active' ||
       existingStatus === 'past_due' ||
@@ -79,6 +80,14 @@ export async function handleHostedBillingWebhook(
         },
         { merge: true }
       );
+      return 200;
+    }
+
+    // Idempotent: Cardcom retries must not reset the billing clock / session counters.
+    if (
+      existingSub?.lowProfileId === lowProfileId ||
+      existingSub?.returnValue === returnValue
+    ) {
       return 200;
     }
 

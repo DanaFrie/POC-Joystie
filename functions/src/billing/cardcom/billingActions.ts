@@ -129,6 +129,7 @@ export const buyPersonalSession = functions.https.onCall(CALLABLE, async (reques
     sessionsIncluded(plan, billingMonthIndex(sub.startedAt, new Date())) > 0;
 
   if (inCoaching && used < included) {
+    // TODO(bugbot): sessionsUsed read-then-write is racy under concurrent calls — use a transaction.
     const now = new Date().toISOString();
     await db()
       .collection('users')

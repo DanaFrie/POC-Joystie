@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRedeemSnakeSession } from '@/hooks/useRedeemSnakeSession';
-import { TEMP_REDEEM_ASSETS } from '@/constants/temp-child-deal-redeem';
+import { CHILD_DEAL_REDEEM_ASSETS } from '@/constants/child-deal-redeem';
 import { formatGoalAmount } from '@/lib/challenge/v03ChallengeFirestore';
 import { markParentCashApproved, resetRedeemLobby } from '@/lib/game/snake/room';
 import { OnboardingMintGlow } from '@/components/onboarding/OnboardingMintGlow';
@@ -14,20 +14,18 @@ import {
   BALL_GAME_SLIDER_CTA_CLASS,
   BallGameSliderCard,
 } from '@/components/onboarding/game/BallGameSliderCard';
-import { TempDealBadgeCard } from '@/components/temp/TempDealBadgeCard';
+import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
 import {
-  RedeemGameCourt,
-  RedeemGameDPad,
-} from '@/components/temp/RedeemGameCourt';
+  SnakeGameCourt,
+  SnakeGameDPad,
+} from '@/components/game/snake/SnakeGameCourt';
 import {
-  TempBudgetEditDrawer,
-  TempHourlyRateEditDrawer,
-  TempHoursEditDrawer,
-} from '@/components/temp/TempDealValueEditDrawers';
-import {
-  TempJoystieCalculatorDrawer,
-  type CalculatorSnapshot,
-} from '@/components/temp/TempJoystieCalculatorDrawer';
+  BudgetEditDrawer,
+  HourlyRateEditDrawer,
+  HoursEditDrawer,
+} from '@/components/deals/DealValueEditDrawers';
+import { JoystieCalculatorDrawer } from '@/components/deals/JoystieCalculatorDrawer';
+import { type CalculatorSnapshot } from '@/lib/challenge/joystieCalculator';
 import {
   FunnelStepBackground,
   FunnelStepFooter,
@@ -37,12 +35,12 @@ import {
   FunnelStepSection,
 } from '@/components/ui/funnel-layout';
 import {
-  TEMP_DEAL_REDEEM_ASSETS,
-  TEMP_DEAL_REDEEM_HOURS_SAVED,
-  TEMP_DEAL_REDEEM_SAVED_LABEL,
-  TEMP_DEAL_REDEEM_STEPS,
-  type TempDealRedeemStepId,
-} from '@/constants/temp-deal-redeem';
+  DEAL_REDEEM_ASSETS,
+  DEAL_REDEEM_HOURS_SAVED,
+  DEAL_REDEEM_SAVED_LABEL,
+  DEAL_REDEEM_STEPS,
+  type DealRedeemStepId,
+} from '@/constants/deal-redeem';
 import { getFunnelStackedFooterShellHeightPx } from '@/constants/funnel-vertical-layout';
 import {
   V03_CHALLENGE_BUDGET,
@@ -56,8 +54,8 @@ const PROGRESS_RING_PX = 297.778;
 const DEAL_MOCKUP_PX = 412;
 const CTA_ARM_MS = 350;
 
-function stepIndex(id: TempDealRedeemStepId) {
-  return TEMP_DEAL_REDEEM_STEPS.findIndex((s) => s.id === id);
+function stepIndex(id: DealRedeemStepId) {
+  return DEAL_REDEEM_STEPS.findIndex((s) => s.id === id);
 }
 
 function prefersReducedMotion() {
@@ -170,7 +168,7 @@ function SavingsRing({
       >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={TEMP_DEAL_REDEEM_ASSETS.progressRing}
+        src={DEAL_REDEEM_ASSETS.progressRing}
         alt=""
         width={PROGRESS_RING_PX}
         height={PROGRESS_RING_PX}
@@ -184,7 +182,7 @@ function SavingsRing({
         <div className="flex flex-col items-center">
           <p className="font-simpler font-extrabold leading-[1.1] tracking-[-1px] text-white">
             <span className="text-[clamp(16px,3dvh,24px)] font-normal leading-[1.2] tracking-[-0.72px]">₪</span>
-            <span className="text-[clamp(32px,7dvh,50px)]">{TEMP_DEAL_REDEEM_SAVED_LABEL}</span>
+            <span className="text-[clamp(32px,7dvh,50px)]">{DEAL_REDEEM_SAVED_LABEL}</span>
           </p>
           <p className="font-simpler text-[clamp(14px,2.6dvh,20px)] font-normal leading-[1.28] tracking-[-0.4px] text-[#97ABB1]">
             {`מתוך ₪${formatGoalAmount(goalAmount ?? 200)}`}
@@ -240,7 +238,7 @@ function SnakePreview() {
  * Parent close-deal. Route: `/deal-redeem`. Figma 76702→76730, then 76729→76694→76693→76695→76696→76697.
  * `?cash=1` skips the PlayStation savings screen. «לעריכת הדיל» opens מחשבון ג׳ויסטי.
  */
-export function TempDealRedeemFunnel({
+export function DealRedeemFunnel({
   startAtGame = false,
   startAtInvite = false,
   skipGame = false,
@@ -295,7 +293,7 @@ export function TempDealRedeemFunnel({
   const [budgetEditOpen, setBudgetEditOpen] = useState(false);
   const [rateEditOpen, setRateEditOpen] = useState(false);
 
-  const id = TEMP_DEAL_REDEEM_STEPS[step]?.id;
+  const id = DEAL_REDEEM_STEPS[step]?.id;
   stepRef.current = step;
   const snake = useRedeemSnakeSession('parent', id === 'wait-ready' || id === 'game', parentId);
 
@@ -348,7 +346,7 @@ export function TempDealRedeemFunnel({
   };
 
   const goTo = (next: number, kind: 'enter' | 'dissolve' | 'back' = 'enter') => {
-    const clamped = Math.max(0, Math.min(TEMP_DEAL_REDEEM_STEPS.length - 1, next));
+    const clamped = Math.max(0, Math.min(DEAL_REDEEM_STEPS.length - 1, next));
     const current = stepRef.current;
     setNavKind(kind);
     setCalculatorOpen(false);
@@ -358,7 +356,7 @@ export function TempDealRedeemFunnel({
     setStep(clamped);
   };
 
-  const goId = (stepId: TempDealRedeemStepId, kind: 'enter' | 'dissolve' | 'back' = 'enter') => {
+  const goId = (stepId: DealRedeemStepId, kind: 'enter' | 'dissolve' | 'back' = 'enter') => {
     const i = stepIndex(stepId);
     if (i >= 0) goTo(i, kind);
   };
@@ -379,10 +377,17 @@ export function TempDealRedeemFunnel({
   };
 
   const afterSavings = () => {
-    goId('deal-running', 'enter');
+    void Promise.resolve(onApprove?.())
+      .then(() => {
+        goId('deal-running', 'enter');
+      })
+      .catch(() => {
+        /* Settlement failed — stay on savings until the parent retries. */
+      });
   };
 
   const afterCashConfirm = () => {
+    // TODO(bugbot): cash approval errors are swallowed; surface/retry on failure instead of always advancing.
     const releaseChild = parentId ? markParentCashApproved(parentId) : Promise.resolve();
     void releaseChild
       .catch(() => {})
@@ -398,7 +403,7 @@ export function TempDealRedeemFunnel({
 
   /** Auto-advance waiting / celebrate holds. The snake wait stays until the child joins. */
   useEffect(() => {
-    const autoIds: TempDealRedeemStepId[] = ['celebrate-goal', 'celebrate-hours'];
+    const autoIds: DealRedeemStepId[] = ['celebrate-goal', 'celebrate-hours'];
     if (!id || !autoIds.includes(id)) return undefined;
 
     const hold =
@@ -513,7 +518,7 @@ export function TempDealRedeemFunnel({
   const exitMotionClass = 'm-screen-exit';
   const footerReservePx = getFunnelStackedFooterShellHeightPx();
 
-  const renderScreen = (screenId: TempDealRedeemStepId) => (
+  const renderScreen = (screenId: DealRedeemStepId) => (
     <>
         {screenId === 'wait-enter' && (
           <RedeemWaiting locked headline={`מחכים ש${CHILD} יכנס`} />
@@ -524,7 +529,7 @@ export function TempDealRedeemFunnel({
           <section className={`relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#092125]`}>
             <OnboardingMintGlow />
             <div className="pointer-events-none absolute inset-x-0 top-[clamp(24px,5dvh,42px)] bottom-[220px] z-0 flex justify-center px-4">
-              <RedeemGameCourt score={GAME_SCORE_START} gameTurn="parent" dimmed />
+              <SnakeGameCourt score={GAME_SCORE_START} gameTurn="parent" dimmed />
             </div>
             <div className="absolute inset-0 z-[2] flex flex-col items-center justify-center bg-black/20 backdrop-blur-[15px]">
               <BallGameSliderCard
@@ -567,7 +572,7 @@ export function TempDealRedeemFunnel({
           >
             <SoftGlow />
             <div className="relative z-[1] flex min-h-0 w-full flex-1 flex-col px-4 pt-[clamp(16px,4dvh,42px)]">
-              <RedeemGameCourt
+              <SnakeGameCourt
                 score={liveMatch?.score ?? 0}
                 gameTurn={liveTurn}
                 match={liveMatch}
@@ -581,7 +586,7 @@ export function TempDealRedeemFunnel({
                   {turnLine}
                 </p>
               </div>
-              <RedeemGameDPad dimmed={controlTurn !== 'parent'} onDir={snake.sendDir} />
+              <SnakeGameDPad dimmed={controlTurn !== 'parent'} onDir={snake.sendDir} />
             </div>
             {countingDown && snake.room?.countdownAt ? (
               <BallGameCountdownOverlay countdownAt={snake.room.countdownAt} blur />
@@ -613,7 +618,7 @@ export function TempDealRedeemFunnel({
               <OnboardingMintGlow />
             </FunnelStepBackground>
             <FunnelStepForeground
-              fillViewport
+              fitViewport
               distribution="between"
               padTopPx={44}
               padBottomPx={0}
@@ -622,7 +627,7 @@ export function TempDealRedeemFunnel({
                 <div className="flex w-full flex-col items-center gap-[clamp(8px,1.5dvh,11px)] text-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={TEMP_REDEEM_ASSETS.doriSavings}
+                    src={CHILD_DEAL_REDEEM_ASSETS.doriSavings}
                     alt=""
                     width={174}
                     height={174}
@@ -653,7 +658,7 @@ export function TempDealRedeemFunnel({
               <OnboardingMintGlow />
             </FunnelStepBackground>
             <FunnelStepForeground
-              fillViewport
+              fitViewport
               distribution="start"
               padTopPx={44}
               padBottomPx={0}
@@ -662,7 +667,7 @@ export function TempDealRedeemFunnel({
                 <div className="flex w-full flex-col items-center gap-5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={TEMP_DEAL_REDEEM_ASSETS.cashWallet}
+                    src={DEAL_REDEEM_ASSETS.cashWallet}
                     alt=""
                     width={147}
                     height={147}
@@ -677,7 +682,7 @@ export function TempDealRedeemFunnel({
                     <p className="shrink-0 whitespace-nowrap font-rubik font-extrabold leading-[1.28] text-white">
                       <span className="text-[21px] font-normal tracking-[-1.23px]">₪</span>
                       <span className="text-[40px] tracking-[-2.4px]">
-                        {TEMP_DEAL_REDEEM_SAVED_LABEL}
+                        {DEAL_REDEEM_SAVED_LABEL}
                       </span>
                     </p>
                     <div className="h-px min-w-0 flex-1 bg-white/30" />
@@ -730,7 +735,7 @@ export function TempDealRedeemFunnel({
               <div className="flex w-full max-w-[295px] flex-col items-center gap-8 text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={TEMP_DEAL_REDEEM_ASSETS.celebrateCheck}
+                  src={DEAL_REDEEM_ASSETS.celebrateCheck}
                   alt=""
                   width={121}
                   height={121}
@@ -742,7 +747,7 @@ export function TempDealRedeemFunnel({
                     מדהים!
                   </h1>
                   <p className="w-full font-rubik text-[24px] font-normal leading-[1.2] tracking-[-0.72px] text-white">
-                    {`${CHILD} חסך השבוע ${TEMP_DEAL_REDEEM_HOURS_SAVED} שעות זמן מסך, זה הישג אדיר!`}
+                    {`${CHILD} חסך השבוע ${DEAL_REDEEM_HOURS_SAVED} שעות זמן מסך, זה הישג אדיר!`}
                   </p>
                 </div>
               </div>
@@ -755,7 +760,7 @@ export function TempDealRedeemFunnel({
             className={`relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-gradient-to-b from-white to-[#e1e1e1] text-[#05161A]`}
           >
             <FunnelStepForeground
-              fillViewport
+              fitViewport
               distribution="start"
               padTopPx={20}
               padBottomPx={0}
@@ -774,7 +779,7 @@ export function TempDealRedeemFunnel({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={TEMP_DEAL_REDEEM_ASSETS.close}
+                      src={DEAL_REDEEM_ASSETS.close}
                       alt=""
                       width={24}
                       height={24}
@@ -783,7 +788,7 @@ export function TempDealRedeemFunnel({
                   </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={TEMP_DEAL_REDEEM_ASSETS.check}
+                    src={DEAL_REDEEM_ASSETS.check}
                     alt=""
                     width={49}
                     height={49}
@@ -818,7 +823,7 @@ export function TempDealRedeemFunnel({
                     </span>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={TEMP_DEAL_REDEEM_ASSETS.edit}
+                      src={DEAL_REDEEM_ASSETS.edit}
                       alt=""
                       width={20}
                       height={20}
@@ -834,14 +839,14 @@ export function TempDealRedeemFunnel({
                       } as CSSProperties
                     }
                   >
-                    <TempDealBadgeCard
+                    <DealBadgeCard
                       childName={CHILD}
                       weeklyBudget={weeklyBudget}
                       targetHours={targetHours}
                       hourlyRate={hourlyRate}
-                      jarSrc={TEMP_DEAL_REDEEM_ASSETS.dealJar}
-                      doriSrc={TEMP_DEAL_REDEEM_ASSETS.dealDori}
-                      timerSrc={TEMP_DEAL_REDEEM_ASSETS.dealTimer}
+                      jarSrc={DEAL_REDEEM_ASSETS.dealJar}
+                      doriSrc={DEAL_REDEEM_ASSETS.dealDori}
+                      timerSrc={DEAL_REDEEM_ASSETS.dealTimer}
                     />
                   </div>
                 </div>
@@ -855,12 +860,12 @@ export function TempDealRedeemFunnel({
     </>
   );
 
-  const exitId = exitStep === null ? null : TEMP_DEAL_REDEEM_STEPS[exitStep]?.id;
+  const exitId = exitStep === null ? null : DEAL_REDEEM_STEPS[exitStep]?.id;
 
   return (
-    <FunnelStepRoot fillViewport className="h-full bg-[#092125]" aria-label="סגירת דיל - הורה">
+    <FunnelStepRoot fitViewport className="h-full bg-[#092125]" aria-label="סגירת דיל - הורה">
       <div
-        className="temp-deal-redeem-review relative flex h-full min-h-0 w-full flex-col bg-[#092125] text-white"
+        className="deal-redeem-review relative flex h-full min-h-0 w-full flex-col bg-[#092125] text-white"
         dir="rtl"
         lang="he"
       >
@@ -885,7 +890,7 @@ export function TempDealRedeemFunnel({
           </div>
         </div>
 
-        <TempJoystieCalculatorDrawer
+        <JoystieCalculatorDrawer
           open={calculatorOpen}
           sheetOpen={calculatorOpen && !calcSheetCovered}
           scrimClosable={!calcSheetCovered}
@@ -924,7 +929,7 @@ export function TempDealRedeemFunnel({
             setExampleHours(snapshot.averageHours);
           }}
         />
-        <TempHoursEditDrawer
+        <HoursEditDrawer
           open={hoursEditOpen}
           title={hoursEditMode === 'target' ? 'יעד זמן מסך' : 'ממוצע זמן מסך יומי בפועל'}
           value={hoursEditMode === 'target' ? targetHours : exampleHours}
@@ -947,7 +952,7 @@ export function TempDealRedeemFunnel({
             openCalculator(baseline);
           }}
         />
-        <TempBudgetEditDrawer
+        <BudgetEditDrawer
           open={budgetEditOpen}
           value={weeklyBudget}
           min={V03_CHALLENGE_BUDGET.min}
@@ -969,7 +974,7 @@ export function TempDealRedeemFunnel({
             openCalculator(baseline);
           }}
         />
-        <TempHourlyRateEditDrawer
+        <HourlyRateEditDrawer
           open={rateEditOpen}
           value={hourlyRate}
           min={V03_CHALLENGE_HOURLY_RATE.min}

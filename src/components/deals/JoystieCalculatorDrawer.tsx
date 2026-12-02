@@ -1,66 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { TempDealDrawerScreen } from '@/components/temp/TempDealDrawerScreen';
-import { roundMoney } from '@/lib/challenge/v03ChallengeMath';
+import { DealDrawerScreen } from '@/components/deals/DealDrawerScreen';
+import {
+  joystieCalculatorWeek,
+  type CalculatorSnapshot,
+} from '@/lib/challenge/joystieCalculator';
 import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
 
-/** Figma weekly example pattern (avg 2.5h) — scaled to the current average. */
-const WEEK_PATTERN_HOURS = [2.5, 2, 1.5, 3.5, 3, 2.5, 2.5] as const;
-const WEEK_PATTERN_AVG = 2.5;
+export type { CalculatorSnapshot, CalculatorWeekRow } from '@/lib/challenge/joystieCalculator';
+export { joystieCalculatorWeek } from '@/lib/challenge/joystieCalculator';
 
-const DAY_LABELS = [
-  'יום א׳',
-  'יום ב׳',
-  'יום ג׳',
-  'יום ד׳',
-  'יום ה׳',
-  'יום ו׳',
-  'שבת',
-] as const;
-
-export type CalculatorSnapshot = {
-  targetHours: number;
-  weeklyBudget: number;
-  hourlyRate: number;
-  averageHours: number;
-};
-
-export type CalculatorWeekRow = {
-  day: (typeof DAY_LABELS)[number];
-  hours: number;
-  burn: number;
-  remaining: number;
-};
-
-/** Same week the calculator table uses — setup copy must read this remaining. */
-export function joystieCalculatorWeek(input: CalculatorSnapshot): {
-  rows: CalculatorWeekRow[];
-  finalRemaining: number;
-} {
-  const scale = input.averageHours > 0 ? input.averageHours / WEEK_PATTERN_AVG : 1;
-  const dayHours = WEEK_PATTERN_HOURS.map((h) => roundMoney(h * scale, 1));
-
-  let remaining = input.weeklyBudget;
-  const rows = dayHours.map((hours, i) => {
-    const excess = Math.max(0, roundMoney(hours - input.targetHours, 1));
-    const burn = roundMoney(excess * input.hourlyRate, 0);
-    remaining = Math.max(0, roundMoney(remaining - burn, 0));
-    return {
-      day: DAY_LABELS[i],
-      hours,
-      burn,
-      remaining,
-    };
-  });
-
-  return {
-    rows,
-    finalRemaining: rows[rows.length - 1]?.remaining ?? input.weeklyBudget,
-  };
-}
-
-type TempJoystieCalculatorDrawerProps = {
+type JoystieCalculatorDrawerProps = {
   open: boolean;
   onClose: () => void;
   /** Hide sheet while a nested editor covers this drawer (scrim stays). */
@@ -203,7 +154,7 @@ function EditableMetricValue({
 /**
  * Figma 15121:50606 — מחשבון ג׳ויסטי bottom sheet (מגרה).
  */
-export function TempJoystieCalculatorDrawer({
+export function JoystieCalculatorDrawer({
   open,
   onClose,
   sheetOpen,
@@ -218,7 +169,7 @@ export function TempJoystieCalculatorDrawer({
   onEditWeeklyBudget,
   onEditHourlyRate,
   onReset,
-}: TempJoystieCalculatorDrawerProps) {
+}: JoystieCalculatorDrawerProps) {
   const wasOpenRef = useRef(false);
   const openBaselineRef = useRef(openBaseline);
   openBaselineRef.current = openBaseline;
@@ -281,7 +232,7 @@ export function TempJoystieCalculatorDrawer({
   });
 
   return (
-    <TempDealDrawerScreen
+    <DealDrawerScreen
       open={open}
       sheetOpen={sheetOpen}
       labelledBy="joystie-calculator-title"
@@ -484,6 +435,6 @@ export function TempJoystieCalculatorDrawer({
           </div>
         </div>
       </div>
-    </TempDealDrawerScreen>
+    </DealDrawerScreen>
   );
 }

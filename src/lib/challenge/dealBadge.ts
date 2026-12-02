@@ -1,4 +1,4 @@
-import { TEMP_DEAL_SETUP_ASSETS } from '@/constants/temp-deal-setup-review';
+import { DEAL_SETUP_ASSETS } from '@/constants/deal-setup';
 import { getFirebaseApp } from '@/lib/firebase';
 import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
 import { createContextLogger } from '@/utils/logger';
@@ -213,9 +213,9 @@ export async function renderDealBadgeCanvas(input: DealBadgeFields): Promise<HTM
     throw new Error('badge upload needs a browser');
   }
   const [jar, dori, timer] = await Promise.all([
-    loadImage(TEMP_DEAL_SETUP_ASSETS.dealJar),
-    loadImage(TEMP_DEAL_SETUP_ASSETS.dealDori),
-    loadImage(TEMP_DEAL_SETUP_ASSETS.dealTimer),
+    loadImage(DEAL_SETUP_ASSETS.dealJar),
+    loadImage(DEAL_SETUP_ASSETS.dealDori),
+    loadImage(DEAL_SETUP_ASSETS.dealTimer),
   ]);
   const typeface = await loadBadgeTypeface();
 

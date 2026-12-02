@@ -2,7 +2,7 @@
 
 import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
 
-type TempDealBadgeCardProps = {
+type DealBadgeCardProps = {
   childName: string;
   weeklyBudget: number;
   targetHours: number;
@@ -46,7 +46,7 @@ function TrendingDownIcon() {
  * Figma deal badge (Screen 809 in 15121:50613) — 241×412 artboard.
  * Absolute positions match the exported HTML / design frame.
  */
-export function TempDealBadgeCard({
+export function DealBadgeCard({
   childName,
   weeklyBudget,
   targetHours,
@@ -54,7 +54,7 @@ export function TempDealBadgeCard({
   jarSrc,
   doriSrc,
   timerSrc,
-}: TempDealBadgeCardProps) {
+}: DealBadgeCardProps) {
   const targetLabel = formatHebrewHoursLabel(targetHours);
   const rateLabel = formatNumber(hourlyRate, hourlyRate % 1 === 0 ? 0 : 1);
   const timerFaceLabel =

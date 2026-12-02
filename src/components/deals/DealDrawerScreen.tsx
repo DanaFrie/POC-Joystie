@@ -24,7 +24,7 @@ type DrawerPhase = 'enter' | 'exit';
  * unmounts on animationend. Nested editors can `suppressScrim` so a parent
  * scrim stays put during sheet swaps.
  */
-export function TempDealDrawerScreen({
+export function DealDrawerScreen({
   open,
   labelledBy,
   onClose,

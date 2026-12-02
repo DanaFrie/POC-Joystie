@@ -316,11 +316,11 @@ export async function markChildPayout(parentId: string, choice: 'cash' | 'save')
 export async function clearChildPayout(parentId: string): Promise<void> {
   const db = await getDatabaseInstance();
   const roomRef = ref(db, snakeRoomPath(parentId));
-  await runTransaction(roomRef, (current) => {
-    const room = current ? parseSnakeRoom(current) : null;
-    if (!room || room.childPayout !== 'save') return current;
-    return { ...asRecord(current), childPayout: null, updatedAt: Date.now() };
-  });
+  const snap = await get(roomRef);
+  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  if (!room || room.childPayout !== 'save') return;
+  // Path update only — child RTDB rules disallow whole-room writes.
+  await update(roomRef, { childPayout: null, updatedAt: Date.now() });
 }
 
 export async function markParentCashApproved(parentId: string): Promise<void> {
@@ -418,15 +418,13 @@ export async function releaseSnakePlay(parentId: string): Promise<SnakeRoom | nu
 export async function writeSnakeInput(parentId: string, role: SnakeRole, dir: SnakeDir): Promise<void> {
   const db = await getDatabaseInstance();
   const roomRef = ref(db, snakeRoomPath(parentId));
-  await runTransaction(roomRef, (current) => {
-    if (current == null) return current;
-    const room = parseSnakeRoom(current);
-    if (!room?.match || room.match.phase !== 'playing' || room.match.turn !== role) return current;
-    return {
-      ...asRecord(current),
-      inputs: { ...room.inputs, [role]: dir },
-      updatedAt: Date.now(),
-    };
+  const snap = await get(roomRef);
+  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  if (!room?.match || room.match.phase !== 'playing' || room.match.turn !== role) return;
+  // Path update only — child may write `inputs/child`, not the whole room.
+  await update(roomRef, {
+    [`inputs/${role}`]: dir,
+    updatedAt: Date.now(),
   });
 }
 

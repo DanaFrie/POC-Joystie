@@ -1,6 +1,6 @@
-/** Temp UX review — child deal redeem. Figma 15282:76707 → finals. Not production. */
+/** Child deal-redeem assets and step ids (Figma 15282:76707 → finals). */
 
-export const TEMP_REDEEM_ASSETS = {
+export const CHILD_DEAL_REDEEM_ASSETS = {
   /** Hills/flag only — no baked UI or status chrome. */
   introBg: '/deals/intro-bg.webp',
   connector: '/deals/redeem-connector.svg',
@@ -32,17 +32,17 @@ export const TEMP_REDEEM_ASSETS = {
   arrowRight: '/deals/redeem-arrow-right.svg',
 } as const;
 
-export const TEMP_REDEEM_CHILD_NAME = 'יואב';
-export const TEMP_REDEEM_PARENT_LABEL = 'אבא';
+export const CHILD_DEAL_REDEEM_CHILD_NAME = 'יואב';
+export const CHILD_DEAL_REDEEM_PARENT_LABEL = 'אבא';
 /** Positive path demo amount. Zero path: `?zero=1` → 0. */
-export const TEMP_REDEEM_AMOUNT = 39.2;
-export const TEMP_REDEEM_GOAL_LABEL = 'בחירת מטרה';
-export const TEMP_REDEEM_SCREEN_HOURS = '1:34';
+export const CHILD_DEAL_REDEEM_AMOUNT = 39.2;
+export const CHILD_DEAL_REDEEM_GOAL_LABEL = 'בחירת מטרה';
+export const CHILD_DEAL_REDEEM_SCREEN_HOURS = '1:34';
 /** Zero-ILS jar reveal (Figma 15391:94789). */
-export const TEMP_REDEEM_SCREEN_HOURS_ZERO = '3:22';
-export const TEMP_REDEEM_SAVED_HOURS = 8;
+export const CHILD_DEAL_REDEEM_SCREEN_HOURS_ZERO = '3:22';
+export const CHILD_DEAL_REDEEM_SAVED_HOURS = 8;
 
-export const TEMP_REDEEM_STEPS = [
+export const CHILD_DEAL_REDEEM_STEPS = [
   { id: 'roadmap', figma: '15282:76707', name: 'Screen 843' },
   { id: 'stage1-intro', figma: '15282:76708', name: 'Screen 834' },
   { id: 'snake-invite', figma: '15282:76709', name: 'Screen 835' },
@@ -61,4 +61,4 @@ export const TEMP_REDEEM_STEPS = [
   { id: 'final', figma: '15282:76728', name: 'Deal closed' },
 ] as const;
 
-export type TempRedeemStepId = (typeof TEMP_REDEEM_STEPS)[number]['id'];
+export type ChildDealRedeemStepId = (typeof CHILD_DEAL_REDEEM_STEPS)[number]['id'];

@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { BudgetStepper } from '@/components/dashboard/challenge/BudgetStepper';
-import { HoursHebrewStepper } from '@/components/temp/HoursHebrewStepper';
-import { TempDealDrawerScreen } from '@/components/temp/TempDealDrawerScreen';
+import { HoursHebrewStepper } from '@/components/dashboard/challenge/HoursHebrewStepper';
+import { DealDrawerScreen } from '@/components/deals/DealDrawerScreen';
 
 type ShellProps = {
   open: boolean;
@@ -28,7 +28,7 @@ function EditDrawerShell({
   children,
 }: ShellProps) {
   return (
-    <TempDealDrawerScreen
+    <DealDrawerScreen
       open={open}
       labelledBy={titleId}
       onClose={onClose}
@@ -71,7 +71,7 @@ function EditDrawerShell({
           </button>
         </div>
       </div>
-    </TempDealDrawerScreen>
+    </DealDrawerScreen>
   );
 }
 
@@ -93,7 +93,7 @@ type HoursEditDrawerProps = {
 /**
  * Figma 15121:50607 — hours edit מגרה (daily target / average with arrow).
  */
-export function TempHoursEditDrawer({
+export function HoursEditDrawer({
   open,
   title = 'ממוצע זמן מסך יומי בפועל',
   value,
@@ -154,7 +154,7 @@ type RateEditDrawerProps = {
  * Figma 15121:50608 — hourly rate מגרה.
  * Figma mock shows Hebrew hours by mistake; value is ILS (₪).
  */
-export function TempHourlyRateEditDrawer({
+export function HourlyRateEditDrawer({
   open,
   value,
   min,
@@ -216,7 +216,7 @@ type BudgetEditDrawerProps = {
 };
 
 /** דמי כיס מגרה — same ILS stepper pattern as 15121:50608. */
-export function TempBudgetEditDrawer({
+export function BudgetEditDrawer({
   open,
   value,
   min,

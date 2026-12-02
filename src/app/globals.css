@@ -1059,22 +1059,22 @@ h1, h2, h3, .font-brand {
 /* Deal-setup middle column — prefer fit (overflow hidden).
    The 12px padding holds the edit/calculator hit slop inside the
    scrollport; the matching negative margin keeps the CTA in place. */
-.temp-deal-setup-review .deal-setup-middle-scroll {
+.deal-setup-review .deal-setup-middle-scroll {
   overflow: hidden;
   padding-bottom: 12px;
   margin-bottom: -12px;
 }
-.temp-deal-setup-review .deal-setup-middle-scroll.is-overflowing {
+.deal-setup-review .deal-setup-middle-scroll.is-overflowing {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
   -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent);
   mask-image: linear-gradient(to bottom, #000 85%, transparent);
 }
-.temp-deal-setup-review .deal-setup-middle-scroll.is-overflowing::-webkit-scrollbar {
+.deal-setup-review .deal-setup-middle-scroll.is-overflowing::-webkit-scrollbar {
   width: 3px;
 }
-.temp-deal-setup-review .deal-setup-middle-scroll.is-overflowing::-webkit-scrollbar-thumb {
+.deal-setup-review .deal-setup-middle-scroll.is-overflowing::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.35);
   border-radius: 999px;
 }
@@ -1147,7 +1147,7 @@ h1, h2, h3, .font-brand {
   pointer-events: none;
 }
 
-.temp-deal-redeem-review .redeem-cta-locked :is(a, button) {
+.deal-redeem-review .redeem-cta-locked :is(a, button) {
   pointer-events: none;
 }
 

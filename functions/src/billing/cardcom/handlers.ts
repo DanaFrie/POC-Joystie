@@ -163,6 +163,21 @@ export const createCardcomSubscriptionCheckout = functions.https.onCall(
       if (!plan) {
         throw new functions.https.HttpsError('invalid-argument', 'יש לבחור מסלול');
       }
+
+      const existingStatus = String(
+        (await getDb().collection('users').doc(uid).get()).data()?.subscription?.status || ''
+      );
+      if (
+        existingStatus === 'active' ||
+        existingStatus === 'past_due' ||
+        existingStatus === 'promoted'
+      ) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'כבר יש מנוי פעיל'
+        );
+      }
+
       const amount = packageAmount(plan);
       const base = getBaseUrl();
       const returnValue = `sub_${plan}_${uid}_${Date.now()}`;

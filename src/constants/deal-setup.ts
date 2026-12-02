@@ -1,6 +1,6 @@
-/** Temp UX review funnel — Figma Screen 802→833 (15121:50593…50622). Not production. */
+/** Parent deal-setup assets and step ids (Figma Screen 802-833). */
 
-export const TEMP_DEAL_SETUP_ASSETS = {
+export const DEAL_SETUP_ASSETS = {
   introBg: '/deals/intro-bg.webp',
   timelineDot: '/deals/timeline-dot.svg',
   timelineLine: '/deals/timeline-line.svg',
@@ -20,11 +20,11 @@ export const TEMP_DEAL_SETUP_ASSETS = {
   dealCreatedCheck: '/deals/deal-created-check.svg',
 } as const;
 
-export const TEMP_DEAL_CHILD_NAME = 'יואב';
+export const DEAL_SETUP_CHILD_NAME = 'יואב';
 
-export const TEMP_DEAL_WEEK_LABEL = '12-19 באוגוסט';
+export const DEAL_SETUP_WEEK_LABEL = '12-19 באוגוסט';
 
-export const TEMP_DEAL_SETUP_STEPS = [
+export const DEAL_SETUP_STEPS = [
   {
     id: 'intro',
     figma: '15121:50616',
@@ -82,4 +82,4 @@ export const TEMP_DEAL_SETUP_STEPS = [
   },
 ] as const;
 
-export type TempDealSetupStepId = (typeof TEMP_DEAL_SETUP_STEPS)[number]['id'];
+export type DealSetupStepId = (typeof DEAL_SETUP_STEPS)[number]['id'];

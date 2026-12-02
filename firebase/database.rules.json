@@ -216,7 +216,7 @@
 
         ".read": "auth != null",
 
-        ".write": "auth != null && ((!data.exists() && newData.child('parentId').val() == auth.uid) || (data.exists() && (auth.uid == data.child('parentId').val() || auth.uid == data.child('childUid').val() || (data.child('childUid').val() == null && newData.child('childUid').val() == auth.uid && newData.child('parentId').val() == data.child('parentId').val()))))",
+        ".write": "auth != null && ((!data.exists() && newData.child('parentId').val() == auth.uid) || (data.exists() && auth.uid == data.child('parentId').val()))",
 
         "parentId": {
 
@@ -227,6 +227,66 @@
         "status": {
 
           ".validate": "newData.isString()"
+
+        },
+
+        "childUid": {
+
+          ".write": "auth != null && ((!data.exists() || data.val() == null) && newData.val() == auth.uid || data.val() == auth.uid)"
+
+        },
+
+        "childArrived": {
+
+          ".write": "auth != null && newData.parent().child('childUid').val() == auth.uid"
+
+        },
+
+        "childJarSeen": {
+
+          ".write": "auth != null && newData.parent().child('childUid').val() == auth.uid"
+
+        },
+
+        "childPayout": {
+
+          ".write": "auth != null && newData.parent().child('childUid').val() == auth.uid",
+
+          ".validate": "newData.val() == null || newData.val() == 'cash' || newData.val() == 'save'"
+
+        },
+
+        "ready": {
+
+          "child": {
+
+            ".write": "auth != null && newData.parent().parent().child('childUid').val() == auth.uid"
+
+          }
+
+        },
+
+        "inputs": {
+
+          "child": {
+
+            ".write": "auth != null && root.child('snakeRooms').child($roomId).child('childUid').val() == auth.uid"
+
+          }
+
+        },
+
+        "restartRequested": {
+
+          ".write": "auth != null && root.child('snakeRooms').child($roomId).child('childUid').val() == auth.uid",
+
+          ".validate": "newData.isBoolean()"
+
+        },
+
+        "updatedAt": {
+
+          ".write": "auth != null && (auth.uid == newData.parent().child('parentId').val() || auth.uid == newData.parent().child('childUid').val())"
 
         }
 

@@ -72,17 +72,17 @@ import { isAdminEmail } from '@/lib/auth/adminPreview';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
-const TempDealSetupReviewFunnel = nextDynamic(
+const DealSetupReviewFunnel = nextDynamic(
   () =>
-    import('@/components/temp/TempDealSetupReviewFunnel').then((m) => ({
-      default: m.TempDealSetupReviewFunnel,
+    import('@/components/deals/DealSetupReviewFunnel').then((m) => ({
+      default: m.DealSetupReviewFunnel,
     })),
   { ssr: false }
 );
-const TempDealRedeemFunnel = nextDynamic(
+const DealRedeemFunnel = nextDynamic(
   () =>
-    import('@/components/temp/TempDealRedeemFunnel').then((m) => ({
-      default: m.TempDealRedeemFunnel,
+    import('@/components/deals/DealRedeemFunnel').then((m) => ({
+      default: m.DealRedeemFunnel,
     })),
   { ssr: false }
 );
@@ -811,7 +811,7 @@ export function ParentDashboardScreen({
             >
               <div data-v03-funnel-canvas className="relative h-full w-full min-h-0">
                 {adminRedeem === 'parent' ? (
-                  <TempDealRedeemFunnel
+                  <DealRedeemFunnel
                     parentId={dashboardData.parent.id || null}
                     childName={displayChildName}
                     savingsGoal={storedSavingsGoal(dashboardData.challenge).name}
@@ -821,7 +821,7 @@ export function ParentDashboardScreen({
                     onDismiss={dismissPreviewHost}
                   />
                 ) : (
-                  <TempDealSetupReviewFunnel
+                  <DealSetupReviewFunnel
                     childName={displayChildName}
                     initialBaselineHours={estimatedDailyHours}
                     onDismiss={dismissParentSetup}

@@ -3,8 +3,8 @@
 import Image from 'next/image';
 import { ChallengeTitle } from '@/components/dashboard/challenge/ChallengeCardPrimitives';
 import { DashboardBlurCardOverlay } from '@/components/dashboard/challenge/DashboardBlurCardOverlay';
-import { TEMP_DEAL_SETUP_ASSETS } from '@/constants/temp-deal-setup-review';
-import { TempDealBadgeCard } from '@/components/temp/TempDealBadgeCard';
+import { DEAL_SETUP_ASSETS } from '@/constants/deal-setup';
+import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
 
 type DashboardDealBadgeCardProps = {
   visible: boolean;
@@ -38,14 +38,14 @@ export function DashboardDealBadgeCard({
     >
       <ChallengeTitle id={titleId}>{`תג הדיל עם ${name}`}</ChallengeTitle>
       <div className="flex w-full justify-center">
-        <TempDealBadgeCard
+        <DealBadgeCard
           childName={name}
           weeklyBudget={weeklyBudget}
           targetHours={targetHours}
           hourlyRate={hourlyRate}
-          jarSrc={TEMP_DEAL_SETUP_ASSETS.dealJar}
-          doriSrc={TEMP_DEAL_SETUP_ASSETS.dealDori}
-          timerSrc={TEMP_DEAL_SETUP_ASSETS.dealTimer}
+          jarSrc={DEAL_SETUP_ASSETS.dealJar}
+          doriSrc={DEAL_SETUP_ASSETS.dealDori}
+          timerSrc={DEAL_SETUP_ASSETS.dealTimer}
         />
       </div>
     </DashboardBlurCardOverlay>

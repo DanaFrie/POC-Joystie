@@ -356,35 +356,35 @@
 }
 
 /* Child / parent redeem — jar + CTA map onto shared tokens */
-.temp-child-deal-redeem .redeem-jar-card-enter {
+.child-deal-redeem .redeem-jar-card-enter {
   opacity: 0;
   transform: translateY(var(--m-item-rise));
 }
-.temp-child-deal-redeem .redeem-jar-card-enter.is-in {
+.child-deal-redeem .redeem-jar-card-enter.is-in {
   animation: m-item-in var(--m-item-in) var(--m-ease-out) both;
 }
-.temp-child-deal-redeem .redeem-jar-badge-enter {
+.child-deal-redeem .redeem-jar-badge-enter {
   opacity: 0;
   transform: translateY(var(--m-item-rise)) scale(0.96);
 }
-.temp-child-deal-redeem .redeem-jar-badge-enter.is-in {
+.child-deal-redeem .redeem-jar-badge-enter.is-in {
   animation: m-item-in var(--m-item-in) var(--m-ease-out) 130ms both;
 }
-.temp-child-deal-redeem .redeem-jar-pop,
-.temp-child-deal-redeem .redeem-savings-label-enter,
-.temp-child-deal-redeem .redeem-savings-amount-enter {
+.child-deal-redeem .redeem-jar-pop,
+.child-deal-redeem .redeem-savings-label-enter,
+.child-deal-redeem .redeem-savings-amount-enter {
   animation: m-pop var(--m-pop) var(--m-ease-out) both;
 }
-.temp-child-deal-redeem .redeem-savings-label-enter {
+.child-deal-redeem .redeem-savings-label-enter {
   animation-delay: 180ms;
 }
-.temp-child-deal-redeem .redeem-savings-amount-enter {
+.child-deal-redeem .redeem-savings-amount-enter {
   animation-delay: 280ms;
 }
-.temp-child-deal-redeem .redeem-savings-ring-enter {
+.child-deal-redeem .redeem-savings-ring-enter {
   animation: m-pop var(--m-pop) var(--m-ease-out) both;
 }
-.temp-child-deal-redeem .redeem-cta-in {
+.child-deal-redeem .redeem-cta-in {
   animation: m-cta-in var(--m-cta-in) var(--m-ease-out) 150ms both;
 }
 
@@ -400,28 +400,28 @@
     transform: scale(1.02);
   }
 }
-.temp-child-deal-redeem .redeem-jar-tap-hint {
+.child-deal-redeem .redeem-jar-tap-hint {
   animation: redeem-jar-tap-pulse 1.6s ease-in-out infinite;
   cursor: pointer;
 }
-.temp-child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in {
+.child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in {
   animation:
     m-item-in var(--m-item-in) var(--m-ease-out) both,
     redeem-jar-tap-pulse 1.6s ease-in-out var(--m-item-in) infinite;
 }
-.temp-child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in {
+.child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in {
   animation:
     m-item-in var(--m-item-in) var(--m-ease-out) 130ms both,
     redeem-jar-tap-pulse 1.6s ease-in-out calc(var(--m-item-in) + 130ms) infinite;
 }
-.temp-child-deal-redeem .redeem-jar-revealed {
+.child-deal-redeem .redeem-jar-revealed {
   animation: none;
   transform: none;
 }
-.temp-child-deal-redeem .redeem-reveal-fade {
+.child-deal-redeem .redeem-reveal-fade {
   transition: opacity 180ms var(--m-ease-in);
 }
-.temp-child-deal-redeem .redeem-turn-fade {
+.child-deal-redeem .redeem-turn-fade {
   transition: opacity var(--m-reduced) var(--m-ease-out);
 }
 
@@ -456,16 +456,16 @@
   animation: deal-preview-card-out 200ms var(--m-ease-in) both;
 }
 
-.temp-child-deal-redeem .redeem-invite-scrim.is-enter {
+.child-deal-redeem .redeem-invite-scrim.is-enter {
   animation: deal-drawer-scrim-in 200ms var(--m-ease-out) both;
 }
-.temp-child-deal-redeem .redeem-invite-scrim.is-exit {
+.child-deal-redeem .redeem-invite-scrim.is-exit {
   animation: deal-drawer-scrim-out 200ms var(--m-ease-in) both;
 }
-.temp-child-deal-redeem .redeem-invite-card.is-enter {
+.child-deal-redeem .redeem-invite-card.is-enter {
   animation: deal-preview-card-in 260ms var(--m-ease-out) both;
 }
-.temp-child-deal-redeem .redeem-invite-card.is-exit {
+.child-deal-redeem .redeem-invite-card.is-exit {
   animation: deal-preview-card-out 200ms var(--m-ease-in) both;
 }
 
@@ -650,22 +650,22 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   .deal-setup-celebrate-copy,
   .deal-setup-celebrate-check.is-in,
   .deal-setup-celebrate-copy.is-in,
-  .temp-child-deal-redeem .redeem-jar-card-enter,
-  .temp-child-deal-redeem .redeem-jar-badge-enter,
-  .temp-child-deal-redeem .redeem-jar-card-enter.is-in,
-  .temp-child-deal-redeem .redeem-jar-badge-enter.is-in,
-  .temp-child-deal-redeem .redeem-jar-tap-hint,
-  .temp-child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in,
-  .temp-child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in,
-  .temp-child-deal-redeem .redeem-jar-pop,
-  .temp-child-deal-redeem .redeem-savings-ring-enter,
-  .temp-child-deal-redeem .redeem-savings-label-enter,
-  .temp-child-deal-redeem .redeem-savings-amount-enter,
-  .temp-child-deal-redeem .redeem-cta-in,
-  .temp-child-deal-redeem .redeem-invite-scrim.is-enter,
-  .temp-child-deal-redeem .redeem-invite-scrim.is-exit,
-  .temp-child-deal-redeem .redeem-invite-card.is-enter,
-  .temp-child-deal-redeem .redeem-invite-card.is-exit,
+  .child-deal-redeem .redeem-jar-card-enter,
+  .child-deal-redeem .redeem-jar-badge-enter,
+  .child-deal-redeem .redeem-jar-card-enter.is-in,
+  .child-deal-redeem .redeem-jar-badge-enter.is-in,
+  .child-deal-redeem .redeem-jar-tap-hint,
+  .child-deal-redeem .redeem-jar-card-enter.redeem-jar-tap-hint.is-in,
+  .child-deal-redeem .redeem-jar-badge-enter.redeem-jar-tap-hint.is-in,
+  .child-deal-redeem .redeem-jar-pop,
+  .child-deal-redeem .redeem-savings-ring-enter,
+  .child-deal-redeem .redeem-savings-label-enter,
+  .child-deal-redeem .redeem-savings-amount-enter,
+  .child-deal-redeem .redeem-cta-in,
+  .child-deal-redeem .redeem-invite-scrim.is-enter,
+  .child-deal-redeem .redeem-invite-scrim.is-exit,
+  .child-deal-redeem .redeem-invite-card.is-enter,
+  .child-deal-redeem .redeem-invite-card.is-exit,
   .v03-slide-enter,
   .v03-slide-exit,
   .v03-funnel-enter-0,
@@ -726,15 +726,15 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   .deal-drawer-sheet.is-exit,
   .deal-preview-backdrop.is-exit,
   .deal-preview-card.is-exit,
-  .temp-child-deal-redeem .redeem-invite-scrim.is-exit,
-  .temp-child-deal-redeem .redeem-invite-card.is-exit,
+  .child-deal-redeem .redeem-invite-scrim.is-exit,
+  .child-deal-redeem .redeem-invite-card.is-exit,
   html[data-parent-flow='1'] .v03-flow-stage-exit .v03-funnel-screen,
   html[data-parent-flow='1'] .v03-slide-exit {
     animation-name: m-fade-out !important;
   }
 
-  .temp-child-deal-redeem .redeem-reveal-fade,
-  .temp-child-deal-redeem .redeem-turn-fade {
+  .child-deal-redeem .redeem-reveal-fade,
+  .child-deal-redeem .redeem-turn-fade {
     transition-duration: var(--m-reduced);
   }
 }

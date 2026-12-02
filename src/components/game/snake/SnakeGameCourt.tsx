@@ -284,7 +284,7 @@ function LiveSnakeBoard({
  * Snake court as a CSS div (Figma Rectangle 6593) — border + fill, no ring/grid asset.
  * Static art is the invite backdrop. A live match draws both snakes from the shared room.
  */
-export function RedeemGameCourt({
+export function SnakeGameCourt({
   score,
   gameTurn,
   dimmed,
@@ -420,7 +420,7 @@ export function RedeemGameCourt({
 }
 
 /** Figma D-pad — 50.27 tiles + arrow SVGs (15282:76712 / 76705). */
-export function RedeemGameDPad({
+export function SnakeGameDPad({
   onDir,
   dimmed,
 }: {

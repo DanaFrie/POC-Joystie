@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TempDealRedeemFunnel } from '@/components/temp/TempDealRedeemFunnel';
+import { DealRedeemFunnel } from '@/components/deals/DealRedeemFunnel';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import { persistParentRedeemApproval, storedSavingsGoal } from '@/lib/challenge/v03ChallengeFirestore';
 import { getChildrenByParent } from '@/lib/api/children';
@@ -67,7 +67,7 @@ export default function DealRedeemPage() {
   }
 
   return (
-    <TempDealRedeemFunnel
+    <DealRedeemFunnel
       parentId={parentId}
       childName={childName}
       savingsGoal={savingsGoal}

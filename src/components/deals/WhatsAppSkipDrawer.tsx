@@ -1,12 +1,12 @@
 'use client';
 
-import { TempDealDrawerScreen } from '@/components/temp/TempDealDrawerScreen';
+import { DealDrawerScreen } from '@/components/deals/DealDrawerScreen';
 import {
   FUNNEL_CTA_HEIGHT_PX,
   V03_CTA_LABEL_CLASS,
 } from '@/constants/funnel-vertical-layout';
 
-type TempWhatsAppSkipDrawerProps = {
+type WhatsAppSkipDrawerProps = {
   open: boolean;
   doriSrc: string;
   onBack: () => void;
@@ -17,14 +17,14 @@ type TempWhatsAppSkipDrawerProps = {
  * Figma 15121:50622 — skip WhatsApp confirmation מגרה.
  * Interface only (no WhatsApp infra).
  */
-export function TempWhatsAppSkipDrawer({
+export function WhatsAppSkipDrawer({
   open,
   doriSrc,
   onBack,
   onConfirmSkip,
-}: TempWhatsAppSkipDrawerProps) {
+}: WhatsAppSkipDrawerProps) {
   return (
-    <TempDealDrawerScreen open={open} labelledBy="wa-skip-title" onClose={onBack}>
+    <DealDrawerScreen open={open} labelledBy="wa-skip-title" onClose={onBack}>
       <div className="v03-oauth-terms-sheet relative flex h-auto max-h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[32px] border-t border-white bg-[#092125] px-6 pt-[30px] pb-[max(32px,env(safe-area-inset-bottom))]">
         <div className="flex min-h-0 w-full flex-col gap-6 overflow-y-auto v03-scroll-hidden">
           <div className="flex flex-col items-center gap-5">
@@ -72,6 +72,6 @@ export function TempWhatsAppSkipDrawer({
           </div>
         </div>
       </div>
-    </TempDealDrawerScreen>
+    </DealDrawerScreen>
   );
 }

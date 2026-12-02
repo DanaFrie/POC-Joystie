@@ -11,20 +11,20 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { BudgetStepper } from '@/components/dashboard/challenge/BudgetStepper';
-import { HoursHebrewStepper } from '@/components/temp/HoursHebrewStepper';
-import { TempDealBadgeCard } from '@/components/temp/TempDealBadgeCard';
-import { TempDealDrawerScreen } from '@/components/temp/TempDealDrawerScreen';
+import { HoursHebrewStepper } from '@/components/dashboard/challenge/HoursHebrewStepper';
+import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
+import { DealDrawerScreen } from '@/components/deals/DealDrawerScreen';
 import {
-  TempBudgetEditDrawer,
-  TempHourlyRateEditDrawer,
-  TempHoursEditDrawer,
-} from '@/components/temp/TempDealValueEditDrawers';
+  BudgetEditDrawer,
+  HourlyRateEditDrawer,
+  HoursEditDrawer,
+} from '@/components/deals/DealValueEditDrawers';
+import { JoystieCalculatorDrawer } from '@/components/deals/JoystieCalculatorDrawer';
+import { WhatsAppSkipDrawer } from '@/components/deals/WhatsAppSkipDrawer';
 import {
-  TempJoystieCalculatorDrawer,
   joystieCalculatorWeek,
   type CalculatorSnapshot,
-} from '@/components/temp/TempJoystieCalculatorDrawer';
-import { TempWhatsAppSkipDrawer } from '@/components/temp/TempWhatsAppSkipDrawer';
+} from '@/lib/challenge/joystieCalculator';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import { OnboardingLazyImage } from '@/components/onboarding/OnboardingLazyImage';
 import {
@@ -34,11 +34,11 @@ import {
 import { CHILD_ONBOARDING_ASSETS } from '@/constants/child-onboarding-assets';
 import { FunnelStepRoot } from '@/components/ui/funnel-layout';
 import {
-  TEMP_DEAL_CHILD_NAME,
-  TEMP_DEAL_SETUP_ASSETS,
-  TEMP_DEAL_SETUP_STEPS,
-  TEMP_DEAL_WEEK_LABEL,
-} from '@/constants/temp-deal-setup-review';
+  DEAL_SETUP_CHILD_NAME,
+  DEAL_SETUP_ASSETS,
+  DEAL_SETUP_STEPS,
+  DEAL_SETUP_WEEK_LABEL,
+} from '@/constants/deal-setup';
 import {
   FUNNEL_CTA_HEIGHT_PX,
   V03_CTA_LABEL_CLASS,
@@ -55,7 +55,7 @@ import {
 import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
 import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
 
-const TOTAL = TEMP_DEAL_SETUP_STEPS.length;
+const TOTAL = DEAL_SETUP_STEPS.length;
 
 /** Celebrate hold before auto-advance to budget. */
 const DEAL_SETUP_CELEBRATE_HOLD_MS = 3000;
@@ -164,7 +164,7 @@ function OvertimeHourSheet({
   childName: string;
 }) {
   return (
-    <TempDealDrawerScreen
+    <DealDrawerScreen
       open={open}
       labelledBy="overtime-hour-title"
       onClose={onClose}
@@ -182,7 +182,7 @@ function OvertimeHourSheet({
           <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#14353c]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={TEMP_DEAL_SETUP_ASSETS.circleQuestion}
+              src={DEAL_SETUP_ASSETS.circleQuestion}
               alt=""
               width={38}
               height={38}
@@ -218,7 +218,7 @@ function OvertimeHourSheet({
           </button>
         </div>
       </div>
-    </TempDealDrawerScreen>
+    </DealDrawerScreen>
   );
 }
 
@@ -476,8 +476,8 @@ function targetRecommendationNote(
  * Temp deal-setup funnel for UX review.
  * Parent deal setup, opened from the dashboard. Figma 15121:50593 → 15121:50622.
  */
-export function TempDealSetupReviewFunnel({
-  childName = TEMP_DEAL_CHILD_NAME,
+export function DealSetupReviewFunnel({
+  childName = DEAL_SETUP_CHILD_NAME,
   initialBaselineHours,
   onCreateDeal,
   onDismiss,
@@ -735,7 +735,7 @@ export function TempDealSetupReviewFunnel({
   }, [previewFullOpen, previewPresent]);
 
   useLayoutEffect(() => {
-    const root = document.querySelector('.temp-deal-setup-review');
+    const root = document.querySelector('.deal-setup-review');
     if (!root) return undefined;
     const els = Array.from(
       root.querySelectorAll<HTMLElement>('.deal-setup-middle-scroll')
@@ -767,7 +767,7 @@ export function TempDealSetupReviewFunnel({
     averageHours: exampleHours,
   }).finalRemaining;
 
-  const weekMeta = TEMP_DEAL_WEEK_LABEL;
+  const weekMeta = DEAL_SETUP_WEEK_LABEL;
   const targetLabel = formatHebrewHoursLabel(targetHours);
   const targetHoursMin = 0.5;
   const targetHoursMax = Math.max(baselineHours, 4);
@@ -787,7 +787,7 @@ export function TempDealSetupReviewFunnel({
           {/* Hills/path only — full-bleed cover; no home-indicator / footer chrome. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={TEMP_DEAL_SETUP_ASSETS.introBg}
+            src={DEAL_SETUP_ASSETS.introBg}
             alt=""
             className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
             draggable={false}
@@ -859,7 +859,7 @@ export function TempDealSetupReviewFunnel({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={TEMP_DEAL_SETUP_ASSETS.timelineDot}
+                        src={DEAL_SETUP_ASSETS.timelineDot}
                         alt=""
                         width={15}
                         height={15}
@@ -870,7 +870,7 @@ export function TempDealSetupReviewFunnel({
                     {!isLast ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={TEMP_DEAL_SETUP_ASSETS.timelineLine}
+                        src={DEAL_SETUP_ASSETS.timelineLine}
                         alt=""
                         width={3}
                         height={142}
@@ -915,7 +915,7 @@ export function TempDealSetupReviewFunnel({
               <div className={STEP_HERO_WRAP}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={TEMP_DEAL_SETUP_ASSETS.clock}
+                  src={DEAL_SETUP_ASSETS.clock}
                   alt=""
                   width={120}
                   height={120}
@@ -983,7 +983,7 @@ export function TempDealSetupReviewFunnel({
               <div className={STEP_HERO_WRAP}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={TEMP_DEAL_SETUP_ASSETS.chart}
+                  src={DEAL_SETUP_ASSETS.chart}
                   alt=""
                   width={120}
                   height={120}
@@ -1051,7 +1051,7 @@ export function TempDealSetupReviewFunnel({
             <div className={`deal-setup-celebrate-check size-[100px] ${celebrateIn ? 'is-in' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={TEMP_DEAL_SETUP_ASSETS.check}
+                src={DEAL_SETUP_ASSETS.check}
                 alt=""
                 width={100}
                 height={100}
@@ -1088,7 +1088,7 @@ export function TempDealSetupReviewFunnel({
               <div className={STEP_HERO_WRAP}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={TEMP_DEAL_SETUP_ASSETS.coins}
+                  src={DEAL_SETUP_ASSETS.coins}
                   alt=""
                   width={120}
                   height={120}
@@ -1180,7 +1180,7 @@ export function TempDealSetupReviewFunnel({
               <div className={STEP_HERO_WRAP}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={TEMP_DEAL_SETUP_ASSETS.phone}
+                  src={DEAL_SETUP_ASSETS.phone}
                   alt=""
                   width={120}
                   height={120}
@@ -1383,14 +1383,14 @@ export function TempDealSetupReviewFunnel({
                     >
                       לצפייה במסך מלא
                     </button>
-                    <TempDealBadgeCard
+                    <DealBadgeCard
                       childName={CHILD}
                       weeklyBudget={weeklyBudget}
                       targetHours={targetHours}
                       hourlyRate={hourlyRate}
-                      jarSrc={TEMP_DEAL_SETUP_ASSETS.dealJar}
-                      doriSrc={TEMP_DEAL_SETUP_ASSETS.dealDori}
-                      timerSrc={TEMP_DEAL_SETUP_ASSETS.dealTimer}
+                      jarSrc={DEAL_SETUP_ASSETS.dealJar}
+                      doriSrc={DEAL_SETUP_ASSETS.dealDori}
+                      timerSrc={DEAL_SETUP_ASSETS.dealTimer}
                     />
                   </div>
                 )}
@@ -1469,7 +1469,7 @@ export function TempDealSetupReviewFunnel({
             <div className={`deal-setup-celebrate-check size-[49px] ${dealCreatedIn ? 'is-in' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={TEMP_DEAL_SETUP_ASSETS.dealCreatedCheck}
+                src={DEAL_SETUP_ASSETS.dealCreatedCheck}
                 alt=""
                 width={49}
                 height={49}
@@ -1496,7 +1496,7 @@ export function TempDealSetupReviewFunnel({
           {/* Figma 15121:50621 — absolute artboard positions (375×812). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={TEMP_DEAL_SETUP_ASSETS.waDori}
+            src={DEAL_SETUP_ASSETS.waDori}
             alt=""
             width={100}
             height={100}
@@ -1523,7 +1523,7 @@ export function TempDealSetupReviewFunnel({
             חיבור לוואטסאפ
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={TEMP_DEAL_SETUP_ASSETS.whatsappIcon}
+              src={DEAL_SETUP_ASSETS.whatsappIcon}
               alt=""
               width={18}
               height={18}
@@ -1540,7 +1540,7 @@ export function TempDealSetupReviewFunnel({
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={TEMP_DEAL_SETUP_ASSETS.waPhone}
+            src={DEAL_SETUP_ASSETS.waPhone}
             alt=""
             width={265}
             height={541}
@@ -1581,14 +1581,14 @@ export function TempDealSetupReviewFunnel({
               previewPhase === 'exit' ? 'is-exit' : 'is-enter'
             }`}
           >
-            <TempDealBadgeCard
+            <DealBadgeCard
               childName={CHILD}
               weeklyBudget={weeklyBudget}
               targetHours={targetHours}
               hourlyRate={hourlyRate}
-              jarSrc={TEMP_DEAL_SETUP_ASSETS.dealJar}
-              doriSrc={TEMP_DEAL_SETUP_ASSETS.dealDori}
-              timerSrc={TEMP_DEAL_SETUP_ASSETS.dealTimer}
+              jarSrc={DEAL_SETUP_ASSETS.dealJar}
+              doriSrc={DEAL_SETUP_ASSETS.dealDori}
+              timerSrc={DEAL_SETUP_ASSETS.dealTimer}
             />
           </div>
         </div>
@@ -1597,12 +1597,12 @@ export function TempDealSetupReviewFunnel({
   );
   return (
     <FunnelStepRoot
-      fillViewport
+      fitViewport
       className="h-full bg-[#05161A]"
       aria-label="הגדרת דיל שבועי"
     >
     <div
-      className="temp-deal-setup-review relative flex h-full min-h-0 w-full flex-col bg-[#05161A] text-white"
+      className="deal-setup-review relative flex h-full min-h-0 w-full flex-col bg-[#05161A] text-white"
       dir="rtl"
       lang="he"
     >
@@ -1625,7 +1625,7 @@ export function TempDealSetupReviewFunnel({
             {renderStep(step)}
           </div>
         </div>
-      <TempJoystieCalculatorDrawer
+      <JoystieCalculatorDrawer
         open={calculatorOpen}
         sheetOpen={calculatorOpen && !calcSheetCovered}
         scrimClosable={!calcSheetCovered}
@@ -1664,7 +1664,7 @@ export function TempDealSetupReviewFunnel({
           setExampleHours(snapshot.averageHours);
         }}
       />
-      <TempHoursEditDrawer
+      <HoursEditDrawer
         open={hoursEditOpen}
         suppressScrim={calculatorOpen}
         title={
@@ -1692,7 +1692,7 @@ export function TempDealSetupReviewFunnel({
           openCalculator(baseline);
         }}
       />
-      <TempBudgetEditDrawer
+      <BudgetEditDrawer
         open={budgetEditOpen}
         suppressScrim={calculatorOpen}
         value={weeklyBudget}
@@ -1715,7 +1715,7 @@ export function TempDealSetupReviewFunnel({
           openCalculator(baseline);
         }}
       />
-      <TempHourlyRateEditDrawer
+      <HourlyRateEditDrawer
         open={rateEditOpen}
         suppressScrim={calculatorOpen}
         value={hourlyRate}
@@ -1739,9 +1739,9 @@ export function TempDealSetupReviewFunnel({
           openCalculator(baseline);
         }}
       />
-      <TempWhatsAppSkipDrawer
+      <WhatsAppSkipDrawer
         open={whatsappSkipOpen}
-        doriSrc={TEMP_DEAL_SETUP_ASSETS.waSkipDori}
+        doriSrc={DEAL_SETUP_ASSETS.waSkipDori}
         onBack={() => setWhatsappSkipOpen(false)}
         onConfirmSkip={leaveToDashboard}
       />
