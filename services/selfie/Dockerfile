@@ -7,10 +7,10 @@ RUN apt-get update && apt-get install -y \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY cloud-run/selfie/requirements.txt /app/requirements.txt
+COPY services/selfie/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY cloud-run/selfie/main.py /app/main.py
+COPY services/selfie/main.py /app/main.py
 COPY public/onboarding/child/castle-dori-selfie.webp /app/assets/castle-dori-selfie.webp
 
 ENV BACKGROUND_IMAGE_PATH=/app/assets/castle-dori-selfie.webp

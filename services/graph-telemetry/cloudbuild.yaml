@@ -3,10 +3,9 @@ steps:
     args:
       - 'build'
       - '-f'
-      - 'cloud-run/Dockerfile'
+      - 'services/graph-telemetry/Dockerfile'
       - '-t'
       - '${_IMAGE_NAME}'
       - '.'
 images:
   - '${_IMAGE_NAME}'
-

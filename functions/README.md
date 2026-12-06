@@ -64,31 +64,14 @@ Processes a screenshot image and extracts screen time data for a specific day.
 }
 ```
 
-## Python Dependencies
+## Python processor
 
-**⚠️ Important Note:** Firebase Functions Gen 2 with Node.js runtime does NOT include Python by default.
+This function does not run Python. It POSTs the image to the Cloud Run service `process-screenshot` (`services/graph-telemetry`). The service URL is the secret `CLOUD_RUN_SERVICE_URL`.
 
-You have two options:
-
-### Option 1: Use Cloud Run (Recommended)
-Deploy the Python service as a Cloud Run service and call it from the Firebase Function. See `FIREBASE_FUNCTIONS_SETUP.md` for details.
-
-### Option 2: Custom Runtime
-Use a custom Docker runtime with Python installed (more complex).
-
-The Python script requires:
-- Python 3.11+
-- opencv-python
-- numpy
-- google-generativeai
-- Pillow
-
-These need to be installed in the runtime environment.
+Build and deploy steps are in `services/TODO.md`. Redeploy this function only when the function code changes, or when that URL changes.
 
 ## Notes
 
-- The function uses Python 3 runtime available in Cloud Functions environment
-- Make sure the Python script path is correct relative to the functions directory
-- The function has a 9-minute timeout limit
-- Memory is set to 1GB
+- Timeout is 540 seconds
+- Memory is 512MiB (the function only forwards the request)
 

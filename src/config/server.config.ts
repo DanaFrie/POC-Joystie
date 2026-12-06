@@ -16,11 +16,6 @@ export const serverConfig = {
   firestore: {
     maxQueryLimit: 1000,
   },
-
-  // API configuration
-  api: {
-    screenshotProcessingTimeout: 60000, // 60 seconds
-  },
 } as const;
 
 // Type exports for type safety

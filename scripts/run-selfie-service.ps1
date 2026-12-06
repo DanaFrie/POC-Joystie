@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$ServiceDir = Join-Path $RepoRoot "cloud-run\selfie"
+$ServiceDir = Join-Path $RepoRoot "services\selfie"
 $VenvDir = Join-Path $ServiceDir ".venv"
 $BgAsset = Join-Path $RepoRoot "public\onboarding\child\castle-dori-selfie.webp"
 $RequirementsDocker = Join-Path $ServiceDir "requirements.txt"
@@ -156,10 +156,10 @@ Write-Host "Selfie service -> http://127.0.0.1:$Port" -ForegroundColor Green
 Write-Host "  health:  GET  http://127.0.0.1:$Port/health"
 Write-Host "  generate: POST http://127.0.0.1:$Port/generate-selfie-json"
 Write-Host "  bg: $BgAsset"
-Write-Host "  reload: on (edit cloud-run/selfie/main.py)"
+Write-Host "  reload: on (edit services/selfie/main.py)"
 Write-Host ""
 Write-Host "UI: NEXT_PUBLIC_SELFIE_SERVICE_URL=http://127.0.0.1:$Port in .env.local"
-Write-Host "    npm run dev -> /onboarding/child/selfie-generate-test"
+Write-Host "    npm run dev -> /onboarding/child (Mission 3)"
 Write-Host ""
 
 Set-Location $ServiceDir

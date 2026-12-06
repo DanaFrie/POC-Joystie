@@ -26,8 +26,9 @@ yarn-error.log*
 .env*.local
 .env
 
-# Local Python venvs (selfie / cloud-run services)
+# Local Python venvs (services/selfie, services/graph-telemetry)
 **/.venv/
+__pycache__/
 
 # Vercel
 .vercel
