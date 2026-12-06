@@ -16,6 +16,14 @@
   --v03-green-100: #e3edea;
   --v03-green-400: #7a8d87;
   --v03-green-300: #90a79f;
+  --v03-green-600: #3d574e;
+  /* Figma green/100. Code green-100 above is Figma green/50. */
+  --v03-green-150: #cadcd6;
+
+  /* Blue scale */
+  --v03-blue-200: #97abb1;
+  --v03-blue-400: #527079;
+  --v03-blue-500: #40626a;
 
   /* Turquoise / accent */
   --turquoise-200: #00ffb3;
@@ -27,6 +35,7 @@
   --v03-bg-light: #f5f5f5;
   --v03-text-on-light: #252b29;
   --v03-accent-purple: #8c00ff;
+  --v03-error: #ff5182;
   --v03-funnel-light-gradient: linear-gradient(180deg, #fff 0%, #e1e1e1 100%);
 
   /* Semantic aliases */

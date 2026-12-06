@@ -1,0 +1,110 @@
+---
+description: Joystie design system (Figma "Temporary DSM" page) mapped to code tokens and components. Read before any UI work, Figma implementation, or new screen.
+globs: src/**/*.tsx,src/styles/**/*.css,tailwind.config.js
+alwaysApply: false
+---
+
+# Joystie DSM
+
+Source: Figma file `JzP4ygtXS3V7KSXiPro7hA` (Joystie - Platform), page **Temporary DSM** (`12660:12745`). Sections: Fields, Buttons, Cards, Controllers, Tooltips, Icons, Illustrations.
+
+Screens are dark (`green/900` canvas), Rubik, RTL Hebrew, 375x812, 24px gutter, 327px content column.
+
+## Workflow for every UI task
+
+1. Find the closest existing component in the table below. Reuse or extend it. Do not write a parallel copy.
+2. Use tokens (`v03-*` Tailwind classes or `var(--v03-*)`). A raw hex is allowed only when the token is missing below - then use the Figma value exactly and keep the Figma name in mind for a later token.
+3. Figma frames from the screen file win over this page when they differ. Report the difference, do not silently pick one.
+4. Verify against a Figma screenshot at 375x812 before finishing.
+
+## Colors (Figma variable -> code)
+
+| Figma | Hex | Code |
+|---|---|---|
+| `green/900` | `#092125` | `v03-green-900` (canvas, CTA label) |
+| `green/700` | `#243e35` | `v03-green-700` |
+| `green/600` | `#3d574e` | `v03-green-600` (radio/checkbox off, disabled text) |
+| `green/400` | `#7a8d87` | `v03-green-400` (placeholder, unselected label) |
+| `green/300` | `#90a79f` | `v03-green-300` (subtitle) |
+| `green/200` | `#b0c6bf` | `v03-green-200` / `v03-text-muted-on-dark` (secondary body) |
+| `green/100` | `#cadcd6` | **`v03-green-150`** (filled field text, soft headings) |
+| `green/50` | `#e3edea` | **`v03-green-100`** (selected segment, stepper icons, legal text) |
+| `blue/500` | `#40626a` | `v03-blue-500` (expandable dashboard card border) |
+| `blue/400` | `#527079` | `v03-blue-400` (quick action tile border) |
+| `blue/200` | `#97abb1` | `v03-blue-200` (captions, recommendation copy) |
+| `turquoise/200` | `#00ffb3` | `v03-turquoise-200` (progress fill, glow) |
+| `turquoise/300` | `#1becae` | `v03-turquoise-300` / `v03-accent` (radio dot) |
+| `turquoise/950` | `#031d15` | `v03-turquoise-950` |
+| error | `#ff5182` | `v03-error` (field and form error text) |
+
+Code names are offset from Figma for green: Figma `green/100` is `v03-green-150`, Figma `green/50` is `v03-green-100`. Older files still use raw hex for these; use the token in new or edited code.
+
+Surfaces on dark:
+
+- Card fill `white/5`, border `white/25` (1.5px) default, `white` when selected.
+- Field fill `white/5`, border `white/20` (1px).
+- Glass (tooltip, blur footer) `white/10` + `backdrop-blur`.
+- Dashboard tile gradient `linear-gradient(229deg, #05161a 7%, #081d22 93%)` + border `blue/400`.
+- Selected glow: mint ellipse (`rgba(0,255,179,0.9)`, blur ~61px) behind the selected item.
+
+## Typography (Rubik, tracking about -2%)
+
+| Role | Size / weight / line height |
+|---|---|
+| Display | 40 bold / 1.1 (`text-v03-display`) |
+| Card title, tooltip | 24 regular or bold / 1.1-1.2 |
+| Name / counter value | 20 bold / 1.2 |
+| CTA large | 18 bold / 1.2 (`V03_CTA_LABEL_CLASS`) |
+| CTA medium, body | 16 bold or regular / 1.28 |
+| Tile label, caption, segment | 14 bold or regular / 1.25 |
+| Capsule | 12 semibold / 1.25 |
+| Big value (reward box) | 30 extrabold / 1.1 |
+
+## Radii and shadows
+
+- 22px CTA large (`rounded-v03-button`), 18px CTA medium, field, compact card, slider card.
+- 24px selectable card, special card, quick action tile.
+- 32px dashboard expandable card. 12px reward box. Full pill for counter, segments, capsules.
+- CTA shadow `shadow-v03-button`. Selected special card `2px 2px 20px rgba(255,255,255,0.4)`. Tile `2px 2px 10px rgba(255,255,255,0.1)`.
+
+## Buttons (design system is the source of truth)
+
+| Variant | Large (55px, radius 22, 18 bold) | Medium (48px, radius 18, 16 bold) |
+|---|---|---|
+| Primary | `bg-white`, label `v03-green-900` | same |
+| Primary disabled | `bg-white/30`, label opacity 50% | whole button opacity 30% |
+| Secondary | transparent, 1px white border, white label | same |
+
+Pending restyle: `FunnelStepFooter` (`variant="accent"`), `Button` `primary`, and the dashboard CTA still render turquoise; `secondary` renders solid white. Medium uses radius 22 and 18px text. Do not copy the turquoise CTA into new screens. Fix it inside those shared components, not per screen, when the restyle is scheduled.
+
+## Components (Figma -> code)
+
+| Figma component | Code |
+|---|---|
+| `CTA_Button` Large / Medium, Primary / Secondary | `FunnelStepFooter` (step CTA), `Button` / `ButtonLink` in `src/components/ui/Button.tsx` (inline). Dashboard: `DashboardChildStartCta`. |
+| `TextField` Hint / Filled / Error | Input class `h-[49px] rounded-[18px] bg-white/5 border-white/20 px-[15px] text-[16px]`. Copies live in `LoginScreen`, `OnboardingSignupForm`, `ChildDetailsFormBlock`, `CONSULTANT_PAY_INPUT_CLASS`. Reuse one, do not add a fifth. |
+| `Special Card` (mascot 327x135) | `ParentRoleCard` |
+| `Card` Default / Selected (radio), Variant3 / 4 (tick) | `SelectableOptionCard` with `indicator="radio"` or `"tick"` |
+| `Radio`, `Checkbox`, `Checkmark_Static` | `SelectableOptionRadio`, `SelectableOptionTick`, `TermsCheckboxIcon` |
+| `Card/Variant5` (130x106 icon tile) | `QuickActionCard` in `DashboardQuickActions.tsx`; done state `DsmTick` |
+| Expandable week card (`Frame 1597882630`) | `DashboardActiveDealCard` / `DashboardCompletedDealCard` |
+| Dashboard section card (32px, `rgba(247,248,247,0.2)` outline) | `DashboardChildWeeklyScreenTimeCard` pattern in `DashboardChildSections.tsx` |
+| `Slider` | `ChildScreenTimeSlider` inside `ChildScreenTimeCard` |
+| `Counter` + `Plus & Minus` (small pill) | `ChildAgeStepper` |
+| Big stepper (52px circles, `הגדרת זמן מסך מצוי`) | `OnboardingCountStepper`, `HoursStepper` / `HoursHebrewStepper` |
+| `ToggleCEll` (segment) | `ChildGenderPicker` |
+| `Toggle` (52x32 switch) | none yet - build once in `src/components/ui/` when first needed |
+| `Tooltip` | none shared yet - glass bubble `white/10`, 2px white border, radius 16, 24px text |
+| `Recommendation` | none shared yet |
+| `Iconex` (24px set), `chevron`, `Arrow` | download per use into the surface folder as `.svg` (see `figma-assets.mdc`); check `public/` first |
+| `Characters` Mother / Father | `public/onboarding/parent/parent-mother.webp`, `parent-father.webp` |
+| `JoystieJar`, `Cash`, `Paybox` | check `public/deals/` (`deal-jar.webp`, `redeem-cash-wallet.webp`, ...) by pixels before downloading |
+
+Step layout is not in the DSM page: always the `FunnelStep*` stack (`funnel-layout.mdc`).
+
+## Do not
+
+- New button, card, field, or stepper shells next to the ones above.
+- Raw hex for a color that has a token.
+- Scaling components to fit; use the viewport rules.
+- Figma MCP asset URLs in code.

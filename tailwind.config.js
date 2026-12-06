@@ -11,13 +11,22 @@ module.exports = {
         // v0.3 tokens
         'v03-green': {
           100: 'var(--v03-green-100)',
+          150: 'var(--v03-green-150)',
           200: 'var(--v03-green-200)',
           300: 'var(--v03-green-300)',
           400: 'var(--v03-green-400)',
+          600: 'var(--v03-green-600)',
           700: 'var(--v03-green-700)',
           900: 'var(--v03-green-900)',
         },
+        'v03-blue': {
+          200: 'var(--v03-blue-200)',
+          400: 'var(--v03-blue-400)',
+          500: 'var(--v03-blue-500)',
+        },
+        'v03-error': 'var(--v03-error)',
         'v03-turquoise': {
+          200: 'var(--turquoise-200)',
           300: 'var(--v03-turquoise-300)',
           950: 'var(--v03-turquoise-950)',
         },
