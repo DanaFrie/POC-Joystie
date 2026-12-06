@@ -139,7 +139,10 @@ export interface WeeklyUpload {
   screenshotUrl: string; // Screenshot URL from Firebase Storage. Empty when an operator typed the numbers.
   uploadedAt: string; // ISO timestamp
   uploadedBy: 'parent' | 'child' | 'operator'; // Who entered the week
-  status: 'pending' | 'approved' | 'rejected'; // Approval status
+  // TODO(redeemWeek): nothing writes 'approved' or 'rejected' since the parent approves in /deal-redeem,
+  // so status stays 'pending' after approval and the dashboard auto-redirect replays. A server-side
+  // redeemWeek function should set 'approved'; decide whether 'rejected' is still needed.
+  status: 'pending' | 'approved' | 'rejected';
   /** Sunday the minutes belong to, `YYYY-MM-DD`. Set when an operator enters the week. */
   weekSunday?: string;
   // Child's self-assessment before seeing results

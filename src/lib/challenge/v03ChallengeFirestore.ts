@@ -7,7 +7,6 @@ import {
   updateChallenge,
   upsertDealWeek,
 } from '@/lib/api/challenges';
-import type { ParentRedemptionConfirmResult } from '@/components/dashboard/challenge/ParentRedemptionConfirmOverlay';
 import {
   formatIsoDate,
   nextDealStartSunday,
@@ -303,38 +302,5 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
     parentId
   );
   await updateChallenge(deal.id, { pendingRedeemChoice: undefined });
-  invalidateDashboardCache(parentId);
-}
-
-/** Parent approves redemption — deactivates challenge for next weekly cycle. */
-export async function persistParentRedemptionConfirm(
-  parentId: string,
-  challengeId: string,
-  result: ParentRedemptionConfirmResult,
-  redemptionChoice?: 'cash' | 'donation' | 'activity' | 'save'
-): Promise<void> {
-  const challenge = await getActiveChallenge(parentId, false);
-  if (!challenge?.weeklyUpload) return;
-
-  await updateChallenge(challengeId, {
-    weeklyUpload: {
-      ...challenge.weeklyUpload,
-      status: 'approved',
-      approvedAt: new Date().toISOString(),
-      processedData: {
-        ...challenge.weeklyUpload.processedData,
-        screenTimeMinutes: Math.round(result.totalScreenHours * 60),
-      },
-    },
-  });
-
-  await updateChallenge(challengeId, {
-    redemptionAmount: result.redeemAmount,
-    redemptionChoice,
-    redeemedAt: new Date().toISOString(),
-    pendingRedeemChoice: redemptionChoice === 'save' ? 'earn' : 'cash',
-  });
-  await persistParentRedeemApproval(parentId);
-
   invalidateDashboardCache(parentId);
 }

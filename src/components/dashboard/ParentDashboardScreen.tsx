@@ -178,7 +178,7 @@ export function ParentDashboardScreen({
   const setupHostRef = useRef<HTMLDivElement>(null);
   const [setupMetrics, setSetupMetrics] = useState<FunnelViewportMetrics | null>(null);
   const [showChallengeConfetti, setShowChallengeConfetti] = useState(false);
-  // TODO: ParentRedemptionConfirmOverlay is never mounted. Live week summary is /deal-redeem. This flag only blocks a second auto-redirect.
+  /** Blocks a second auto-redirect to /deal-redeem from this mount. */
   const [parentRedemptionOpen, setParentRedemptionOpen] = useState(false);
   const [redemptionDismissedAt, setRedemptionDismissedAt] = useState<number | null>(null);
   const [challengesHistory, setChallengesHistory] = useState<FirestoreChallenge[]>([]);
