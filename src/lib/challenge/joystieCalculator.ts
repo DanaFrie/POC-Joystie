@@ -1,8 +1,10 @@
-import { roundMoney } from '@/lib/challenge/v03ChallengeMath';
+import { CHALLENGE_WEEK_DAY_COUNT, dayOverTargetBurn, roundMoney } from '@/lib/challenge/v03ChallengeMath';
 
-/** Figma weekly example pattern (avg 2.5h) - scaled to the current average. */
-const WEEK_PATTERN_HOURS = [2.5, 2, 1.5, 3.5, 3, 2.5, 2.5] as const;
-const WEEK_PATTERN_AVG = 2.5;
+/**
+ * One example week, Sunday through Saturday. Each day keeps its own hours.
+ * The average does not scale these days.
+ */
+const EXAMPLE_DAY_HOURS = [2.5, 2, 1.5, 3.5, 3, 2.5, 2.5] as const;
 
 export const JOYSTIE_CALCULATOR_DAY_LABELS = [
   'יום א׳',
@@ -11,7 +13,7 @@ export const JOYSTIE_CALCULATOR_DAY_LABELS = [
   'יום ד׳',
   'יום ה׳',
   'יום ו׳',
-  'שבת',
+  'יום ש׳',
 ] as const;
 
 export type CalculatorSnapshot = {
@@ -28,19 +30,15 @@ export type CalculatorWeekRow = {
   remaining: number;
 };
 
-/** Same week the calculator table uses - setup copy must read this remaining. */
+/** Same week the calculator table uses. Each row spends only its own hours over the target. */
 export function joystieCalculatorWeek(input: CalculatorSnapshot): {
   rows: CalculatorWeekRow[];
   finalRemaining: number;
 } {
-  const scale = input.averageHours > 0 ? input.averageHours / WEEK_PATTERN_AVG : 1;
-  const dayHours = WEEK_PATTERN_HOURS.map((h) => roundMoney(h * scale, 1));
-
   let remaining = input.weeklyBudget;
-  const rows = dayHours.map((hours, i) => {
-    const excess = Math.max(0, roundMoney(hours - input.targetHours, 1));
-    const burn = roundMoney(excess * input.hourlyRate, 0);
-    remaining = Math.max(0, roundMoney(remaining - burn, 0));
+  const rows = EXAMPLE_DAY_HOURS.map((hours, i) => {
+    const burn = roundMoney(dayOverTargetBurn(hours, input.targetHours, input.hourlyRate), 1);
+    remaining = Math.max(0, roundMoney(remaining - burn, 1));
     return {
       day: JOYSTIE_CALCULATOR_DAY_LABELS[i],
       hours,
@@ -53,4 +51,15 @@ export function joystieCalculatorWeek(input: CalculatorSnapshot): {
     rows,
     finalRemaining: rows[rows.length - 1]?.remaining ?? input.weeklyBudget,
   };
+}
+
+/** "If every day is the same" — seven separate days, not one charge on the week's total. */
+export function remainingIfEachDayIs(input: {
+  targetHours: number;
+  weeklyBudget: number;
+  hourlyRate: number;
+  eachDayHours: number;
+}): number {
+  const burn = dayOverTargetBurn(input.eachDayHours, input.targetHours, input.hourlyRate) * CHALLENGE_WEEK_DAY_COUNT;
+  return Math.max(0, roundMoney(input.weeklyBudget - burn, 1));
 }

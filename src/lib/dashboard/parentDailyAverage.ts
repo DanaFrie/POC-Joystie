@@ -11,13 +11,13 @@ export type ParentDailyAverageMetrics = {
   source: 'baseline' | 'redemption';
 };
 
-/** Daily average minutes from a weekly upload total (6 challenge days). */
+/** Daily average minutes from a weekly upload total (Sunday through Saturday). */
 export function avgMinutesFromWeeklyScreenTime(
   screenTimeMinutes: number | null | undefined,
   challengeDays?: number
 ): number | null {
   if (screenTimeMinutes == null || !Number.isFinite(screenTimeMinutes)) return null;
-  const days = challengeDays || V03_CHALLENGE_DAYS;
+  const days = (challengeDays || V03_CHALLENGE_DAYS) + 1;
   return Math.round(screenTimeMinutes / Math.max(1, days));
 }
 

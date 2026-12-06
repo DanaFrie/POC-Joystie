@@ -1,10 +1,17 @@
 /**
  * v0.3 challenge economy — loss aversion on a virtual card.
  * Parent loads weekly budget B; each screen-time hour burns rate R from the card.
- * Settlement uses total hours over the 6 challenge days only (no daily graph).
+ * Screen time is read and spent on all seven days, Sunday through Saturday.
+ * Saturday is still the day the ceremony opens.
  */
 
+/** Days before the ceremony. Redeem opens on start + 6, which is Saturday. */
 export const V03_CHALLENGE_DAYS = 6;
+
+/** Sunday through Saturday. Every read and every spend uses these seven days. */
+export const CHALLENGE_WEEK_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] as const;
+export type ChallengeWeekDay = (typeof CHALLENGE_WEEK_DAYS)[number];
+export const CHALLENGE_WEEK_DAY_COUNT = CHALLENGE_WEEK_DAYS.length;
 
 export type V03ChallengeSetupValues = {
   /** Weekly budget loaded onto the virtual child card (₪). */
@@ -75,6 +82,31 @@ export function moneyBurned(totalScreenHours: number, hourlyRate: number): numbe
   return Math.max(0, totalScreenHours * hourlyRate);
 }
 
+/** One day's hours, rounded the same way the ceremony rounds a day. */
+export function dayScreenHours(minutes: number): number {
+  return roundMoney(Math.max(0, minutes) / 60, 1);
+}
+
+/** Shekels this day spends: only the hours over that day's target, at the deal rate. */
+export function dayOverTargetBurn(hours: number, targetHours: number, hourlyRate: number): number {
+  const excess = Math.max(0, roundMoney(hours - targetHours, 1));
+  return excess * hourlyRate;
+}
+
+/** Pocket left after each measured day spends on its own. */
+export function remainingAfterDayMinutes(
+  weeklyBudget: number,
+  hourlyRate: number,
+  targetHours: number,
+  dayMinutes: Array<number | null | undefined>
+): number {
+  const burn = dayMinutes.reduce<number>((sum, minutes) => {
+    if (minutes == null || !Number.isFinite(minutes)) return sum;
+    return sum + dayOverTargetBurn(dayScreenHours(minutes), targetHours, hourlyRate);
+  }, 0);
+  return Math.max(0, roundMoney(weeklyBudget - burn, 1));
+}
+
 /** Remaining on virtual card after deload. */
 export function remainingOnCard(
   weeklyBudget: number,
@@ -85,11 +117,11 @@ export function remainingOnCard(
 }
 
 /**
- * Projected remaining if the child keeps the estimated daily average for 6 days.
+ * Projected remaining if the child keeps the estimated daily average for all 7 days.
  * This is the "how much could they save" note in parent setup.
  */
 export function projectedRemainingAtEstimatedUsage(values: V03ChallengeSetupValues): number {
-  const totalHours = values.estimatedDailyHours * V03_CHALLENGE_DAYS;
+  const totalHours = values.estimatedDailyHours * CHALLENGE_WEEK_DAY_COUNT;
   return remainingOnCard(values.weeklyBudget, totalHours, values.hourlyRate);
 }
 

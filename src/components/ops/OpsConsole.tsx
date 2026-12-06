@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminLoginPath, isAdminEmail, rememberAdminPreviewReturn } from '@/lib/auth/adminPreview';
+import { processScreenshot } from '@/lib/api/screenshot';
 import { downloadDesignedDealBadge } from '@/lib/challenge/dealBadge';
 import { getAuthInstance } from '@/lib/firebase';
 import { formatIsoDate, roundMoney } from '@/lib/challenge/v03ChallengeMath';
@@ -10,6 +11,7 @@ import {
   listOpsFamilies,
   publishStoredWeek,
   reloadOpsFamily,
+  saveChildDeviceType,
   saveFamilyOps,
   saveOperatorWeek,
   saveSavingsGoalAndCost,
@@ -18,14 +20,14 @@ import {
   collectDayMinutes,
   collectPocket,
   collectTermNumber,
-  collectTotalMinutes,
   DAY_LABELS,
   defaultEntrySunday,
   FOLLOW_UP_LABELS,
   formatHebrewDate,
   formatShekels,
   MEASURED_DAYS,
-  pocketMoneyFromMinutes,
+  measuredMinutesFromOcr,
+  pocketMoneyFromDays,
   SCREEN_LABELS,
   STAGE_LABELS,
   statusLabel,
@@ -36,8 +38,18 @@ import {
 import type { FamilyOpsFollowUp, FamilyOpsStage } from '@/types/firestore';
 import { getCurrentUserId } from '@/utils/auth';
 
+function invalidDayMinutesMessage(days: Record<MeasuredDay, string>): string | null {
+  const bad = MEASURED_DAYS.filter((day) => {
+    const raw = days[day].trim();
+    return raw !== '' && !/^\d+$/.test(raw);
+  });
+  if (bad.length === 0) return null;
+  const names = bad.map((day) => DAY_LABELS[day]).join(', ');
+  return `${names}: דקות צריכות להיות מספר שלם שאינו שלילי.`;
+}
+
 function emptyDays(): Record<MeasuredDay, string> {
-  return { ראשון: '', שני: '', שלישי: '', רביעי: '', חמישי: '', שישי: '' };
+  return { ראשון: '', שני: '', שלישי: '', רביעי: '', חמישי: '', שישי: '', שבת: '' };
 }
 
 function daysFromWeek(week: OpsWeekView | undefined): Record<MeasuredDay, string> {
@@ -136,7 +148,7 @@ export function OpsConsole() {
       <header className="border-b border-black/10 px-6 py-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-medium">תפעול ג׳ויסטי</h1>
+            <h1 className="text-2xl font-medium">ניהול דילים</h1>
             <p className="mt-1 max-w-2xl text-sm text-text-secondary">
               מה שהקבוצה כבר אמרה. כאן רק רושמים. לא שולחים הודעות, והמשפחה רואה את התוצאה רק במסך המימוש אחרי שהמספרים נשמרים.
             </p>
@@ -178,7 +190,7 @@ export function OpsConsole() {
                     </span>
                     <span className="mt-1 block text-xs">
                       {family.currentSundayLabel} · {SCREEN_LABELS[family.currentScreen]}
-                      {family.ceremonyOpen ? ' · טקס פתוח' : ''}
+                      {family.ceremonyOpen ? ' · מפגש הדיל פתוח' : ''}
                       {family.openWeekCount > 1 ? ` · ${family.openWeekCount} שבועות פתוחים` : ''}
                     </span>
                   </button>
@@ -241,6 +253,7 @@ function FamilyDetail({
     family.terms.goalAmount == null ? '' : String(family.terms.goalAmount)
   );
   const [sunday, setSunday] = useState(() => defaultEntrySunday(family));
+  const [device, setDevice] = useState<'ios' | 'android' | ''>(family.device ?? '');
 
   useEffect(() => {
     setStage(family.familyOps.stage ?? '');
@@ -248,6 +261,7 @@ function FamilyDetail({
     setGoal(family.goalText);
     setGoalAmount(family.terms.goalAmount == null ? '' : String(family.terms.goalAmount));
     setSunday((current) => (family.weeks.some((week) => week.sunday === current) ? current : defaultEntrySunday(family)));
+    setDevice(family.device ?? '');
   }, [family]);
 
   const week = family.weeks.find((item) => item.sunday === sunday) ?? family.weeks[0];
@@ -267,14 +281,13 @@ function FamilyDetail({
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <section>
         <h2 className="text-xl font-medium">{family.parentName}</h2>
         <p className="mt-1 text-sm text-text-secondary">
           {family.childName} · {family.deviceLabel}
           {family.parentEmail ? ` · ${family.parentEmail}` : ''}
         </p>
-        <p className="mt-2 text-sm">{family.deviceHint}</p>
       </section>
 
       {notice ? <p className="rounded-2xl bg-v03-green-100 px-4 py-3 text-sm">{notice}</p> : null}
@@ -392,37 +405,68 @@ function FamilyDetail({
       <section className="rounded-3xl bg-white p-4 shadow-v03-button">
         <h3 className="text-base font-medium">זמן מסך</h3>
         <p className="mt-1 text-sm">
-          שבוע נמדד מיום ראשון עד יום שישי. שבת הוא יום המימוש, והחלון לא נסגר. המכשיר: {family.deviceLabel}.
+          שבוע נמדד מיום ראשון עד יום שבת. שבת הוא גם יום המימוש, והחלון לא נסגר.
         </p>
+        <p className="mt-2 text-sm">{family.deviceHint}</p>
+        <div className="mt-3 flex max-w-xs flex-col gap-3">
+          <label className="text-sm">
+            מכשיר
+            <select
+              className={`mt-1 w-full rounded-xl border border-black/10 bg-v03-bg-light px-3 py-2 ${device ? '' : 'text-[#b42318]'}`}
+              value={device}
+              onChange={(event) => setDevice(event.target.value as 'ios' | 'android' | '')}
+            >
+              <option value="">לא שמור</option>
+              <option value="ios">אייפון</option>
+              <option value="android">אנדרואיד</option>
+            </select>
+          </label>
+          <div>
+            <SaveButton
+              disabled={busy !== ''}
+              label={busy === 'device' ? 'שומרים...' : 'שמירת המכשיר'}
+              onClick={() => void run('device', async () => {
+                if (device !== 'ios' && device !== 'android') {
+                  throw new Error('בחרו אייפון או אנדרואיד.');
+                }
+                if (!family.childId) throw new Error('אין ילד שמור לדיל הזה.');
+                await saveChildDeviceType(family.childId, device);
+                return 'סוג המכשיר נשמר על הילד.';
+              })}
+            />
+          </div>
+        </div>
         {family.openWeekCount > 1 ? (
           <p className="mt-2 text-sm">
-            יש יותר משבוע אחד בלי טקס. כל שבוע נשמר לבד. הטקס סוגר רק את השבוע שהוצב על מסך המימוש.
+            יש יותר משבוע אחד בלי מפגש הדיל. כל שבוע נשמר לבד. מפגש הדיל סוגר רק את השבוע שהוצב על מסך המימוש.
           </p>
         ) : null}
-        <ul className="mt-3 flex flex-col gap-2">
-          {family.weeks.map((item) => (
-            <li key={item.sunday}>
-              <button
-                type="button"
-                onClick={() => setSunday(item.sunday)}
-                className={`w-full rounded-2xl px-3 py-2 text-right text-sm ${item.sunday === week?.sunday ? 'bg-v03-green-100' : 'bg-v03-bg-light'}`}
-              >
-                {item.rangeLabel} · {SCREEN_LABELS[item.screen]}
-                {item.ceremonyOpen ? ' · טקס פתוח' : item.done ? ' · הטקס נסגר' : ' · הטקס נפתח בשבת'}
-                {item.held ? ' · שמור כאן, לא על מסך המימוש' : ''}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {week ? (
-          <WeekForm
-            key={`${family.challengeId}:${week.sunday}:${family.revision}`}
-            family={family}
-            week={week}
-            busy={busy}
-            onRun={run}
-          />
-        ) : null}
+        <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-start">
+          <ul className="flex w-full shrink-0 flex-col gap-2 lg:w-72 lg:border-e lg:border-black/10 lg:pe-4">
+            {family.weeks.map((item) => (
+              <li key={item.sunday}>
+                <button
+                  type="button"
+                  onClick={() => setSunday(item.sunday)}
+                  className={`w-full rounded-2xl px-3 py-2 text-right text-sm ${item.sunday === week?.sunday ? 'bg-v03-green-100' : 'bg-v03-bg-light'}`}
+                >
+                  {item.rangeLabel} · {SCREEN_LABELS[item.screen]}
+                  {item.ceremonyOpen ? ' · מפגש הדיל פתוח' : item.done ? ' · מפגש הדיל נסגר' : ' · מפגש הדיל נפתח בשבת'}
+                  {item.held ? ' · שמור כאן, לא על מסך המימוש' : ''}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {week ? (
+            <WeekForm
+              key={`${family.challengeId}:${week.sunday}:${family.revision}`}
+              family={family}
+              week={week}
+              busy={busy}
+              onRun={run}
+            />
+          ) : null}
+        </div>
       </section>
     </div>
   );
@@ -439,40 +483,46 @@ function WeekForm({
   busy: string;
   onRun: (key: string, task: () => Promise<string>) => Promise<void>;
 }) {
-  const hasDays = Boolean(week.minutesPerDay && MEASURED_DAYS.every((day) => week.minutesPerDay?.[day] != null));
   const rate = family.terms.hourlyRate ?? 0;
   const budget = family.terms.selectedBudget ?? 0;
-  const dayTotal = hasDays
-    ? MEASURED_DAYS.reduce((sum, day) => sum + (week.minutesPerDay?.[day] ?? 0), 0)
-    : null;
+  const targetHours = family.terms.targetDailyHours ?? 0;
+  const storedDays = week.minutesPerDay ?? {};
+  const hasDays = MEASURED_DAYS.every((day) => storedDays[day] != null);
+  const computedFromStored = hasDays ? pocketMoneyFromDays(budget, rate, targetHours, storedDays) : null;
   const overrideOnLoad =
-    dayTotal != null &&
+    computedFromStored != null &&
     week.pocketMoney != null &&
-    Math.abs(week.pocketMoney - pocketMoneyFromMinutes(budget, dayTotal, rate)) > 0.05;
-  const [mode, setMode] = useState<'days' | 'total'>(hasDays || week.totalMinutes == null ? 'days' : 'total');
+    Math.abs(week.pocketMoney - computedFromStored) > 0.05;
   const [days, setDays] = useState(() => daysFromWeek(week));
-  const [total, setTotal] = useState(week.totalMinutes != null && !hasDays ? String(week.totalMinutes) : '');
   const [pocket, setPocket] = useState(week.pocketMoney == null ? '' : String(roundMoney(week.pocketMoney, 1)));
   const [pocketDirty, setPocketDirty] = useState(overrideOnLoad);
+  const [daysEdited, setDaysEdited] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const minuteTotal = useMemo(() => {
-    if (mode === 'total') {
-      const parsed = collectTotalMinutes(total);
-      return parsed.ok ? parsed.total : null;
-    }
-    const parsed = collectDayMinutes(days);
-    return parsed.ok ? parsed.total : null;
-  }, [mode, total, days]);
-
-  const computedPocket = minuteTotal == null ? null : pocketMoneyFromMinutes(budget, minuteTotal, rate);
+  const dayError = useMemo(() => invalidDayMinutesMessage(days), [days]);
+  const allDaysNumeric = MEASURED_DAYS.every((day) => /^\d+$/.test(days[day].trim()));
+  const parsedDays = useMemo(() => collectDayMinutes(days), [days]);
+  const computedPocket = parsedDays.ok
+    ? pocketMoneyFromDays(budget, rate, targetHours, parsedDays.minutesPerDay)
+    : null;
 
   useEffect(() => {
-    if (pocketDirty || computedPocket == null) return;
+    if (pocketDirty) return;
+    if (dayError) {
+      setPocket('');
+      return;
+    }
+    if (!allDaysNumeric || computedPocket == null) {
+      if (daysEdited) setPocket('');
+      return;
+    }
     setPocket(String(roundMoney(computedPocket, 1)));
-  }, [computedPocket, pocketDirty]);
+  }, [allDaysNumeric, computedPocket, dayError, daysEdited, pocketDirty]);
 
   return (
-    <div className="mt-4 border-t border-black/10 pt-4">
+    <div className="min-w-0 flex-1">
       <p className="text-sm font-medium">המספרים שייכים ל-{week.rangeLabel}</p>
       {week.legacyPlacement ? (
         <p className="mt-1 text-xs text-text-secondary">ההעלאה הזו נשמרה בלי תאריך שבוע. היא מוצגת על השבוע האחרון של הדיל.</p>
@@ -481,33 +531,77 @@ function WeekForm({
         <p className="mt-1 text-sm">המספרים שמורים כאן. הם לא על מסך המימוש, כי שבוע מוקדם יותר עדיין פתוח.</p>
       ) : null}
       {!week.canEdit ? (
-        <p className="mt-2 text-sm">הטקס כבר נסגר לשבוע הזה.</p>
+        <p className="mt-2 text-sm">מפגש הדיל כבר נסגר לשבוע הזה.</p>
       ) : (
         <>
-          <div className="mt-3 flex gap-2">
-            <ModeButton active={mode === 'days'} label="דקות לכל יום" onClick={() => { setMode('days'); setPocketDirty(false); }} />
-            <ModeButton active={mode === 'total'} label="סה״כ בדוק" onClick={() => { setMode('total'); setPocketDirty(false); }} />
+          <div className="mt-3">
+            <label className="inline-flex cursor-pointer items-center rounded-full bg-v03-bg-light px-4 py-2 text-sm">
+              {reading ? 'קוראים את הצילום...' : 'העלאת צילום מסך'}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={reading || busy !== ''}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  void (async () => {
+                    setReading(true);
+                    setReadNote('');
+                    try {
+                      const result = await processScreenshot(file, 'weekly');
+                      const filled = measuredMinutesFromOcr(result.minutes_per_day);
+                      const foundDays = MEASURED_DAYS.filter((day) => filled[day] != null);
+                      if (foundDays.length === 0) {
+                        setReadNote('לא הצלחנו לקרוא ימים מהצילום. השדות לא השתנו.');
+                        return;
+                      }
+                      setDays((current) => {
+                        const next = { ...current };
+                        for (const day of foundDays) next[day] = String(filled[day]);
+                        return next;
+                      });
+                      setDaysEdited(true);
+                      setPocketDirty(false);
+                      const missing = MEASURED_DAYS.some((day) => filled[day] == null);
+                      if (result.manual_review_required || result.error || missing) {
+                        setReadNote('הדקות נכנסו לשדות. הקריאה לא מלאה, כדאי לבדוק לפני שמירה.');
+                      } else {
+                        setReadNote('הדקות נכנסו לשדות. אפשר לערוך לפני שמירה.');
+                      }
+                    } catch {
+                      setReadNote('לא הצלחנו לקרוא את הצילום. השדות לא השתנו.');
+                    } finally {
+                      setReading(false);
+                      if (fileRef.current) fileRef.current.value = '';
+                    }
+                  })();
+                }}
+              />
+            </label>
+            <p className="mt-1 text-xs text-text-secondary">
+              הקריאה ממלאת את ראשון עד שבת לשבוע שנבחר. השמירה נשארת בידיים שלך.
+            </p>
+            {readNote ? <p className="mt-1 text-sm">{readNote}</p> : null}
           </div>
-          {mode === 'days' ? (
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {MEASURED_DAYS.map((day) => (
-                <NumberField
-                  key={day}
-                  label={DAY_LABELS[day]}
-                  value={days[day]}
-                  onChange={(value) => {
-                    setDays((current) => ({ ...current, [day]: value }));
-                    setPocketDirty(false);
-                  }}
-                  integer
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="mt-3 max-w-xs">
-              <NumberField label="סה״כ דקות, ראשון עד שישי" value={total} onChange={(value) => { setTotal(value); setPocketDirty(false); }} integer />
-            </div>
-          )}
+          <div className="mt-3 flex max-w-xs flex-col gap-3">
+            {MEASURED_DAYS.map((day) => (
+              <NumberField
+                key={day}
+                label={DAY_LABELS[day]}
+                value={days[day]}
+                onChange={(value) => {
+                  setDays((current) => ({ ...current, [day]: value }));
+                  setDaysEdited(true);
+                  setPocketDirty(false);
+                }}
+                integer
+                labelOnRight
+              />
+            ))}
+          </div>
           <div className="mt-4 max-w-xs">
             <NumberField
               label="דמי כיס לשבוע"
@@ -518,30 +612,26 @@ function WeekForm({
               }}
               disabled={!(rate > 0) || !week.canEdit}
             />
-            <p className="mt-1 text-xs text-text-secondary">אפס שקלים זו תוצאה תקינה. ההורה עדיין יכול לשנות שעות בטקס.</p>
+            {dayError ? (
+              <p className="mt-1 text-sm text-[#b42318]">{dayError}</p>
+            ) : (
+              <p className="mt-1 text-xs text-text-secondary">כל יום נשחק לבד, רק השעות שמעבר ליעד. אפס שקלים זו תוצאה תקינה.</p>
+            )}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <SaveButton
               disabled={busy !== ''}
               label={busy === 'week' ? 'שומרים...' : 'שמירת המספרים'}
               onClick={() => void onRun('week', async () => {
-                let totalMinutes = 0;
-                let minutesPerDay: Record<string, number> | undefined;
-                if (mode === 'days') {
-                  const parsed = collectDayMinutes(days);
-                  if (!parsed.ok) throw new Error(parsed.message);
-                  totalMinutes = parsed.total;
-                  minutesPerDay = parsed.minutesPerDay;
-                } else {
-                  const parsed = collectTotalMinutes(total);
-                  if (!parsed.ok) throw new Error(parsed.message);
-                  totalMinutes = parsed.total;
-                }
+                const parsed = collectDayMinutes(days);
+                if (!parsed.ok) throw new Error(parsed.message);
+                const totalMinutes = parsed.total;
+                const minutesPerDay = parsed.minutesPerDay;
                 let pocketOverride: number | null = null;
                 if (rate > 0) {
                   const pocketParsed = collectPocket(pocket, budget);
                   if (!pocketParsed.ok) throw new Error(pocketParsed.message);
-                  const computed = pocketMoneyFromMinutes(budget, totalMinutes, rate);
+                  const computed = pocketMoneyFromDays(budget, rate, targetHours, minutesPerDay);
                   if (Math.abs(pocketParsed.value - computed) > 0.05) pocketOverride = pocketParsed.value;
                 }
                 const saved = await saveOperatorWeek(family.challengeId, week.sunday, {
@@ -586,17 +676,21 @@ function WeekForm({
         </>
       )}
       {!week.canEdit && week.totalMinutes != null ? (
-        <p className="mt-2 text-sm">דקות שנשמרו: {week.totalMinutes}. דמי כיס לשבוע: {week.pocketMoney == null ? 'לא שמור' : formatShekels(week.pocketMoney)}.</p>
+        <p className="mt-2 text-sm">
+          דקות שנשמרו: {week.totalMinutes}. דמי כיס לשבוע:{' '}
+          {week.pocketMoney == null ? <span className="text-[#b42318]">לא שמור.</span> : `${formatShekels(week.pocketMoney)}.`}
+        </p>
       ) : null}
     </div>
   );
 }
 
 function TermRow({ label, value }: { label: string; value: string }) {
+  const missing = value === 'לא שמור';
   return (
     <div>
       <dt className="text-xs text-text-secondary">{label}</dt>
-      <dd>{value}</dd>
+      <dd className={missing ? 'text-[#b42318]' : undefined}>{value}</dd>
     </div>
   );
 }
@@ -607,21 +701,27 @@ function NumberField({
   onChange,
   integer,
   disabled,
+  labelOnRight,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   integer?: boolean;
   disabled?: boolean;
+  labelOnRight?: boolean;
 }) {
   return (
-    <label className="block text-sm">
-      {label}
+    <label className={labelOnRight ? 'flex items-center gap-3 text-sm' : 'block text-sm'}>
+      <span className={labelOnRight ? 'shrink-0' : undefined}>{label}</span>
       <input
         dir="ltr"
         inputMode="decimal"
         disabled={disabled}
-        className="mt-1 w-full rounded-xl border border-black/10 bg-v03-bg-light px-3 py-2 text-left disabled:opacity-60"
+        className={
+          labelOnRight
+            ? 'w-28 rounded-xl border border-black/10 bg-v03-bg-light px-3 py-2 text-left disabled:opacity-60'
+            : 'mt-1 w-full rounded-xl border border-black/10 bg-v03-bg-light px-3 py-2 text-left disabled:opacity-60'
+        }
         value={value}
         onChange={(event) => onChange(event.target.value)}
         step={integer ? 1 : 0.1}
@@ -638,18 +738,6 @@ function SaveButton({ label, onClick, disabled }: { label: string; onClick: () =
       disabled={disabled}
       onClick={onClick}
       className="rounded-full bg-v03-accent px-4 py-2 text-sm text-v03-green-900 disabled:opacity-60"
-    >
-      {label}
-    </button>
-  );
-}
-
-function ModeButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-sm ${active ? 'bg-v03-accent text-v03-green-900' : 'bg-v03-bg-light'}`}
     >
       {label}
     </button>

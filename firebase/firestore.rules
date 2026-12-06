@@ -163,6 +163,13 @@ service cloud.firestore {
 
         resource != null && resource.data.parentId == request.auth.uid;
 
+      // Ops console: admin may set the child's phone, and nothing else.
+      allow update: if isAdmin()
+        && resource != null
+        && request.resource.data.parentId == resource.data.parentId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceType', 'updatedAt'])
+        && request.resource.data.deviceType in ['ios', 'android'];
+
     }
 
     

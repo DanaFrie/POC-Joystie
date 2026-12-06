@@ -13,13 +13,13 @@ const HE_MONTHS = [
   'בדצמבר',
 ] as const;
 
-/** Inclusive challenge window label, e.g. `9-16 באוגוסט` or `31 באוגוסט-6 בספטמבר`. */
+/** Inclusive week label, Sunday through Saturday. `challengeDays` is the days before Saturday. */
 export function formatDealDateRange(startIso?: string, challengeDays = 6): string {
   if (!startIso) return '';
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return '';
   const end = new Date(start);
-  end.setDate(end.getDate() + Math.max(0, challengeDays - 1));
+  end.setDate(end.getDate() + Math.max(0, challengeDays));
 
   const sd = start.getDate();
   const ed = end.getDate();

@@ -273,7 +273,7 @@ function generateWeek(
     const weeklyUpload = challenge.weeklyUpload;
     const minutesPerDay = weeklyUpload?.processedData?.minutesPerDay;
     let status: WeekDay['status'];
-    const useWeeklyOnly = minutesPerDay && !isFuture && !isRedemptionDay;
+    const useWeeklyOnly = minutesPerDay && !isFuture;
     if (useWeeklyOnly) {
       const mins = minutesPerDay[dayName];
       if (mins != null) {
@@ -333,9 +333,7 @@ function calculateWeeklyTotals(
   const dailyBudget = challengeDailyBudget(challenge);
   const coinsMaxPossible = dailyBudget * challenge.challengeDays;
   
-  // Get approved non-redemption days
-  const nonRedemptionDays = week.filter(day => !day.isRedemptionDay);
-  const approvedDays = nonRedemptionDays.filter(day => 
+  const approvedDays = week.filter(day => 
     day.parentAction === 'approved' || !day.requiresApproval
   );
   
@@ -469,7 +467,6 @@ export function mergeWeekWithWeeklyUpload(
   };
 
   return week.map((day) => {
-    if (day.isRedemptionDay) return day;
     const date = parseDate(day.date);
     const dayName = getHebrewDayName(date);
     const mins = minutesPerDay[dayName] ?? minutesPerDay[hebrewToEn[dayName]];

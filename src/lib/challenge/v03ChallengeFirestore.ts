@@ -12,6 +12,8 @@ import {
   formatIsoDate,
   nextDealStartSunday,
   redeemSaturdaysSinceStart,
+  CHALLENGE_WEEK_DAYS,
+  remainingAfterDayMinutes,
   remainingOnCard,
   roundMoney,
   V03_CHALLENGE_DAYS,
@@ -251,8 +253,18 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
   const done = new Set(existing.filter((w) => w.status === 'done').map((w) => w.sunday));
   const hourly = deal.hourlyRate ?? 0;
   const budget = deal.selectedBudget ?? 0;
-  const measuredHours = roundMoney((deal.weeklyUpload?.processedData?.screenTimeMinutes ?? 0) / 60, 1);
-  const amount = remainingOnCard(budget, measuredHours, hourly);
+  const perDay = deal.weeklyUpload?.processedData?.minutesPerDay;
+  const explicitPocket = deal.weeklyUpload?.processedData?.pocketMoney;
+  const targetHours = deal.targetDailyHours ?? deal.dailyScreenTimeGoal ?? deal.baselineDailyHours ?? 0;
+  const measuredMinutes = deal.weeklyUpload?.processedData?.screenTimeMinutes ?? 0;
+  const measuredHours = roundMoney(measuredMinutes / 60, 1);
+  const dayNames = CHALLENGE_WEEK_DAYS;
+  const amount =
+    explicitPocket != null
+      ? explicitPocket
+      : perDay && dayNames.some((day) => typeof perDay[day] === 'number')
+        ? remainingAfterDayMinutes(budget, hourly, targetHours, dayNames.map((day) => perDay[day]))
+        : remainingOnCard(budget, measuredHours, hourly);
   const start = new Date(deal.startDate);
   let added = 0;
   let settled = 0;

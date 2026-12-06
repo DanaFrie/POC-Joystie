@@ -152,6 +152,8 @@ export interface WeeklyUpload {
     screenTimeMinutes: number; // Total screen time in minutes (sum of all days)
     /** Minutes per day (Hebrew day name -> minutes). From single weekly processing. */
     minutesPerDay?: Record<string, number>;
+    /** Operator correction of the week's pocket money. Used instead of recomputing from the days. */
+    pocketMoney?: number;
     apps?: Array<{
       name: string;
       timeUsed: number; // Minutes

@@ -10,7 +10,7 @@ import { getUser } from '@/lib/api/users';
 import {
   describeOpsFamily,
   measuredSundays,
-  minutesForPocketMoney,
+  pocketMoneyFromDays,
   pocketMoneyFromMinutes,
   publishedSundayOf,
   type OpsFamilyView,
@@ -116,6 +116,20 @@ export async function reloadOpsFamily(challengeId: string): Promise<OpsFamilyVie
   return loadView(challenge);
 }
 
+/** Writes the child's phone. Admin-only in the security rules. */
+export async function saveChildDeviceType(childId: string, device: 'ios' | 'android'): Promise<void> {
+  try {
+    const { doc, updateDoc } = await import('firebase/firestore');
+    const db = await getFirestoreInstance();
+    await updateDoc(doc(db, 'children', childId), {
+      deviceType: device,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    throw hebrewError(error, 'שגיאה בשמירת סוג המכשיר.');
+  }
+}
+
 export async function saveFamilyOps(
   parentId: string,
   stage: FamilyOpsStage | '',
@@ -174,7 +188,7 @@ export async function saveOperatorWeek(
     );
     const now = new Date();
     if (done || weekIsLocked(fresh, sunday, now)) {
-      throw new Error('הטקס כבר נסגר לשבוע הזה.');
+      throw new Error('מפגש הדיל כבר נסגר לשבוע הזה.');
     }
 
     const opsWeeks: Record<string, OpsWeekEntry> = { ...(fresh.opsWeeks ?? {}) };
@@ -194,14 +208,15 @@ export async function saveOperatorWeek(
     if (!numbers) throw new Error('אין מספרים לשמירה.');
     const budget = fresh.selectedBudget ?? 0;
     const rate = fresh.hourlyRate ?? 0;
-    let screenTimeMinutes = numbers.totalMinutes;
-    if (numbers.pocketOverride != null && rate > 0) {
-      const computed = pocketMoneyFromMinutes(budget, numbers.totalMinutes, rate);
-      if (Math.abs(numbers.pocketOverride - computed) > 0.05) {
-        const solved = minutesForPocketMoney(budget, rate, numbers.pocketOverride);
-        if (solved != null) screenTimeMinutes = solved;
-      }
-    }
+    const targetHours = fresh.targetDailyHours ?? fresh.dailyScreenTimeGoal ?? fresh.baselineDailyHours ?? 0;
+    const screenTimeMinutes = numbers.totalMinutes;
+    const computedPocket = numbers.minutesPerDay
+      ? pocketMoneyFromDays(budget, rate, targetHours, numbers.minutesPerDay)
+      : pocketMoneyFromMinutes(budget, screenTimeMinutes, rate);
+    const pocketOverride =
+      numbers.pocketOverride != null && Math.abs(numbers.pocketOverride - computedPocket) > 0.05
+        ? numbers.pocketOverride
+        : null;
 
     const weeklyUpload: WeeklyUpload = {
       screenshotUrl: '',
@@ -209,9 +224,11 @@ export async function saveOperatorWeek(
       uploadedBy: 'operator',
       status: 'pending',
       weekSunday: sunday,
-      processedData: numbers.minutesPerDay
-        ? { screenTimeMinutes, minutesPerDay: numbers.minutesPerDay }
-        : { screenTimeMinutes },
+      processedData: {
+        screenTimeMinutes,
+        ...(numbers.minutesPerDay ? { minutesPerDay: numbers.minutesPerDay } : {}),
+        ...(pocketOverride != null ? { pocketMoney: pocketOverride } : {}),
+      },
     };
     opsWeeks[sunday] = { weeklyUpload };
     const earliestOpen = measuredSundays(fresh, now).find(
@@ -226,7 +243,7 @@ export async function saveOperatorWeek(
     await invalidate(fresh.parentId, challengeId);
     return {
       published: shouldPublish,
-      pocketMoney: pocketMoneyFromMinutes(budget, screenTimeMinutes, rate),
+      pocketMoney: pocketOverride ?? computedPocket,
     };
   } catch (error) {
     throw hebrewError(error, 'שגיאה בשמירת זמן המסך.');

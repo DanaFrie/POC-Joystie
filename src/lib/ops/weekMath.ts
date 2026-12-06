@@ -1,5 +1,12 @@
 import { V03_CHALLENGE_DEFAULT_DAILY_HOURS } from '@/constants/v03-challenge';
-import { formatIsoDate, remainingOnCard, roundMoney } from '@/lib/challenge/v03ChallengeMath';
+import {
+  CHALLENGE_WEEK_DAYS,
+  formatIsoDate,
+  remainingAfterDayMinutes,
+  remainingOnCard,
+  roundMoney,
+  type ChallengeWeekDay,
+} from '@/lib/challenge/v03ChallengeMath';
 import type {
   FamilyOps,
   FamilyOpsFollowUp,
@@ -8,9 +15,9 @@ import type {
   WeeklyUpload,
 } from '@/types/firestore';
 
-/** Sunday through Friday. Saturday is redeem day and is not measured. */
-export const MEASURED_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'] as const;
-export type MeasuredDay = (typeof MEASURED_DAYS)[number];
+/** Sunday through Saturday. Screen time is read on all seven days. */
+export const MEASURED_DAYS = CHALLENGE_WEEK_DAYS;
+export type MeasuredDay = ChallengeWeekDay;
 
 export const DAY_LABELS: Record<MeasuredDay, string> = {
   ראשון: 'יום ראשון',
@@ -19,6 +26,7 @@ export const DAY_LABELS: Record<MeasuredDay, string> = {
   רביעי: 'יום רביעי',
   חמישי: 'יום חמישי',
   שישי: 'יום שישי',
+  שבת: 'יום שבת',
 };
 
 export const STAGE_LABELS: Record<FamilyOpsStage, string> = {
@@ -63,7 +71,7 @@ export type DealTerms = {
 
 export type OpsWeekView = {
   sunday: string;
-  friday: string;
+  saturday: string;
   rangeLabel: string;
   ceremonyOpen: boolean;
   done: boolean;
@@ -81,6 +89,7 @@ export type OpsWeekView = {
 export type OpsFamilyView = {
   challengeId: string;
   parentId: string;
+  childId: string;
   parentName: string;
   parentEmail: string;
   childName: string;
@@ -175,6 +184,21 @@ export function pocketMoneyFromMinutes(budget: number, minutes: number, hourlyRa
   return remainingOnCard(budget, measuredHours, hourlyRate);
 }
 
+/** Pocket money from each measured day's own minutes. Missing days are not treated as zero spend of an average. */
+export function pocketMoneyFromDays(
+  budget: number,
+  hourlyRate: number,
+  targetHours: number,
+  minutesByDay: Partial<Record<MeasuredDay, number>>
+): number {
+  return remainingAfterDayMinutes(
+    budget,
+    hourlyRate,
+    targetHours,
+    MEASURED_DAYS.map((day) => minutesByDay[day])
+  );
+}
+
 /** Minutes whose ceremony remainder is as close as possible to the shekel figure. */
 export function minutesForPocketMoney(
   budget: number,
@@ -218,6 +242,51 @@ export function deviceHint(device?: string | null): string {
   return 'סוג המכשיר לא שמור על הילד. לפני הזנת הדקות צריך לדעת אם זה אייפון או אנדרואיד, כי השבוע בצילום לא זהה.';
 }
 
+const OCR_DAY_ALIASES: Record<string, MeasuredDay> = {
+  ראשון: 'ראשון',
+  'יום ראשון': 'ראשון',
+  sun: 'ראשון',
+  sunday: 'ראשון',
+  שני: 'שני',
+  'יום שני': 'שני',
+  mon: 'שני',
+  monday: 'שני',
+  שלישי: 'שלישי',
+  'יום שלישי': 'שלישי',
+  tue: 'שלישי',
+  tuesday: 'שלישי',
+  רביעי: 'רביעי',
+  'יום רביעי': 'רביעי',
+  wed: 'רביעי',
+  wednesday: 'רביעי',
+  חמישי: 'חמישי',
+  'יום חמישי': 'חמישי',
+  thu: 'חמישי',
+  thursday: 'חמישי',
+  שישי: 'שישי',
+  'יום שישי': 'שישי',
+  fri: 'שישי',
+  friday: 'שישי',
+  שבת: 'שבת',
+  'יום שבת': 'שבת',
+  sat: 'שבת',
+  saturday: 'שבת',
+};
+
+/** Sunday-Saturday minutes from a weekly screenshot read. */
+export function measuredMinutesFromOcr(
+  minutesPerDay: Record<string, number> | undefined
+): Partial<Record<MeasuredDay, number>> {
+  const out: Partial<Record<MeasuredDay, number>> = {};
+  if (!minutesPerDay) return out;
+  for (const [raw, minutes] of Object.entries(minutesPerDay)) {
+    const day = OCR_DAY_ALIASES[raw.trim().toLowerCase()] ?? OCR_DAY_ALIASES[raw.trim()];
+    if (!day || !Number.isFinite(minutes) || minutes < 0) continue;
+    out[day] = Math.round(minutes);
+  }
+  return out;
+}
+
 export function collectDayMinutes(
   values: Record<MeasuredDay, string>
 ): { ok: true; minutesPerDay: Record<string, number>; total: number } | { ok: false; message: string } {
@@ -227,7 +296,7 @@ export function collectDayMinutes(
     if (raw === '') {
       return {
         ok: false,
-        message: 'חסרות דקות ליום אחד או יותר. אם הצילום לא מכסה את ששת הימים, סמנו שצריך צילום מסך נוסף.',
+        message: 'חסרות דקות ליום אחד או יותר. אם הצילום לא מכסה את שבעת הימים, סמנו שצריך צילום מסך נוסף.',
       };
     }
     if (!/^\d+$/.test(raw)) {
@@ -374,13 +443,22 @@ export function describeOpsFamily(input: {
       (minutesPerDay
         ? MEASURED_DAYS.reduce((sum, day) => sum + (minutesPerDay[day] ?? 0), 0)
         : null);
+    const targetHours =
+      challenge.targetDailyHours ?? challenge.dailyScreenTimeGoal ?? challenge.baselineDailyHours ?? 0;
+    const storedPocket = upload?.processedData?.pocketMoney;
     const pocketMoney =
-      totalMinutes == null ? null : pocketMoneyFromMinutes(budget, totalMinutes, rate);
+      storedPocket != null
+        ? storedPocket
+        : minutesPerDay
+          ? pocketMoneyFromDays(budget, rate, targetHours, minutesPerDay)
+          : totalMinutes == null
+            ? null
+            : pocketMoneyFromMinutes(budget, totalMinutes, rate);
     const earliestOpen = sundays.find((item) => !done.has(item));
     return {
       sunday,
-      friday: formatIsoDate(addDays(parseIsoDate(sunday), 5)),
-      rangeLabel: `${formatHebrewDate(sunday)} - ${formatHebrewDate(formatIsoDate(addDays(parseIsoDate(sunday), 5)))}`,
+      saturday: formatIsoDate(addDays(parseIsoDate(sunday), 6)),
+      rangeLabel: `${formatHebrewDate(sunday)} - ${formatHebrewDate(formatIsoDate(addDays(parseIsoDate(sunday), 6)))}`,
       ceremonyOpen: ceremonyIsOpen(sunday, doneWeek, now),
       done: doneWeek,
       screen,
@@ -433,6 +511,7 @@ export function describeOpsFamily(input: {
   return {
     challengeId: challenge.id,
     parentId: challenge.parentId,
+    childId: challenge.childId,
     parentName: parentName || 'הורה בלי שם',
     parentEmail: input.parent?.email ?? '',
     childName: input.child?.name?.trim() || 'ילד',

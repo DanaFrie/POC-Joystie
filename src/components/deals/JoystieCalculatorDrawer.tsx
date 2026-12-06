@@ -164,7 +164,7 @@ export function JoystieCalculatorDrawer({
   hourlyRate,
   averageHours,
   openBaseline = null,
-  onEditAverageHours,
+  onEditAverageHours: _onEditAverageHours,
   onEditTargetHours,
   onEditWeeklyBudget,
   onEditHourlyRate,
@@ -230,6 +230,7 @@ export function JoystieCalculatorDrawer({
     hourlyRate,
     averageHours,
   });
+  const weekBurn = rows.reduce((sum, row) => sum + row.burn, 0);
 
   return (
     <DealDrawerScreen
@@ -372,7 +373,7 @@ export function JoystieCalculatorDrawer({
                           {formatClockHours(row.hours)}
                         </span>
                         <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
-                          {row.burn > 0 ? `-₪${formatNumber(row.burn, 0)}` : '-'}
+                          {row.burn > 0 ? `-₪${formatNumber(row.burn, row.burn % 1 === 0 ? 0 : 1)}` : '-'}
                         </span>
                         <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
                           ₪{formatNumber(row.remaining, 0)}
@@ -386,15 +387,11 @@ export function JoystieCalculatorDrawer({
                   <div className="flex w-full items-center px-[15px] py-2.5">
                     <div className="flex min-w-0 flex-1 flex-col items-stretch gap-0.5">
                       <p className="w-full text-center font-rubik text-[12px] font-normal uppercase leading-[15px] text-[#00FFB3]">
-                        ממוצע זמן מסך יומי בפועל
+                        שחיקה השבוע
                       </p>
-                      <EditableMetricValue
-                        onClick={onEditAverageHours}
-                        valueClassName="font-rubik text-[18px] font-bold leading-[21.6px] text-white"
-                        hitClassName="after:-inset-[12px]"
-                      >
-                        {formatHebrewHoursLabel(averageHours)}
-                      </EditableMetricValue>
+                      <p className="w-full text-center font-rubik text-[18px] font-bold leading-[21.6px] text-white">
+                        {weekBurn > 0 ? `-₪${formatNumber(weekBurn, weekBurn % 1 === 0 ? 0 : 1)}` : '-'}
+                      </p>
                     </div>
                     <div
                       className="mx-2 h-10 w-px shrink-0 bg-[#ABBEC3]"

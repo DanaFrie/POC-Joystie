@@ -21,14 +21,14 @@ type ParentRedemptionConfirmOverlayProps = {
   childName: string;
   weeklyBudget: number;
   hourlyRate: number;
-  /** Hours from OCR (sum of 6 days). Editable manually. */
+  /** Hours from OCR (sum of 7 days). Editable manually. */
   initialTotalHours: number;
   onClose: () => void;
   onConfirm: (result: ParentRedemptionConfirmResult) => void;
 };
 
 /**
- * Parent redemption confirmation — total 6-day hours (manual override) + redeem amount.
+ * Parent redemption confirmation — total 7-day hours (manual override) + redeem amount.
  * No graphs.
  */
 export function ParentRedemptionConfirmOverlay({

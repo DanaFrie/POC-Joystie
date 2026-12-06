@@ -33,9 +33,7 @@ import {
   parentLabelFromGender,
   parentWalletGateHeadline,
 } from '@/lib/challenge/v03DashboardChallenge';
-import {
-  remainingOnCard,
-} from '@/lib/challenge/v03ChallengeMath';
+import { remainingAfterDayMinutes } from '@/lib/challenge/v03ChallengeMath';
 import type { DashboardState, WeekDay } from '@/types/dashboard';
 import { getChildShareCardAccess } from '@/lib/api/shareCard';
 import { createContextLogger } from '@/utils/logger';
@@ -90,7 +88,6 @@ function sundayIndexFromDayName(name: string): number | null {
 function minutesBySundayIndexFromWeek(week: WeekDay[]): number[] {
   const out = [0, 0, 0, 0, 0, 0, 0];
   for (const day of week) {
-    if (day.isRedemptionDay) continue;
     const idx = sundayIndexFromDayName(day.dayName);
     if (idx == null) continue;
     out[idx] = Math.round(day.screenTimeMinutes ?? day.screenTimeUsed * 60);
@@ -156,11 +153,10 @@ export function ChildDashboardScreen({
     () => minutesBySundayIndexFromWeek(dashboardData.week ?? []),
     [dashboardData.week]
   );
-  const weekHours = weekMinutes.reduce((sum, minutes) => sum + minutes, 0) / 60;
-  const lastEarned =
-    weekHours > 0
-      ? remainingOnCard(weeklyBudget, weekHours, hourlyRate)
-      : weeklyEarned;
+  const targetHours = challenge.targetDailyHours ?? challenge.dailyScreenTimeGoal ?? 0;
+  const lastEarned = weekMinutes.some((minutes) => minutes > 0)
+    ? remainingAfterDayMinutes(weeklyBudget, hourlyRate, targetHours, weekMinutes)
+    : weeklyEarned;
   const showLastWeekCard =
     phase === 'betweenDeals' &&
     !parentDealPending &&

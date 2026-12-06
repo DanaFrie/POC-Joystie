@@ -1,7 +1,7 @@
 import type { ProcessScreenshotResponse } from '@/lib/api/screenshot';
-import { moneyBurned, remainingOnCard, roundMoney } from '@/lib/challenge/v03ChallengeMath';
+import { CHALLENGE_WEEK_DAYS, dayOverTargetBurn, dayScreenHours, moneyBurned, remainingOnCard, roundMoney } from '@/lib/challenge/v03ChallengeMath';
 
-/** Sum screen-time minutes from weekly OCR (6 challenge days). */
+/** Sum screen-time minutes from weekly OCR (Sunday through Saturday). */
 export function totalMinutesFromWeeklyOcr(data: {
   minutes?: number;
   minutes_per_day?: Record<string, number>;
@@ -26,12 +26,26 @@ export type RedemptionSettlement = {
 export function computeRedemptionSettlement(
   weeklyBudget: number,
   hourlyRate: number,
-  ocr: Pick<ProcessScreenshotResponse, 'minutes' | 'minutes_per_day'>
+  ocr: Pick<ProcessScreenshotResponse, 'minutes' | 'minutes_per_day'>,
+  targetHours = 0
 ): RedemptionSettlement {
   const totalMinutes = totalMinutesFromWeeklyOcr(ocr);
   const totalHours = roundMoney(totalMinutes / 60, 1);
-  const burnedAmount = roundMoney(moneyBurned(totalHours, hourlyRate));
-  const remainingAmount = remainingOnCard(weeklyBudget, totalHours, hourlyRate);
+  const dayNames = CHALLENGE_WEEK_DAYS;
+  const perDay = ocr.minutes_per_day;
+  const hasDays = perDay != null && dayNames.some((day) => typeof perDay[day] === 'number');
+  const burnedAmount = hasDays
+    ? roundMoney(
+        dayNames.reduce((sum, day) => {
+          const minutes = perDay?.[day];
+          if (typeof minutes !== 'number') return sum;
+          return sum + dayOverTargetBurn(dayScreenHours(minutes), targetHours, hourlyRate);
+        }, 0)
+      )
+    : roundMoney(moneyBurned(totalHours, hourlyRate));
+  const remainingAmount = hasDays
+    ? Math.max(0, roundMoney(weeklyBudget - burnedAmount, 1))
+    : remainingOnCard(weeklyBudget, totalHours, hourlyRate);
 
   return {
     totalMinutes,
@@ -51,4 +65,4 @@ export function formatMinutesAsHours(minutes: number): string {
   return `${rounded} שע׳`;
 }
 
-export const REDEMPTION_CHALLENGE_DAYS_LABEL = 'ששת ימי הדיל';
+export const REDEMPTION_CHALLENGE_DAYS_LABEL = 'שבעת ימי הדיל';

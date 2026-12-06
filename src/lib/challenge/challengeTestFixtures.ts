@@ -69,6 +69,6 @@ export const CHALLENGE_TEST_DEFAULTS = {
   hourlyRate: V03_CHALLENGE_HOURLY_RATE.default,
   /** Mock “from onboarding” estimated daily hours. */
   estimatedDailyHours: 1.5,
-  /** Mock OCR total minutes over 6 days (~9h). */
+  /** Mock OCR total minutes over 7 days (~9h). */
   ocrTotalMinutes: 540,
 } as const;

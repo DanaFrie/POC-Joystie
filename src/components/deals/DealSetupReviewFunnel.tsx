@@ -22,7 +22,7 @@ import {
 import { JoystieCalculatorDrawer } from '@/components/deals/JoystieCalculatorDrawer';
 import { WhatsAppSkipDrawer } from '@/components/deals/WhatsAppSkipDrawer';
 import {
-  joystieCalculatorWeek,
+  remainingIfEachDayIs,
   type CalculatorSnapshot,
 } from '@/lib/challenge/joystieCalculator';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
@@ -47,7 +47,7 @@ import {
   V03_CHALLENGE_BUDGET,
   V03_CHALLENGE_HOURLY_RATE,
 } from '@/constants/v03-challenge';
-import { roundMoney, V03_CHALLENGE_DAYS } from '@/lib/challenge/v03ChallengeMath';
+import { CHALLENGE_WEEK_DAY_COUNT, roundMoney } from '@/lib/challenge/v03ChallengeMath';
 import {
   DORI_WHATSAPP_CONSULT_MESSAGE,
   DORI_WHATSAPP_PHONE,
@@ -759,13 +759,13 @@ export function DealSetupReviewFunnel({
   }, [step]);
 
   const savedDaily = Math.max(0, roundMoney(baselineHours - targetHours, 1));
-  const savedWeekly = roundMoney(savedDaily * V03_CHALLENGE_DAYS, 1);
-  const exampleRemaining = joystieCalculatorWeek({
+  const savedWeekly = roundMoney(savedDaily * CHALLENGE_WEEK_DAY_COUNT, 1);
+  const exampleRemaining = remainingIfEachDayIs({
     targetHours,
     weeklyBudget,
     hourlyRate,
-    averageHours: exampleHours,
-  }).finalRemaining;
+    eachDayHours: exampleHours,
+  });
 
   const weekMeta = DEAL_SETUP_WEEK_LABEL;
   const targetLabel = formatHebrewHoursLabel(targetHours);
