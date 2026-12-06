@@ -37,6 +37,17 @@ __pycache__/
 *.tsbuildinfo
 next-env.d.ts
 
+# Phone apps (mobile/)
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/**/build/
+mobile/android/local.properties
+mobile/android/.idea/
+mobile/android/app/src/*/google-services.json
+mobile/android/keystore.properties
+*.jks
+*.keystore
+
 # Large files that should not be committed
 *.node
 .next/

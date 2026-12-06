@@ -81,6 +81,11 @@ Infra and playbook are **out of code**. Do not add WhatsApp Business API, templa
 - Improve accuracy and the assumptions the processor makes
 - Keep the Cloud Run screenshot flow
 
+## Android screen time
+
+- Phone apps live under `mobile/` (`mobile/android/`, later `mobile/ios/`).
+- Android screen time comes from the native helper in `mobile/android/` (`joystie.child.app`, branch `feat/android-screen-time`). iOS stays on screenshots.
+
 ## UI
 
 - Figma preview chrome (iPhone and Android status bars and home indicators) is preview-only. Do not render it or pad the 375×812 artboard to mimic it.

@@ -170,6 +170,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceType', 'updatedAt'])
         && request.resource.data.deviceType in ['ios', 'android'];
 
+      // Android helper minutes per local day. Written by Cloud Functions only.
+      match /device_usage/{date} {
+        allow read: if isAdmin() ||
+          (isAuthenticated() && get(/databases/$(database)/documents/children/$(childId)).data.parentId == request.auth.uid);
+        allow write: if false;
+      }
+
+    }
+
+    // Android pairing codes — Cloud Functions only.
+    match /device_pairings/{code} {
+      allow read, write: if false;
     }
 
     
@@ -188,13 +200,22 @@ service cloud.firestore {
 
       allow read: if true;
 
+      // weeklyUpload.source is set by ops (admin) and Cloud Functions only.
+      // Other writers may keep it or drop it, never set or change it.
+      function keepsWeekSource() {
+        let newSource = request.resource.data.get('weeklyUpload', {}).get('source', null);
+        let oldSource = resource.data.get('weeklyUpload', {}).get('source', null);
+        return newSource == oldSource || newSource == null;
+      }
+
       // Child deal accept / redemption — any auth state (incl. anonymous child).
       // Only moneyGoals + weeklyUpload; parentId/childId immutable.
       allow update: if resource != null &&
         request.resource.data.parentId == resource.data.parentId &&
         request.resource.data.childId == resource.data.childId &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['weeklyUpload', 'moneyGoals', 'pendingRedeemChoice', 'updatedAt']);
+          .hasOnly(['weeklyUpload', 'moneyGoals', 'pendingRedeemChoice', 'updatedAt']) &&
+        keepsWeekSource();
 
       // Create / full update / delete for owning parent
 
@@ -203,7 +224,8 @@ service cloud.firestore {
 
       allow update: if isAuthenticated() &&
         resource != null &&
-        resource.data.parentId == request.auth.uid;
+        resource.data.parentId == request.auth.uid &&
+        keepsWeekSource();
 
       allow delete: if isAuthenticated() &&
         resource != null &&

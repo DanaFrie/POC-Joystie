@@ -27,6 +27,7 @@ export type OperatorWeekNumbers = {
   minutesPerDay?: Record<string, number>;
   /** Set when the operator edited the shekel figure away from the minute total. */
   pocketOverride?: number | null;
+  source: 'manual' | 'screenshot';
 };
 
 async function invalidate(parentId: string, challengeId: string) {
@@ -222,6 +223,7 @@ export async function saveOperatorWeek(
       screenshotUrl: '',
       uploadedAt: new Date().toISOString(),
       uploadedBy: 'operator',
+      source: numbers.source,
       status: 'pending',
       weekSunday: sunday,
       processedData: {

@@ -497,6 +497,7 @@ function WeekForm({
   const [pocket, setPocket] = useState(week.pocketMoney == null ? '' : String(roundMoney(week.pocketMoney, 1)));
   const [pocketDirty, setPocketDirty] = useState(overrideOnLoad);
   const [daysEdited, setDaysEdited] = useState(false);
+  const [fromScreenshot, setFromScreenshot] = useState(week.source === 'screenshot');
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -565,6 +566,7 @@ function WeekForm({
                       });
                       setDaysEdited(true);
                       setPocketDirty(false);
+                      setFromScreenshot(true);
                       const missing = MEASURED_DAYS.some((day) => filled[day] == null);
                       if (result.manual_review_required || result.error || missing) {
                         setReadNote('הדקות נכנסו לשדות. הקריאה לא מלאה, כדאי לבדוק לפני שמירה.');
@@ -639,6 +641,7 @@ function WeekForm({
                     totalMinutes,
                     minutesPerDay,
                     pocketOverride,
+                    source: fromScreenshot ? 'screenshot' : 'manual',
                   },
                 });
                 const figure = saved.pocketMoney == null ? '' : ` דמי כיס לשבוע: ${formatShekels(saved.pocketMoney)}.`;

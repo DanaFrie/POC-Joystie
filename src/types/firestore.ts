@@ -99,6 +99,15 @@ export interface FirestoreChild {
   gender: 'boy' | 'girl';
   /** Phone picked in onboarding. Written while `onboarding === false`, kept after it is true. */
   deviceType?: 'ios' | 'android';
+  /** Screen-time app paired on the child's phone. Written by Cloud Functions. */
+  screenTimeDevice?: {
+    platform: 'android' | 'ios';
+    pairedAt: string;
+    lastSyncAt?: string;
+    permissionGranted: boolean;
+    tz?: string;
+    appVersion?: string;
+  };
   /** Kept cash from redeem. Separate from goal money. */
   cashBalance?: number;
   /** Kept goal-directed money from redeem. */
@@ -138,7 +147,9 @@ export interface FirestoreChild {
 export interface WeeklyUpload {
   screenshotUrl: string; // Screenshot URL from Firebase Storage. Empty when an operator typed the numbers.
   uploadedAt: string; // ISO timestamp
-  uploadedBy: 'parent' | 'child' | 'operator'; // Who entered the week
+  uploadedBy: 'operator' | 'device'; // Who entered the week
+  /** How the minutes were obtained. Absent on weeks saved before this field existed. */
+  source?: 'manual' | 'screenshot' | 'android_usage';
   // TODO(redeemWeek): nothing writes 'approved' or 'rejected' since the parent approves in /deal-redeem,
   // so status stays 'pending' after approval and the dashboard auto-redirect replays. A server-side
   // redeemWeek function should set 'approved'; decide whether 'rejected' is still needed.

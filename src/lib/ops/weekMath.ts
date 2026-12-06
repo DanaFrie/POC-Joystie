@@ -82,6 +82,7 @@ export type OpsWeekView = {
   minutesPerDay: Partial<Record<MeasuredDay, number>> | null;
   totalMinutes: number | null;
   pocketMoney: number | null;
+  source: WeeklyUpload['source'] | null;
   canEdit: boolean;
   canPublish: boolean;
 };
@@ -468,6 +469,7 @@ export function describeOpsFamily(input: {
       minutesPerDay,
       totalMinutes,
       pocketMoney,
+      source: upload?.source ?? null,
       canEdit: !doneWeek && screen !== 'approved',
       canPublish: screen === 'entered' && !published && earliestOpen === sunday,
     };

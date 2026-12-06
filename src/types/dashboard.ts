@@ -51,7 +51,7 @@ export interface WeeklyUploadSummary {
   status: 'waiting' | 'pending_approval' | 'approved' | 'rejected' | 'not_uploaded';
   screenshotUrl?: string;
   uploadedAt?: string;
-  uploadedBy?: 'parent' | 'child' | 'operator';
+  uploadedBy?: 'operator' | 'device';
   // Child's estimate
   childEstimate?: {
     metGoal: boolean;
