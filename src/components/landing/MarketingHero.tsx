@@ -127,7 +127,7 @@ function HeroTitleMark({
           decoding="async"
           fetchPriority="high"
           aria-hidden
-          className="pointer-events-none absolute left-1/2 top-[calc(100%+3px)] z-[1] h-[24px] w-[122%] max-w-none -translate-x-1/2"
+          className="pointer-events-none absolute left-1/2 top-[calc(100%+2px)] z-[1] h-[16px] w-[108%] max-w-none -translate-x-1/2"
           style={{ objectFit: 'fill' }}
         />
       </span>
@@ -136,11 +136,10 @@ function HeroTitleMark({
 
   const markClass =
     variant === 'mobile-he'
-      ? 'absolute left-1/2 top-[calc(100%-1px)] z-[1] h-5 w-[144px] max-w-none -translate-x-1/2'
+      ? 'absolute left-1/2 top-[calc(100%-2px)] z-[1] h-[14px] w-[135px] max-w-none -translate-x-1/2'
       : variant === 'desktop-en'
-        ? /* lower 10px vs baseline */
-          'absolute left-1/2 top-[calc(100%+8px)] z-[1] h-7 w-[320px] max-w-none -translate-x-1/2'
-        : 'absolute left-1/2 top-[calc(100%-4px)] z-[1] w-[247px] max-w-none -translate-x-1/2';
+        ? 'absolute left-1/2 top-[calc(100%+6px)] z-[1] h-[22px] w-[108%] max-w-none -translate-x-1/2'
+        : 'absolute left-1/2 top-[calc(100%-6px)] z-[1] h-7 w-[215px] max-w-none -translate-x-1/2';
 
   return (
     <span className="relative inline-block">
@@ -298,20 +297,20 @@ export function MarketingHero() {
                   <div className="landing-hero-item landing-hero-item--2 flex w-full min-w-0 justify-center overflow-visible px-2">
                     <h1
                       ref={mobileTitleRef}
-                      className="w-max origin-top overflow-visible text-center font-rubik text-[40px] leading-[1.05] tracking-[-1.2px] text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.1)]"
-                      style={{ fontWeight: 760 }}
+                      className="w-max origin-top overflow-visible text-center font-rubik text-[40px] font-extrabold leading-[1.05] tracking-[-2.4px] text-white [text-shadow:2px_2px_6px_rgba(1,18,38,0.2)]"
                     >
                       <span className="block whitespace-nowrap">{ui.heroTitleLine1}</span>
                       <span className="block whitespace-nowrap">
+                        {ui.heroTitleLine2Before ? <>{ui.heroTitleLine2Before} </> : null}
                         <HeroTitleMark variant="mobile-en">
                           {ui.heroTitleMobileUnderline}
-                        </HeroTitleMark>{' '}
-                        {ui.heroTitleMobileLine2After}
+                        </HeroTitleMark>
+                        {ui.heroTitleMobileLine2After ? <> {ui.heroTitleMobileLine2After}</> : null}
                       </span>
                     </h1>
                   </div>
                 </div>
-                <p className="landing-hero-item landing-hero-item--3 w-full font-sf text-[16px] font-normal leading-[1.28] tracking-[-0.48px] text-[#d1edf4]">
+                <p className="landing-hero-item landing-hero-item--3 w-full font-sf text-[16px] font-normal leading-[1.39] tracking-[-0.48px] text-[#d1edf4]">
                   {ui.heroBodyMobile}
                 </p>
               </>
@@ -325,14 +324,15 @@ export function MarketingHero() {
                   <div className="landing-hero-item landing-hero-item--2 flex w-full min-w-0 justify-center overflow-x-clip">
                     <h1
                       ref={mobileTitleRef}
-                      className="w-max origin-top text-center font-rubik text-[40px] font-bold leading-[1.1] tracking-[-1.2px] text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.1)]"
+                      className="w-max origin-top text-center font-rubik text-[50px] font-bold leading-[1.1] tracking-[-1.5px] text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.1)]"
                     >
                       <span className="block whitespace-nowrap">{ui.heroTitleLine1}</span>
                       <span className="block whitespace-nowrap">
+                        {ui.heroTitleLine2Before ? <>{ui.heroTitleLine2Before} </> : null}
                         <HeroTitleMark variant="mobile-he">
                           {ui.heroTitleUnderline}
-                        </HeroTitleMark>{' '}
-                        {ui.heroTitleLine2After}
+                        </HeroTitleMark>
+                        {ui.heroTitleLine2After ? <> {ui.heroTitleLine2After}</> : null}
                       </span>
                     </h1>
                   </div>
@@ -352,22 +352,28 @@ export function MarketingHero() {
               ref={mobileCtaRef}
               className="flex w-max flex-row items-center justify-center gap-[7px]"
             >
-              <a
-                href="#what-is-joystie"
-                className={`landing-hero-item landing-hero-item--4 box-border inline-flex h-[46px] shrink items-center justify-center whitespace-nowrap rounded-[16px] border border-solid border-white bg-white/15 font-rubik text-[16px] font-bold not-italic leading-[1.28] tracking-[-0.32px] text-white shadow-[2px_2px_20px_rgba(0,0,0,0.05)] backdrop-blur-[10px] transition-[filter,transform,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/25 ${
-                  isEn
-                    ? 'gap-[25px] px-4 py-[9px] text-left'
-                    : 'gap-3 px-[22px] py-[11px] text-right'
-                }`}
-              >
-                {ui.heroLearnMore}
-              </a>
+              {isEn ? (
+                <a
+                  href="#what-is-joystie"
+                  className="landing-hero-item landing-hero-item--4 box-border inline-flex h-[46px] shrink items-center justify-center whitespace-nowrap rounded-[16px] border border-solid border-white bg-white/10 px-4 py-[9px] font-rubik text-[16px] font-semibold leading-[1.28] tracking-[-0.64px] text-white shadow-[2px_2px_20px_rgba(0,0,0,0.05)] backdrop-blur-[10px] transition-[filter,transform,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/20"
+                >
+                  {ui.heroLearnMore}
+                </a>
+              ) : null}
               <MarketingCtaButton
                 href="/onboarding"
                 label={ui.joinJoystie}
                 size="mobile"
                 className="landing-hero-item landing-hero-item--4 shrink"
               />
+              {isEn ? null : (
+                <a
+                  href="#what-is-joystie"
+                  className="landing-hero-item landing-hero-item--4 box-border inline-flex h-[46px] shrink items-center justify-center whitespace-nowrap rounded-[16px] border border-solid border-white bg-transparent px-[22px] py-[11px] font-rubik text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white transition-[filter,transform,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/10"
+                >
+                  {ui.heroLearnMore}
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -387,58 +393,58 @@ export function MarketingHero() {
             <div className="mx-auto flex w-full max-w-[900px] flex-col items-center gap-8 text-center">
               <div className="flex h-[194px] w-[638px] max-w-full flex-col items-center justify-center gap-[13px]">
                 <div className="landing-hero-item landing-hero-item--1 inline-flex items-center justify-center gap-2.5 px-[13px] py-[3px]">
-                  <p className="text-center font-rubik text-[16px] font-normal leading-[16.8px] tracking-[4.96px] text-[#01639C]">
+                  <p className="text-center font-rubik text-[16px] font-normal leading-[1.05] tracking-[4.96px] text-[#e6e6e6]">
                     {ui.heroEyebrow}
                   </p>
                 </div>
                 <div className="landing-hero-item landing-hero-item--2 flex w-full justify-center overflow-visible">
-                  <h1
-                    className="inline-flex flex-col items-center overflow-visible text-center font-rubik text-[75px] leading-[1.05] tracking-[-2.25px] text-[#06171B]"
-                    style={{ fontWeight: 760 }}
-                  >
+                  <h1 className="inline-flex max-w-[577px] flex-col items-center overflow-visible text-center font-rubik text-[70px] font-extrabold leading-[1.05] tracking-[-4.2px] text-white [text-shadow:2px_2px_8px_rgba(0,0,0,0.1)]">
                     <span className="whitespace-nowrap">{ui.heroTitleLine1}</span>
                     <span className="whitespace-nowrap">
+                      {ui.heroTitleLine2Before ? <>{ui.heroTitleLine2Before} </> : null}
                       <HeroTitleMark variant="desktop-en">
                         {ui.heroTitleUnderline}
-                      </HeroTitleMark>{' '}
-                      {ui.heroTitleLine2After}
+                      </HeroTitleMark>
+                      {ui.heroTitleLine2After ? <> {ui.heroTitleLine2After}</> : null}
                     </span>
                   </h1>
                 </div>
               </div>
-              <p className="landing-hero-item landing-hero-item--3 inline-flex max-w-none flex-col items-center text-center font-rubik text-[22px] font-normal leading-[25.3px] text-[rgba(6,23,27,0.80)]">
-                <span className="whitespace-nowrap">{ui.heroBodyDesktopL1}</span>
-                <span className="whitespace-nowrap">{ui.heroBodyDesktopL2}</span>
+              <p className="landing-hero-item landing-hero-item--3 max-w-[638px] text-center font-rubik text-[22px] font-normal leading-[1.15] tracking-[-0.88px] text-white">
+                {ui.heroBodyDesktop}
               </p>
             </div>
           ) : (
             <>
               <div className="flex w-full flex-col items-center gap-[13px]">
-                <p className="landing-hero-item landing-hero-item--1 font-rubik text-[20px] tracking-[6.2px] text-[#01639c]">
+                <p className="landing-hero-item landing-hero-item--1 font-rubik text-[18px] leading-[1.05] tracking-[5.58px] text-[#b1d5e8]">
                   {ui.heroEyebrow}
                 </p>
-                <h1 className="landing-hero-item landing-hero-item--2 relative text-center font-rubik text-[65px] font-bold leading-[1.05] tracking-[-1.95px] text-[#05161a]">
+                <h1 className="landing-hero-item landing-hero-item--2 relative text-center font-rubik text-[75px] font-bold leading-[1.05] tracking-[-3px] text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.1)]">
                   {ui.heroTitleLine1}
                   <br />
+                  {ui.heroTitleLine2Before ? <>{ui.heroTitleLine2Before} </> : null}
                   <HeroTitleMark variant="desktop-he">
                     {ui.heroTitleUnderline}
-                  </HeroTitleMark>{' '}
-                  {ui.heroTitleLine2After}
+                  </HeroTitleMark>
+                  {ui.heroTitleLine2After ? <> {ui.heroTitleLine2After}</> : null}
                 </h1>
               </div>
-              <p className="landing-hero-item landing-hero-item--3 max-w-[638px] font-rubik text-2xl leading-[1.35] tracking-[-0.72px] text-[#2f2f2f]">
+              <p className="landing-hero-item landing-hero-item--3 max-w-[490px] font-rubik text-[24px] leading-[1.35] tracking-[-0.72px] text-white">
                 {ui.heroBodyDesktop}
               </p>
             </>
           )}
 
-          <div className="landing-hero-item landing-hero-item--4 flex flex-row items-center justify-center gap-8">
+          <div className="landing-hero-item landing-hero-item--4 flex flex-row items-center justify-center gap-[35px]">
             <MarketingCtaButton href="/onboarding" label={ui.joinJoystie} />
             <a
               href="#what-is-joystie"
-              className="inline-flex flex-row items-center gap-3 font-rubik text-lg font-bold tracking-[-0.36px] text-[#05161a] transition-opacity duration-500 ease-out hover:opacity-70"
+              className={`inline-flex flex-row items-center gap-3 font-rubik font-bold text-white transition-opacity duration-500 ease-out hover:opacity-70 ${
+                isEn ? 'text-[18px] leading-[1.33] tracking-[-0.72px]' : 'text-[18px] leading-[1.2] tracking-[-0.36px]'
+              }`}
             >
-              {ui.heroLearnMoreDesktop}
+              {ui.heroLearnMore}
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="6"
@@ -450,7 +456,7 @@ export function MarketingHero() {
               >
                 <path
                   d="M5.25037 9.7506L0.750067 5.2503L5.25037 0.75"
-                  stroke="#05161A"
+                  stroke="white"
                   strokeWidth="1.5001"
                   strokeMiterlimit="10"
                   strokeLinecap="round"

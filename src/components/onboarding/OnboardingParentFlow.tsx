@@ -1622,10 +1622,11 @@ export function OnboardingParentFlow({
             onContinue={
               preview
                 ? undefined
-                : () => {
-                    if (!subscriptionPlan) return;
+                : (plan) => {
+                    const chosen = plan ?? subscriptionPlan;
+                    if (!chosen) return;
                     setSubscriptionError(null);
-                    void createCardcomSubscriptionCheckout({ plan: subscriptionPlan })
+                    void createCardcomSubscriptionCheckout({ plan: chosen })
                       .then(({ checkoutUrl }) => {
                         window.location.href = checkoutUrl;
                       })

@@ -69,19 +69,23 @@ export function DashboardSubscriptionOverlay({
     preloadSubscriptionHero();
   }, [visible]);
 
-  const handleStartCheckout = useCallback(async () => {
-    if (!selectedPlan || checkoutBusy) return;
-    setCheckoutBusy(true);
-    setCheckoutError(null);
-    try {
-      const { checkoutUrl } = await createCardcomSubscriptionCheckout({ plan: selectedPlan });
-      window.location.href = checkoutUrl;
-    } catch (err) {
-      logger.error('createCardcomSubscriptionCheckout failed', err);
-      setCheckoutError(billingCallableErrorMessage(err));
-      setCheckoutBusy(false);
-    }
-  }, [selectedPlan, checkoutBusy]);
+  const handleStartCheckout = useCallback(
+    async (plan?: OnboardingSubscriptionPlan) => {
+      const chosen = plan ?? selectedPlan;
+      if (!chosen || checkoutBusy) return;
+      setCheckoutBusy(true);
+      setCheckoutError(null);
+      try {
+        const { checkoutUrl } = await createCardcomSubscriptionCheckout({ plan: chosen });
+        window.location.href = checkoutUrl;
+      } catch (err) {
+        logger.error('createCardcomSubscriptionCheckout failed', err);
+        setCheckoutError(billingCallableErrorMessage(err));
+        setCheckoutBusy(false);
+      }
+    },
+    [selectedPlan, checkoutBusy]
+  );
 
   const handleRedeemPromo = useCallback(async (code: string) => {
     setCheckoutError(null);
@@ -146,7 +150,7 @@ export function DashboardSubscriptionOverlay({
               selectedPlan={selectedPlan}
               onPlanChange={setSelectedPlan}
               onClose={requestClose}
-              onContinue={() => void handleStartCheckout()}
+              onContinue={(plan) => void handleStartCheckout(plan)}
               promoError={checkoutError}
               onRedeemPromo={handleRedeemPromo}
             />

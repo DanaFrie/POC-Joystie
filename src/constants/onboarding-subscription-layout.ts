@@ -123,37 +123,73 @@ export const ONBOARDING_SUBSCRIPTION = {
 
 export type OnboardingSubscriptionPlan = 'whatsapp' | 'personal';
 
-export const ONBOARDING_SUBSCRIPTION_PLANS: {
+export const SUBSCRIPTION_PLAN_CHECK = '/onboarding/parent/subscription-plan-check.svg';
+
+/** LTR order: personal peeks on the left, digital plan is the default center card. */
+export const ONBOARDING_SUBSCRIPTION_PLAN_CARDS: {
   id: OnboardingSubscriptionPlan;
   title: string;
-  price: string;
+  priceAmount: string;
+  pricePeriod: string;
+  laterAmount: string;
+  badge: string;
+  badgeTone: 'popular' | 'value';
+  badgeIcon: string;
+  disclaimer: string;
+  features: { label: string; icon: string; mentorLink?: boolean }[];
 }[] = [
   {
-    id: 'whatsapp',
-    title: 'ליווי בוואטסאפ',
-    price: '₪45 לחודש, ל-3 חודשים',
+    id: 'personal',
+    title: 'תוכנית משפחתית בהתאמה אישית',
+    priceAmount: '₪270',
+    pricePeriod: 'לחודש ל-3 חודשים',
+    laterAmount: '₪20',
+    badge: 'הכי משתלם',
+    badgeTone: 'value',
+    badgeIcon: '/onboarding/parent/subscription-badge-value.svg',
+    disclaimer: 'תשלום חודשי של ₪270, ניתן לבטל בכל עת',
+    features: [
+      {
+        label: 'כל מה שכלול במסלול הליווי הדיגיטלי',
+        icon: '/onboarding/parent/subscription-icon-spark.svg',
+      },
+      {
+        label: '3 מפגשי אונליין חודשיים עם מומחה לרווחה דיגיטלית במשפחה',
+        icon: '/onboarding/parent/subscription-icon-mentor.svg',
+        mentorLink: true,
+      },
+      {
+        label: 'בניית תוכנית לדיאטה דיגיטלית בהתאמה אישית למשפחה',
+        icon: '/onboarding/parent/subscription-icon-phone.svg',
+      },
+    ],
   },
   {
-    id: 'personal',
-    title: 'ליווי אישי',
-    price: '₪270 לחודש, ל-3 חודשים',
+    id: 'whatsapp',
+    title: 'מסלול הליווי הדיגיטלי',
+    priceAmount: '₪45',
+    pricePeriod: 'לחודש ל-3 חודשים',
+    laterAmount: '₪20',
+    badge: 'הכי פופולרי',
+    badgeTone: 'popular',
+    badgeIcon: '/onboarding/parent/subscription-badge-popular.svg',
+    disclaimer: 'תשלום חודשי של ₪45, ניתן לבטל בכל עת',
+    features: [
+      {
+        label: 'ליווי אישי עם דורי הדרקון דרך הוואטסאפ למשך 3 חודשים',
+        icon: '/onboarding/parent/subscription-icon-whatsapp.svg',
+      },
+      {
+        label: 'ארנק דיגיטלי ודילים שבועיים שנשארים לאחר תקופת הליווי',
+        icon: '/onboarding/parent/subscription-icon-wallet-line.svg',
+      },
+      {
+        label: 'תובנות, פעולות וכלים לשינוי התנהגותי אמיתי',
+        icon: '/onboarding/parent/subscription-icon-chart-line.svg',
+      },
+    ],
   },
 ];
-
-export const ONBOARDING_SUBSCRIPTION_FEATURES = [
-  {
-    label: 'אתגרי זמן מסך ללא הגבלה',
-    icon: '/onboarding/parent/subscription-icon-target.svg',
-  },
-  {
-    label: 'ניהול ארנק דיגיטלי לילדים',
-    icon: '/onboarding/parent/subscription-icon-wallet.svg',
-  },
-  {
-    label: 'תובנות, פעולות וכלים פרקטיים לשינוי התנהגותי אמיתי',
-    icon: '/onboarding/parent/subscription-icon-chart.svg',
-  },
-] as const;
 
 export const ONBOARDING_SUBSCRIPTION_FEATURE_CHECK =
   '/onboarding/parent/subscription-feature-check.svg' as const;

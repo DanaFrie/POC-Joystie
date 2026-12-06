@@ -217,9 +217,9 @@ export function MarketingPresenting() {
 
               <LandingReveal
                 delayMs={80}
-                className={`relative z-10 order-2 flex w-full flex-col gap-4 ${
+                className={`relative z-10 order-2 flex w-full flex-col gap-3 lg:gap-6 ${
                   isEn
-                    ? 'items-center text-center lg:text-left'
+                    ? 'items-center text-center lg:items-start lg:text-left'
                     : 'items-center text-center lg:items-start lg:text-right'
                 } ${
                   isSection1
@@ -240,41 +240,69 @@ export function MarketingPresenting() {
                 }`}
               >
                 <div className="flex w-full justify-center lg:justify-start">
-                  <div className="inline-flex items-center justify-center gap-2.5 rounded-full bg-white/20 px-3 py-1.5">
-                    <span className="font-rubik text-[13px] tracking-[-0.24px] text-white md:text-base">
-                      {feature.badge}
+                  <div
+                    className={`inline-flex items-center justify-center rounded-full bg-white/20 ${
+                      isEn ? 'px-3 py-1.5' : 'px-3 py-1.5 lg:px-4 lg:py-2'
+                    }`}
+                  >
+                    <span
+                      className={`font-rubik text-white ${
+                        isEn
+                          ? 'text-[12px] leading-[1.33] tracking-[-0.48px] lg:text-[14px] lg:tracking-[-0.56px]'
+                          : 'text-[13px] leading-[1.33] tracking-[-0.195px] lg:text-[16px] lg:tracking-[-0.24px]'
+                      }`}
+                    >
+                      <span className="lg:hidden">{feature.badge}</span>
+                      <span className="hidden lg:inline">
+                        {'badgeDesktop' in feature && feature.badgeDesktop
+                          ? feature.badgeDesktop
+                          : feature.badge}
+                      </span>
                     </span>
                   </div>
                 </div>
                 <h2
-                  className={`w-full font-rubik text-[28px] font-bold tracking-[-0.9px] text-white md:text-[36px] lg:text-[45px] lg:tracking-[-1.35px] ${
-                    'breakBeforeAccent' in feature && feature.breakBeforeAccent
-                      ? 'leading-[1.02]'
-                      : 'leading-[1.15]'
+                  className={`w-full font-rubik font-bold leading-[1.15] text-white ${
+                    isEn
+                      ? isSection1
+                        ? 'font-extrabold text-[30px] tracking-[-1.2px] lg:text-[40px] lg:tracking-[-1.6px]'
+                        : 'text-[32px] tracking-[-1.28px] lg:text-[42px] lg:tracking-[-1.68px]'
+                      : 'text-[30px] tracking-[-0.9px] lg:text-[45px] lg:tracking-[-1.35px]'
                   }`}
                 >
                   {'breakBeforeAccent' in feature && feature.breakBeforeAccent ? (
                     <>
-                      <span className="block lg:whitespace-nowrap">{feature.titleBefore.trimEnd()}</span>
-                      <span className="block text-v03-turquoise-300 lg:whitespace-nowrap">
-                        {feature.titleAccent}
-                      </span>
+                      <span className="block">{feature.titleBefore.trimEnd()}</span>
+                      <span className="block text-[#00ffb3]">{feature.titleAccent}</span>
                     </>
                   ) : (
                     <>
                       {feature.titleBefore}
-                      <span className="text-v03-turquoise-300">{feature.titleAccent}</span>
+                      <span className="text-[#00ffb3]">{feature.titleAccent}</span>
                     </>
                   )}
                 </h2>
                 {feature.lead ? (
-                  <p className="w-full font-rubik text-base font-semibold text-white md:text-[20px] lg:text-lg">
-                    {feature.lead}
+                  <p
+                    className={`w-full font-rubik font-semibold text-white ${
+                      isEn
+                        ? 'text-[18px] leading-[1.33] tracking-[-0.72px] lg:text-[20px] lg:tracking-[-0.8px]'
+                        : 'text-[16px] leading-[1.33] tracking-[-0.24px] lg:text-[20px] lg:font-bold lg:leading-[1.2] lg:tracking-[-0.4px]'
+                    }`}
+                  >
+                    <span className="lg:hidden">{feature.lead}</span>
+                    <span className="hidden lg:inline">
+                      {'leadDesktop' in feature && feature.leadDesktop
+                        ? feature.leadDesktop
+                        : feature.lead}
+                    </span>
                   </p>
                 ) : null}
-                {/* Figma text spacer — 7×72 rotate -90° → horizontal pill; mobile only */}
+                {/* Figma spacer — 7×72 rotated into a horizontal pill. Desktop HE has no pill. */}
                 <div
-                  className="mx-auto flex h-[7px] w-[72px] shrink-0 items-center justify-center lg:hidden"
+                  className={`flex h-[7px] w-[72px] shrink-0 items-center justify-center ${
+                    isEn ? 'mx-auto lg:mx-0 lg:self-start' : 'mx-auto lg:hidden'
+                  }`}
                   aria-hidden
                 >
                   <div
@@ -282,8 +310,19 @@ export function MarketingPresenting() {
                     style={{ transform: 'rotate(-90deg)' }}
                   />
                 </div>
-                <p className="w-full font-rubik text-sm leading-[1.33] tracking-[-0.3px] text-white/70 md:text-[20px] lg:text-base">
-                  {feature.body}
+                <p
+                  className={`w-full font-rubik font-normal ${
+                    isEn
+                      ? 'text-[16px] leading-[1.28] tracking-[-0.64px] text-[#abbec3] lg:text-[18px] lg:leading-[1.33] lg:tracking-[-0.72px]'
+                      : 'text-[16px] leading-[1.28] tracking-[-0.32px] text-[#abbec3] lg:text-[20px] lg:leading-[1.2] lg:tracking-[-0.4px] lg:text-white/70'
+                  }`}
+                >
+                  <span className="lg:hidden">{feature.body}</span>
+                  <span className="hidden lg:inline">
+                    {'bodyDesktop' in feature && feature.bodyDesktop
+                      ? feature.bodyDesktop
+                      : feature.body}
+                  </span>
                 </p>
               </LandingReveal>
             </article>
