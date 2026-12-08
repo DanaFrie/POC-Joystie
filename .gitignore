@@ -43,7 +43,6 @@ mobile/android/.kotlin/
 mobile/android/**/build/
 mobile/android/local.properties
 mobile/android/.idea/
-mobile/android/app/src/*/google-services.json
 mobile/android/keystore.properties
 *.jks
 *.keystore

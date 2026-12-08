@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "975928601013",
+    "firebase_url": "https://joystie-poc-prod-default-rtdb.firebaseio.com",
+    "project_id": "joystie-poc-prod",
+    "storage_bucket": "joystie-poc-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:975928601013:android:f6b0d17dbcaaa92d9651fc",
+        "android_client_info": {
+          "package_name": "joystie.child.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "975928601013-a3337f1g0635t19nv8fh29gmi1aslqd0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrNF3tAwSddCRxqNU-M5tQnwuyLzyXMh8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "975928601013-a3337f1g0635t19nv8fh29gmi1aslqd0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

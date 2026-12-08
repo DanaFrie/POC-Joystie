@@ -14,7 +14,7 @@ Native helper on the child's phone. It reads daily screen time (Usage access) an
    ```
 
    `local.properties` (SDK path) is created by Android Studio, or by hand: `sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk`.
-3. Firebase config is not in git. Download `google-services.json` for the Android app `joystie.child.app` from each Firebase project:
+3. Firebase config is committed, one `google-services.json` per flavor. The values are not secret (they ship inside every APK); data is protected by Firestore rules, App Check and API key restrictions. If an app is re-registered, download the file again from Project settings in the Firebase console:
 
    | Flavor | Firebase project | Android app | File |
    |---|---|---|---|
