@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Connecting runs before we know the child's gender, so the wording stays neutral. -->
+    <string name="connect_title">מתחברים</string>
+    <string name="connect_body">הקלידו את הקוד בן 6 הספרות מההודעה, או פתחו את קישור החיבור.</string>
+    <string name="connect_button">חיבור</string>
+    <string name="connect_searching">מחפשים את הקוד...</string>
+    <string name="connect_failed">החיבור לא הצליח.</string>
+    <string name="connect_code_missing">הקוד לא נמצא.</string>
+    <string name="connect_code_used">הקוד כבר נוצל.</string>
+    <string name="connect_code_expired">תוקף הקוד נגמר.</string>
+
+    <string name="disclosure_title">מה נמדד</string>
+    <string name="disclosure_body_boy">נמדוד כמה דקות ביום אתה משתמש בטלפון. לא נראה אילו אפליקציות פתחת, לא הודעות ולא תמונות. הדקות נשלחות לעסקה, כדי לחשב את דמי הכיס.</string>
+    <string name="disclosure_body_girl">נמדוד כמה דקות ביום את משתמשת בטלפון. לא נראה אילו אפליקציות פתחת, לא הודעות ולא תמונות. הדקות נשלחות לעסקה, כדי לחשב את דמי הכיס.</string>
+    <string name="disclosure_button_boy">הבנתי, ממשיך</string>
+    <string name="disclosure_body_neutral">נמדוד כמה דקות ביום הטלפון בשימוש. לא נראה אילו אפליקציות נפתחו, לא הודעות ולא תמונות. הדקות נשלחות לעסקה, כדי לחשב את דמי הכיס.</string>
+    <string name="disclosure_button_girl">הבנתי, ממשיכה</string>
+    <string name="disclosure_button_neutral">הבנתי</string>
+
+    <string name="access_title_boy">אשר גישה לשימוש</string>
+    <string name="access_title_girl">אשרי גישה לשימוש</string>
+    <string name="access_body_boy">פתח את ההגדרות, בחר את Joystie ואשר. בלי האישור אי אפשר לקרוא את הדקות.</string>
+    <string name="access_body_girl">פתחי את ההגדרות, בחרי את Joystie ואשרי. בלי האישור אי אפשר לקרוא את הדקות.</string>
+    <string name="access_button_boy">פתח הגדרות</string>
+    <string name="access_title_neutral">גישה לשימוש</string>
+    <string name="access_body_neutral">פתחו את ההגדרות, בחרו את Joystie ואשרו. בלי האישור אי אפשר לקרוא את הדקות.</string>
+    <string name="access_button_girl">פתחי הגדרות</string>
+    <string name="access_button_neutral">פתיחת הגדרות</string>
+    <string name="access_samsung_neutral">בהגדרות: אפליקציות, גישה מיוחדת, גישה לנתוני שימוש. בחרו Joystie ואשרו.</string>
+    <string name="access_xiaomi_neutral">בהגדרות חפשו גישה לנתוני שימוש. בחרו Joystie ואשרו.</string>
+    <string name="access_waiting_neutral">אחרי האישור, חוזרים לכאן.</string>
+    <string name="access_samsung_boy">בהגדרות: אפליקציות, גישה מיוחדת, גישה לנתוני שימוש. בחר Joystie ואשר.</string>
+    <string name="access_samsung_girl">בהגדרות: אפליקציות, גישה מיוחדת, גישה לנתוני שימוש. בחרי Joystie ואשרי.</string>
+    <string name="access_xiaomi_boy">בהגדרות חפש גישה לנתוני שימוש. בחר Joystie ואשר.</string>
+    <string name="access_xiaomi_girl">בהגדרות חפשי גישה לנתוני שימוש. בחרי Joystie ואשרי.</string>
+    <string name="access_waiting_boy">אחרי האישור, חזור לכאן.</string>
+    <string name="access_waiting_girl">אחרי האישור, חזרי לכאן.</string>
+    <string name="access_parent">אם המתג לא נשאר דולק, הורה צריך לאשר אותו מהטלפון שלו.</string>
+
+    <string name="connected_title_boy">%1$s מחובר</string>
+    <string name="connected_title_girl">%1$s מחוברת</string>
+    <string name="connected_title_noname_boy">מחובר</string>
+    <string name="connected_title_noname_girl">מחוברת</string>
+    <string name="connected_never">עדיין לא היה סנכרון</string>
+    <string name="connected_last_sync">הסנכרון האחרון: %1$s</string>
+    <string name="sync_button_boy">סנכרן עכשיו</string>
+    <string name="sync_button_girl">סנכרני עכשיו</string>
+    <string name="sync_working_boy">מסנכרן...</string>
+    <string name="sync_working_girl">מסנכרנת...</string>
+    <string name="sync_done">הדקות נשלחו, התוצאות ממש בקרוב..</string>
+    <string name="sync_failed_boy">לא הצלחנו לשלוח. נסה שוב.</string>
+    <string name="sync_offline_boy">אין חיבור לאינטרנט. נסה שוב כשיש רשת.</string>
+    <string name="sync_offline_girl">אין חיבור לאינטרנט. נסי שוב כשיש רשת.</string>
+    <string name="sync_offline_neutral">אין חיבור לאינטרנט. נסו שוב כשיש רשת.</string>
+    <string name="sync_denied_boy">לא הצלחנו לשמור את הדקות. נסה שוב מאוחר יותר.</string>
+    <string name="sync_denied_girl">לא הצלחנו לשמור את הדקות. נסי שוב מאוחר יותר.</string>
+    <string name="sync_denied_neutral">לא הצלחנו לשמור את הדקות. נסו שוב מאוחר יותר.</string>
+    <string name="connected_title_named_neutral">החיבור של %1$s פעיל</string>
+    <string name="connected_title_neutral">מחובר</string>
+    <string name="sync_button_neutral">סנכרון עכשיו</string>
+    <string name="sync_working_neutral">מסנכרן...</string>
+    <string name="sync_failed_girl">לא הצלחנו לשלוח. נסי שוב.</string>
+    <string name="sync_failed_neutral">לא הצלחנו לשלוח. נסו שוב.</string>
+</resources>

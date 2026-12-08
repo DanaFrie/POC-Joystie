@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window behind Compose and the launch screen: DSM green/900, so no grey flash on start. -->
+    <style name="Theme.Joystie" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/joystie_green_900</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Joystie.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/joystie_green_900</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/joystie_green_900</item>
+        <item name="postSplashScreenTheme">@style/Theme.Joystie</item>
+    </style>
+
+    <color name="joystie_green_900">#092125</color>
+</resources>

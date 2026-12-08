@@ -3,10 +3,8 @@ import * as functions from 'firebase-functions/v2';
 import { DEVICE_CALLABLE } from './pairing';
 import { DEVICE_ROLE, type FirestoreDeviceUsageDay } from './types';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Uploads cover the last 7 days; one day of slack for time zones. */
-const MAX_DAYS_BACK = 8;
-const MAX_DAYS_PER_UPLOAD = 8;
+/** Two weeks, so a deal meeting later in the following week still covers the open Sunday-Saturday. */
+const WINDOW_DAYS = 14;
 
 type IngestRequest = {
   days?: Array<{ date?: string; minutes?: number }>;
@@ -19,7 +17,35 @@ function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
-/** Android app — per-day foreground minutes for the paired child. Idempotent per date. */
+function localDate(ms: number, timeZone: string): string {
+  const zone = timeZone.trim() || 'UTC';
+  const format = (timeZoneName: string) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZoneName,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(ms);
+    const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '';
+    return `${value('year')}-${value('month')}-${value('day')}`;
+  };
+  try {
+    return format(zone);
+  } catch {
+    return format('UTC');
+  }
+}
+
+function shiftIsoDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Saves the phone's daily log on the child (`device_usage`), up to 14 local days.
+ * It does not write the challenge. A published week may copy only `dealDaysForWeek`
+ * onto that one Sunday-Saturday (`weeklyUpload.processedData.minutesPerDay`).
+ */
 export const ingestDeviceUsage = functions.https.onCall(
   { ...DEVICE_CALLABLE },
   async (request) => {
@@ -29,19 +55,20 @@ export const ingestDeviceUsage = functions.https.onCall(
     }
     const childId = claims.childId;
     const { days = [], tz = '', appVersion = '', permissionGranted } = request.data as IngestRequest;
-    if (!Array.isArray(days) || days.length > MAX_DAYS_PER_UPLOAD) {
+    if (!Array.isArray(days) || days.length > WINDOW_DAYS) {
       throw new functions.https.HttpsError('invalid-argument', 'Too many days');
     }
 
     const now = Date.now();
+    const today = localDate(now, String(tz));
+    const earliest = shiftIsoDate(today, -(WINDOW_DAYS - 1));
+    const latest = shiftIsoDate(today, 1);
     const valid: FirestoreDeviceUsageDay[] = [];
     const computedAt = new Date(now).toISOString();
     for (const day of days) {
       const date = String(day?.date ?? '');
       const minutes = Number(day?.minutes);
-      if (!isIsoDate(date)) continue;
-      const age = now - Date.parse(`${date}T00:00:00Z`);
-      if (age < -DAY_MS || age > MAX_DAYS_BACK * DAY_MS) continue;
+      if (!isIsoDate(date) || date < earliest || date > latest) continue;
       if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) continue;
       valid.push({
         date,

@@ -6,7 +6,33 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// Upload key for Play. Lives outside git; see android/README.md.
+/**
+ * Copies art from the web `public/` folder into generated resources, so `public/` stays the
+ * only committed copy. Android resource names cannot contain '-', so it becomes '_'.
+ */
+abstract class SyncWebArt : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val drawable = outputDir.get().dir("drawable-nodpi").asFile
+        drawable.deleteRecursively()
+        drawable.mkdirs()
+        sources.forEach { it.copyTo(File(drawable, it.name.replace('-', '_')), overwrite = true) }
+    }
+}
+
+val syncWebArt = tasks.register<SyncWebArt>("syncWebArt") {
+    val childArt = rootProject.layout.projectDirectory.dir("../../public/onboarding/child")
+    sources.from(childArt.file("dori-happy.webp"), childArt.file("dori-castle.webp"))
+}
+
+// Upload key for Play. Lives outside git; see mobile/android/README.md.
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -84,10 +110,18 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(syncWebArt, SyncWebArt::outputDir)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation(platform(libs.compose.bom))
