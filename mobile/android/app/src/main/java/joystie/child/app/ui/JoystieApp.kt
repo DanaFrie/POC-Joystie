@@ -1,7 +1,8 @@
 package joystie.child.app.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -38,12 +39,13 @@ fun JoystieApp(viewModel: AppViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var opening by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        delay(1200)
+        delay(2500)
         opening = false
     }
     JoystieBackground {
         if (opening) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Dori()
                 Text(
                     text = stringResource(R.string.app_name),
                     style = JoystieType.Display,
