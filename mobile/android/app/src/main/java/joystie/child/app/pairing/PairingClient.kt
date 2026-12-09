@@ -17,7 +17,10 @@ class PairingClient(
     private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("us-central1"),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
 ) {
-    /** The server answers the same for unknown addresses, so success means "if it exists, it was sent". */
+    /**
+     * Unknown addresses succeed without an email, so success means "if it exists, it was sent".
+     * A parent whose wallet is not open yet (no active subscription) gets [PairingException.WalletClosed].
+     */
     suspend fun requestEmailCode(email: String) {
         try {
             functions.getHttpsCallable("requestDevicePairingEmail").call(hashMapOf("email" to email.trim())).await()
@@ -25,6 +28,7 @@ class PairingClient(
             throw when (error.code) {
                 FirebaseFunctionsException.Code.INVALID_ARGUMENT -> PairingException.BadEmail
                 FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED -> PairingException.TooMany
+                FirebaseFunctionsException.Code.FAILED_PRECONDITION -> PairingException.WalletClosed
                 FirebaseFunctionsException.Code.UNAVAILABLE,
                 FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> PairingException.Offline
                 else -> PairingException.Failed
@@ -91,6 +95,7 @@ sealed class PairingException : Exception() {
     data object Expired : PairingException()
     data object BadEmail : PairingException()
     data object TooMany : PairingException()
+    data object WalletClosed : PairingException()
     data object Offline : PairingException()
     data object Failed : PairingException()
 }

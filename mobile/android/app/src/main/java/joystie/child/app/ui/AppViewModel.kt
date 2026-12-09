@@ -185,6 +185,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = "bad_email") }
             return
         }
+        if (reviewMode() && email.startsWith(REVIEW_CLOSED_PREFIX)) {
+            _state.update { it.copy(error = "wallet_closed") }
+            return
+        }
         if (reviewMode()) {
             session.parentEmail = email
             _state.update { it.copy(screen = AppScreen.LoginCode, error = null, code = "", resendAt = System.currentTimeMillis() + RESEND_MS) }
@@ -321,12 +325,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         PairingException.Expired -> "expired"
         PairingException.BadEmail -> "bad_email"
         PairingException.TooMany -> "too_many"
+        PairingException.WalletClosed -> "wallet_closed"
         PairingException.Offline -> "offline"
         else -> "failed"
     }
 
     private companion object {
         const val REVIEW_CODE = "000000"
+        /** intgr debug: an email starting with this shows the «wallet not open» error. */
+        const val REVIEW_CLOSED_PREFIX = "closed"
         const val RESEND_MS = 60_000L
         val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     }

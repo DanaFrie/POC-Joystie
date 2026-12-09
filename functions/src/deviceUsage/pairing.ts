@@ -199,6 +199,15 @@ async function findParentId(email: string): Promise<string | null> {
   return users.docs[0]?.id ?? null;
 }
 
+/** Same gate as the dashboard deal UI (`useDashboardSubscribeMode`): paid, trial, promoted, or unlocked. */
+async function parentWalletOpen(parentId: string): Promise<boolean> {
+  const data = (await getDb().collection('users').doc(parentId).get()).data() as
+    | { challengeUnlocked?: boolean; subscription?: { status?: string } }
+    | undefined;
+  if (data?.challengeUnlocked) return true;
+  return ['trialing', 'active', 'past_due', 'promoted'].includes(data?.subscription?.status ?? '');
+}
+
 /** The parent's primary child, else the first child on the account. */
 async function findPrimaryChild(
   parentId: string
@@ -245,7 +254,8 @@ async function takeEmailSlot(email: string): Promise<boolean> {
 
 /**
  * Android app — no auth. The child types the parent's email and the parent gets a 6-digit code.
- * The answer is the same for unknown addresses, so the app cannot be used to probe accounts.
+ * Unknown addresses get the same answer as a sent code. A parent without an open wallet
+ * (no paid, trial, or promoted subscription) gets `failed-precondition` and no email.
  */
 export const requestDevicePairingEmail = functions.https.onCall(
   { ...DEVICE_CALLABLE, secrets: [emailUser, emailPassword, emailFrom] },
@@ -260,9 +270,16 @@ export const requestDevicePairingEmail = functions.https.onCall(
     }
 
     const parentId = await findParentId(clean);
-    const child = parentId ? await findPrimaryChild(parentId) : null;
-    if (!parentId || !child) {
-      functions.logger.info('requestDevicePairingEmail: no parent or child for address');
+    if (!parentId) {
+      functions.logger.info('requestDevicePairingEmail: no parent for address');
+      return { ok: true };
+    }
+    if (!(await parentWalletOpen(parentId))) {
+      throw new functions.https.HttpsError('failed-precondition', 'Parent wallet is not open yet');
+    }
+    const child = await findPrimaryChild(parentId);
+    if (!child) {
+      functions.logger.info('requestDevicePairingEmail: parent has no child');
       return { ok: true };
     }
 

@@ -17,6 +17,7 @@
     <string name="login_change_email">שינוי מייל</string>
     <string name="login_bad_email">המייל לא תקין.</string>
     <string name="login_too_many">נשלחו יותר מדי קודים. אפשר לנסות שוב בעוד כמה דקות.</string>
+    <string name="login_wallet_closed">הארנק עוד לא נפתח. מחכים שאמא או אבא יפתחו אותו.</string>
     <string name="login_offline">אין חיבור לאינטרנט. נסו שוב כשיש רשת.</string>
     <string name="connect_failed">החיבור לא הצליח. נסו שוב.</string>
     <string name="connect_code_missing">הקוד לא נכון.</string>

@@ -151,6 +151,7 @@ private fun LoginCodeStep(state: AppUiState, viewModel: AppViewModel) {
 private fun loginError(code: String): String = when (code) {
     "bad_email" -> stringResource(R.string.login_bad_email)
     "too_many" -> stringResource(R.string.login_too_many)
+    "wallet_closed" -> stringResource(R.string.login_wallet_closed)
     "offline" -> stringResource(R.string.login_offline)
     "missing" -> stringResource(R.string.connect_code_missing)
     "used" -> stringResource(R.string.connect_code_used)
