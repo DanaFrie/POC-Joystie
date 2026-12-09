@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions/v2';
 import { DEVICE_CALLABLE } from './pairing';
-import { DEVICE_ROLE, type FirestoreDeviceUsageDay } from './types';
+import { DEVICE_ROLE, DEVICE_SESSION_MS, type FirestoreDeviceUsageDay } from './types';
 
 /** Two weeks, so a deal meeting later in the following week still covers the open Sunday-Saturday. */
 const WINDOW_DAYS = 14;
@@ -49,9 +49,14 @@ function shiftIsoDate(isoDate: string, days: number): string {
 export const ingestDeviceUsage = functions.https.onCall(
   { ...DEVICE_CALLABLE },
   async (request) => {
-    const claims = request.auth?.token as { role?: string; childId?: string } | undefined;
+    const claims = request.auth?.token as
+      | { role?: string; childId?: string; auth_time?: number }
+      | undefined;
     if (claims?.role !== DEVICE_ROLE || !claims.childId) {
       throw new functions.https.HttpsError('permission-denied', 'Paired device required');
+    }
+    if (!claims.auth_time || Date.now() - claims.auth_time * 1000 > DEVICE_SESSION_MS) {
+      throw new functions.https.HttpsError('unauthenticated', 'Device session expired');
     }
     const childId = claims.childId;
     const { days = [], tz = '', appVersion = '', permissionGranted } = request.data as IngestRequest;

@@ -99,6 +99,32 @@ export async function sendChildNotStartedEmail(params: {
   });
 }
 
+/** The child asked the Android app for a sign-in code. Valid 15 minutes. */
+export async function sendDevicePairingCodeEmail(params: {
+  to: string;
+  parentName: string;
+  childName: string;
+  childGender?: 'boy' | 'girl';
+  code: string;
+}): Promise<void> {
+  const who = params.childName || 'הילד';
+  const asked = params.childGender === 'girl' ? 'ביקשה' : 'ביקש';
+  await sendPlain({
+    to: params.to,
+    lang: 'he',
+    subject: `קוד התחברות לאפליקציה של ${who}: ${params.code}`,
+    preview: `הקוד בתוקף ל-15 דקות`,
+    before: [
+      params.parentName ? `היי ${params.parentName},` : 'היי,',
+      `${who} ${asked} להתחבר לאפליקציית ג׳ויסטי בטלפון.`,
+      `הקוד: ${params.code}`,
+      'הקוד בתוקף ל-15 דקות ואפשר להשתמש בו פעם אחת.',
+      'לא ביקשתם קוד? אפשר להתעלם מהמייל.',
+    ],
+    after: ['צוות Joystie'],
+  });
+}
+
 export async function sendFirstDealEmail(params: {
   to: string;
   parentName: string;

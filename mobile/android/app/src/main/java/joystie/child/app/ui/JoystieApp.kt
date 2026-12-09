@@ -1,16 +1,20 @@
 package joystie.child.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,7 +29,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import joystie.child.app.R
 import joystie.child.app.session.pick
 import joystie.child.app.ui.components.JoystieBackground
+import joystie.child.app.ui.components.FieldLabel
 import joystie.child.app.ui.components.JoystieCodeField
+import joystie.child.app.ui.components.JoystieEmailField
+import joystie.child.app.ui.components.LoginScaffold
+import joystie.child.app.ui.components.LoginTextLink
 import joystie.child.app.ui.components.StepScaffold
 import joystie.child.app.ui.theme.JoystieColors
 import joystie.child.app.ui.theme.JoystieType
@@ -42,7 +50,9 @@ fun JoystieApp(viewModel: AppViewModel) {
         delay(2500)
         opening = false
     }
-    JoystieBackground {
+    // Web login and the wallet paint their own canvas: no grid, no glow.
+    val plain = !opening && state.screen in PLAIN_SCREENS
+    JoystieBackground(showGrid = !plain, showGlow = !plain) {
         if (opening) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Dori()
@@ -54,40 +64,112 @@ fun JoystieApp(viewModel: AppViewModel) {
             }
             return@JoystieBackground
         }
+        BackHandler(enabled = state.screen in BACK_SCREENS) { viewModel.back() }
         when (state.screen) {
-            AppScreen.Connecting -> ConnectingStep(state, viewModel)
+            AppScreen.LoginEmail -> LoginEmailStep(state, viewModel)
+            AppScreen.LoginCode -> LoginCodeStep(state, viewModel)
+            AppScreen.Wallet -> {
+                val url = state.walletUrl
+                if (url != null) {
+                    WalletScreen(url = url, onOpenSync = viewModel::openSync, onSignOut = viewModel::signOut)
+                } else {
+                    ReviewWalletStep(viewModel)
+                }
+            }
             AppScreen.Disclosure -> DisclosureStep(state, viewModel)
             AppScreen.UsageAccess -> UsageAccessStep(state, viewModel)
-            AppScreen.Connected -> ConnectedStep(state, viewModel)
+            AppScreen.Sync -> SyncStep(state, viewModel)
+        }
+    }
+}
+
+private val PLAIN_SCREENS = setOf(AppScreen.LoginEmail, AppScreen.LoginCode, AppScreen.Wallet)
+
+private val BACK_SCREENS = setOf(AppScreen.LoginCode, AppScreen.Disclosure, AppScreen.UsageAccess, AppScreen.Sync)
+
+@Composable
+private fun LoginEmailStep(state: AppUiState, viewModel: AppViewModel) {
+    LoginScaffold(
+        title = stringResource(R.string.login_title),
+        body = stringResource(R.string.login_email_body),
+        notice = if (state.sessionEnded) stringResource(R.string.login_session_ended) else null,
+        primary = stringResource(if (state.busy) R.string.login_email_sending else R.string.login_email_button),
+        onPrimary = viewModel::submitEmail,
+        primaryEnabled = state.email.isNotBlank() && !state.busy,
+        error = state.error?.let { loginError(it) },
+    ) {
+        JoystieEmailField(
+            label = stringResource(R.string.login_email_label),
+            value = state.email,
+            onValueChange = viewModel::onEmailChange,
+            onDone = viewModel::submitEmail,
+            enabled = !state.busy,
+        )
+    }
+}
+
+@Composable
+private fun LoginCodeStep(state: AppUiState, viewModel: AppViewModel) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.resendAt) {
+        while (System.currentTimeMillis() < state.resendAt) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+        now = System.currentTimeMillis()
+    }
+    val waitSeconds = ((state.resendAt - now + 999) / 1000).toInt().coerceAtLeast(0)
+    LoginScaffold(
+        title = stringResource(R.string.login_code_title),
+        body = stringResource(R.string.login_code_body, state.email),
+        primary = stringResource(if (state.busy) R.string.login_code_checking else R.string.login_code_button),
+        onPrimary = viewModel::submitCode,
+        primaryEnabled = state.code.length == 6 && !state.busy,
+        error = state.error?.let { loginError(it) },
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            FieldLabel(stringResource(R.string.login_code_label))
+            Spacer(Modifier.height(2.dp))
+            JoystieCodeField(value = state.code, onValueChange = viewModel::onCodeChange)
+            Spacer(Modifier.height(12.dp))
+            if (waitSeconds > 0) {
+                Text(
+                    text = stringResource(R.string.login_resend_wait, waitSeconds),
+                    style = JoystieType.Caption,
+                    color = JoystieColors.Green400,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            } else {
+                LoginTextLink(text = stringResource(R.string.login_resend), onClick = viewModel::resendCode, enabled = !state.busy)
+            }
+            LoginTextLink(text = stringResource(R.string.login_change_email), onClick = viewModel::changeEmail, enabled = !state.busy)
         }
     }
 }
 
 @Composable
-private fun ConnectingStep(state: AppUiState, viewModel: AppViewModel) {
-    StepScaffold(
-        title = stringResource(R.string.connect_title),
-        body = if (state.busy && state.code.isBlank()) {
-            stringResource(R.string.connect_searching)
-        } else {
-            stringResource(R.string.connect_body)
-        },
-        primary = stringResource(R.string.connect_button),
-        onPrimary = viewModel::submitCode,
-        primaryEnabled = state.code.length == 6 && !state.busy,
-        error = state.error?.let { connectError(it) },
-        extra = {
-            JoystieCodeField(value = state.code, onValueChange = viewModel::onCodeChange)
-        },
-    )
-}
-
-@Composable
-private fun connectError(code: String): String = when (code) {
+private fun loginError(code: String): String = when (code) {
+    "bad_email" -> stringResource(R.string.login_bad_email)
+    "too_many" -> stringResource(R.string.login_too_many)
+    "offline" -> stringResource(R.string.login_offline)
     "missing" -> stringResource(R.string.connect_code_missing)
     "used" -> stringResource(R.string.connect_code_used)
     "expired" -> stringResource(R.string.connect_code_expired)
     else -> stringResource(R.string.connect_failed)
+}
+
+/** intgr debug (000000) has no wallet token, so a stand-in carries the sync button. */
+@Composable
+private fun ReviewWalletStep(viewModel: AppViewModel) {
+    StepScaffold(
+        title = stringResource(R.string.wallet_review_title),
+        body = stringResource(R.string.wallet_review_body),
+        primary = stringResource(R.string.wallet_review_sync),
+        onPrimary = viewModel::openSync,
+        secondary = stringResource(R.string.wallet_sign_out),
+        onSecondary = viewModel::signOut,
+        art = { Dori() },
+    )
 }
 
 @Composable
@@ -135,7 +217,7 @@ private fun UsageAccessStep(state: AppUiState, viewModel: AppViewModel) {
 }
 
 @Composable
-private fun ConnectedStep(state: AppUiState, viewModel: AppViewModel) {
+private fun SyncStep(state: AppUiState, viewModel: AppViewModel) {
     val title = if (state.childName.isBlank()) {
         stringResource(state.gender.pick(R.string.connected_title_noname_boy, R.string.connected_title_noname_girl, R.string.connected_title_neutral))
     } else {
@@ -162,6 +244,8 @@ private fun ConnectedStep(state: AppUiState, viewModel: AppViewModel) {
         onPrimary = viewModel::syncNow,
         primaryEnabled = !state.busy,
         error = failure,
+        secondary = stringResource(R.string.sync_back),
+        onSecondary = viewModel::closeSync,
         art = { Dori() },
         extra = {
             if (state.syncNote == "sent") {

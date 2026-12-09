@@ -38,7 +38,11 @@ import {
 } from './billing/cardcom/billingActions';
 import { scheduledBillingRenewals } from './billing/cardcom/renewals';
 import { deleteMyAccount } from './account/archiveParent';
-import { claimDevicePairing, createDevicePairing } from './deviceUsage/pairing';
+import {
+  claimDevicePairing,
+  createDevicePairing,
+  requestDevicePairingEmail,
+} from './deviceUsage/pairing';
 import { ingestDeviceUsage } from './deviceUsage/ingest';
 import {
   onEnglishWaitlistCreated,
@@ -85,6 +89,7 @@ export {
   deleteMyAccount,
   createDevicePairing,
   claimDevicePairing,
+  requestDevicePairingEmail,
   ingestDeviceUsage,
   onUserLifecycleMail,
   onEnglishWaitlistCreated,

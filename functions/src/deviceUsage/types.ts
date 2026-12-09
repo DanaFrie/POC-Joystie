@@ -1,6 +1,9 @@
 export const ANDROID_APP_ID = 'joystie.child.app';
 export const PROD_PROJECT_ID = 'joystie-poc-prod';
 export const DEVICE_ROLE = 'child_device';
+/** The phone signs out this long after a code is claimed and asks for a new email code. */
+export const DEVICE_SESSION_DAYS = 10;
+export const DEVICE_SESSION_MS = DEVICE_SESSION_DAYS * 24 * 60 * 60 * 1000;
 
 export type DevicePairingStatus = 'pending' | 'claimed' | 'replaced';
 
@@ -10,7 +13,7 @@ export interface FirestoreDevicePairing {
   childId: string;
   parentId: string;
   challengeId: string | null;
-  createdBy: 'parent' | 'operator';
+  createdBy: 'parent' | 'operator' | 'email';
   status: DevicePairingStatus;
   createdAt: string;
   expiresAt: FirebaseFirestore.Timestamp;

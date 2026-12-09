@@ -22,7 +22,6 @@ export default function WalletLayout({ children }: { children: React.ReactNode }
           width: '100vw',
           height: '100dvh',
           paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         <div className="relative h-full w-full min-w-0">{children}</div>

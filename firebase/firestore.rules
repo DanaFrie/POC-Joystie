@@ -184,6 +184,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /device_pairing_requests/{emailHash} {
+      allow read, write: if false;
+    }
+
     
 
     // Challenges collection - users can read/write challenges for their children

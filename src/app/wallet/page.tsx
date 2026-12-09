@@ -17,6 +17,13 @@ import { getCurrentUserId as getCurrentUserIdAsync, onAuthStateChange } from '@/
 import { ensureAnonymousChildAuth } from '@/lib/game/anonymousChildAuth';
 import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import { getAuthInstance } from '@/lib/firebase';
+import {
+  WALLET_MOCK_LABELS,
+  WALLET_MOCK_SCENARIOS,
+  parseWalletMock,
+  walletMockState,
+  type WalletMockScenario,
+} from '@/lib/dev/walletMock';
 
 const logger = createContextLogger('Wallet');
 
@@ -229,10 +236,56 @@ function DashboardChildPageContent() {
   );
 }
 
+function WalletMock({ scenario }: { scenario: WalletMockScenario }) {
+  const router = useRouter();
+  const [mock, setMock] = useState<ReturnType<typeof walletMockState> | null>(null);
+  // Dates come from the clock, so build them on the client only (no hydration mismatch).
+  useEffect(() => setMock(walletMockState(scenario)), [scenario]);
+  if (!mock) return <DashboardLoadingState />;
+  return (
+    <>
+      <ChildDashboardScreen
+        key={scenario}
+        dashboardData={mock.dashboardData}
+        noChallengeExists={mock.noChallengeExists}
+        challengeEnabled={mock.challengeEnabled}
+        onRefresh={async () => {}}
+        accessMode="token"
+        dashboardToken={null}
+      />
+      <div
+        className="fixed inset-x-0 z-[100] flex justify-center gap-1"
+        style={{ bottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}
+        dir="rtl"
+      >
+        {WALLET_MOCK_SCENARIOS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => router.replace(`/wallet?mock=${item}`)}
+            className={`rounded-full px-2.5 py-1 font-simpler text-[11px] ${
+              item === scenario ? 'bg-white text-v03-green-900' : 'bg-black/50 text-white'
+            }`}
+          >
+            {WALLET_MOCK_LABELS[item]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function WalletEntry() {
+  const searchParams = useSearchParams();
+  const mock = parseWalletMock(searchParams?.get('mock'));
+  if (mock) return <WalletMock scenario={mock} />;
+  return <DashboardChildPageContent />;
+}
+
 export default function DashboardChildPage() {
   return (
     <Suspense fallback={<DashboardLoadingState />}>
-      <DashboardChildPageContent />
+      <WalletEntry />
     </Suspense>
   );
 }

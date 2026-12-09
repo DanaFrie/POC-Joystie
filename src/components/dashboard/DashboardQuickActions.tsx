@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { BadgeCheck, FileCheck2, Home, Share2, Smartphone } from 'lucide-react';
+import { BadgeCheck, FileCheck2, Home, RefreshCw, Share2, Smartphone } from 'lucide-react';
 import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
 import { CHILD_DASHBOARD_ASSETS } from '@/constants/child-dashboard-layout';
 
@@ -19,6 +19,8 @@ type DashboardQuickActionsProps = {
   onViewDealBadge?: () => void;
   /** Return true to mark DSM tick on the tile. */
   onAddToHome?: () => Promise<boolean> | boolean;
+  /** Android app only — replaces «add to home» on the child strip. */
+  onSyncScreenTime?: () => void;
   variant?: 'parent' | 'child';
   parentLabel?: string;
 };
@@ -81,6 +83,7 @@ export function DashboardQuickActions({
   onViewContract,
   onViewDealBadge,
   onAddToHome,
+  onSyncScreenTime,
   variant = 'parent',
   parentLabel = 'אמא',
 }: DashboardQuickActionsProps) {
@@ -125,22 +128,31 @@ export function DashboardQuickActions({
             onClick={onViewContract}
             icon={<FileCheck2 size={24} strokeWidth={1.5} aria-hidden />}
           />
-          <QuickActionCard
-            className={childCardClass}
-            label="הוספת ג׳ויסטי לדף הבית"
-            onClick={() => void handleHome()}
-            done={homeAdded}
-            icon={
-              <Image
-                src={CHILD_DASHBOARD_ASSETS.quickHome}
-                alt=""
-                width={24}
-                height={24}
-                className="size-6"
-                unoptimized
-              />
-            }
-          />
+          {onSyncScreenTime ? (
+            <QuickActionCard
+              className={childCardClass}
+              label="סנכרון זמן מסך"
+              onClick={onSyncScreenTime}
+              icon={<RefreshCw size={24} strokeWidth={1.5} aria-hidden />}
+            />
+          ) : (
+            <QuickActionCard
+              className={childCardClass}
+              label="הוספת ג׳ויסטי לדף הבית"
+              onClick={() => void handleHome()}
+              done={homeAdded}
+              icon={
+                <Image
+                  src={CHILD_DASHBOARD_ASSETS.quickHome}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="size-6"
+                  unoptimized
+                />
+              }
+            />
+          )}
         </div>
       </section>
     );

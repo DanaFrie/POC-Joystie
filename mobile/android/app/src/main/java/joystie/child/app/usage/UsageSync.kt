@@ -15,8 +15,10 @@ sealed class UsageSyncException : Exception() {
     data object Permission : UsageSyncException()
     /** No route to Firebase: Wi-Fi, mobile data, or a parent control blocking the network. */
     data object Offline : UsageSyncException()
-    /** Signed out, or the function refused this phone. */
+    /** The function refused this phone. */
     data object Denied : UsageSyncException()
+    /** Signed out, or the 10-day session ended on the server. The phone asks for a new email code. */
+    data object SessionEnded : UsageSyncException()
     data object Failed : UsageSyncException()
 }
 
@@ -69,9 +71,8 @@ private fun Throwable.toSyncException(): UsageSyncException {
                 FirebaseFunctionsException.Code.UNAVAILABLE,
                 FirebaseFunctionsException.Code.DEADLINE_EXCEEDED,
                 -> UsageSyncException.Offline
-                FirebaseFunctionsException.Code.UNAUTHENTICATED,
-                FirebaseFunctionsException.Code.PERMISSION_DENIED,
-                -> UsageSyncException.Denied
+                FirebaseFunctionsException.Code.UNAUTHENTICATED -> UsageSyncException.SessionEnded
+                FirebaseFunctionsException.Code.PERMISSION_DENIED -> UsageSyncException.Denied
                 else -> UsageSyncException.Failed
             }
             is UnknownHostException, is ConnectException, is SocketTimeoutException -> return UsageSyncException.Offline

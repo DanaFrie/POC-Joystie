@@ -1,14 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Connecting runs before we know the child's gender, so the wording stays neutral. -->
-    <string name="connect_title">מתחברים</string>
-    <string name="connect_body">הקלידו את הקוד בן 6 הספרות מההודעה, או פתחו את קישור החיבור.</string>
-    <string name="connect_button">חיבור</string>
-    <string name="connect_searching">מחפשים את הקוד...</string>
-    <string name="connect_failed">החיבור לא הצליח.</string>
-    <string name="connect_code_missing">הקוד לא נמצא.</string>
-    <string name="connect_code_used">הקוד כבר נוצל.</string>
-    <string name="connect_code_expired">תוקף הקוד נגמר.</string>
+    <!-- Login runs before we know the child's gender, so the wording stays neutral. -->
+    <string name="login_title">התחברות לג׳ויסטי</string>
+    <string name="login_email_body">נשלח קוד למייל של אמא או אבא. אחרי שיקריאו לך אותו, מקלידים אותו כאן.</string>
+    <string name="login_email_label">המייל של אמא או אבא</string>
+    <string name="login_email_button">שליחת קוד לאמא או לאבא</string>
+    <string name="login_email_sending">שולחים...</string>
+    <string name="login_session_ended">עברו 10 ימים מההתחברות. צריך קוד חדש מאמא או מאבא.</string>
+    <string name="login_code_title">הקוד מאמא או מאבא</string>
+    <string name="login_code_body">אם %1$s רשום בג׳ויסטי, נשלח אליו קוד בן 6 ספרות. הקוד בתוקף ל-15 דקות.</string>
+    <string name="login_code_label">קוד בן 6 ספרות</string>
+    <string name="login_code_button">התחברות</string>
+    <string name="login_code_checking">בודקים...</string>
+    <string name="login_resend">שליחת קוד חדש</string>
+    <string name="login_resend_wait">אפשר לשלוח קוד חדש בעוד %1$d שניות</string>
+    <string name="login_change_email">שינוי מייל</string>
+    <string name="login_bad_email">המייל לא תקין.</string>
+    <string name="login_too_many">נשלחו יותר מדי קודים. אפשר לנסות שוב בעוד כמה דקות.</string>
+    <string name="login_offline">אין חיבור לאינטרנט. נסו שוב כשיש רשת.</string>
+    <string name="connect_failed">החיבור לא הצליח. נסו שוב.</string>
+    <string name="connect_code_missing">הקוד לא נכון.</string>
+    <string name="connect_code_used">הקוד כבר נוצל. אפשר לשלוח קוד חדש.</string>
+    <string name="connect_code_expired">תוקף הקוד נגמר. אפשר לשלוח קוד חדש.</string>
+
+    <string name="wallet_offline">הארנק לא נטען. בודקים שיש אינטרנט ומנסים שוב.</string>
+    <string name="wallet_retry">ניסיון נוסף</string>
+    <string name="wallet_review_title">הארנק</string>
+    <string name="wallet_review_body">במצב בדיקה אין ארנק אמיתי. כאן ייפתח הארנק מהאתר, ובו כפתור סנכרון זמן מסך.</string>
+    <string name="wallet_review_sync">סנכרון זמן מסך</string>
+    <string name="wallet_sign_out">התנתקות</string>
+    <string name="sync_back">חזרה לארנק</string>
 
     <string name="disclosure_title">מה נמדד</string>
     <string name="disclosure_body_boy">נמדוד כמה דקות ביום אתה משתמש בטלפון. לא נראה אילו אפליקציות פתחת, לא הודעות ולא תמונות. הדקות נשלחות לעסקה, כדי לחשב את דמי הכיס.</string>
@@ -36,7 +57,7 @@
     <string name="access_xiaomi_girl">בהגדרות חפשי גישה לנתוני שימוש. בחרי Joystie ואשרי.</string>
     <string name="access_waiting_boy">אחרי האישור, חזור לכאן.</string>
     <string name="access_waiting_girl">אחרי האישור, חזרי לכאן.</string>
-    <string name="access_parent">אם המתג לא נשאר דולק, הורה צריך לאשר אותו מהטלפון שלו.</string>
+    <string name="access_parent">אם המתג לא נשאר דולק, אמא או אבא צריכים לאשר אותו מהטלפון שלהם.</string>
 
     <string name="connected_title_boy">%1$s מחובר</string>
     <string name="connected_title_girl">%1$s מחוברת</string>

@@ -36,6 +36,12 @@ import {
 import { remainingAfterDayMinutes } from '@/lib/challenge/v03ChallengeMath';
 import type { DashboardState, WeekDay } from '@/types/dashboard';
 import { getChildShareCardAccess } from '@/lib/api/shareCard';
+import {
+  canSignOutAndroidApp,
+  isJoystieAndroidApp,
+  openAndroidAppSync,
+  signOutAndroidApp,
+} from '@/lib/app/joystieAndroidApp';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
@@ -172,8 +178,13 @@ export function ChildDashboardScreen({
     return () => window.clearInterval(id);
   }, [showCountdown]);
 
+  const [inAndroidApp, setInAndroidApp] = useState(false);
+  const [appCanSignOut, setAppCanSignOut] = useState(false);
+
   useEffect(() => {
     ensurePwaInstallListener();
+    setInAndroidApp(isJoystieAndroidApp());
+    setAppCanSignOut(canSignOutAndroidApp());
   }, []);
 
   const handleStartCta = async () => {
@@ -298,7 +309,12 @@ export function ChildDashboardScreen({
           <DashboardTopBar
             balance={dealLive ? weeklyBudget : 0}
             walletSide="end"
-            menuSlot={<DashboardHeaderMenu variant="child" />}
+            menuSlot={
+              <DashboardHeaderMenu
+                variant="child"
+                onSignOut={appCanSignOut ? signOutAndroidApp : undefined}
+              />
+            }
           />
         </div>
       </DashboardEnter>
@@ -307,7 +323,10 @@ export function ChildDashboardScreen({
         data-dashboard-scroll
         className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-none v03-scroll-hidden"
       >
-        <div className="relative min-h-full w-full max-w-[100vw] pb-10">
+        <div
+          className="relative min-h-full w-full max-w-[100vw]"
+          style={{ paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))' }}
+        >
           <DashboardFigmaBackground mode="embedded" />
 
           <DashboardEnter
@@ -403,6 +422,7 @@ export function ChildDashboardScreen({
                   parentLabel={parentLabel}
                   onViewContract={() => void handleViewContract()}
                   onAddToHome={handleAddToHome}
+                  onSyncScreenTime={inAndroidApp ? openAndroidAppSync : undefined}
                 />
               </DashboardEnter>
             </div>

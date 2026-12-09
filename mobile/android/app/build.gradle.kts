@@ -28,8 +28,12 @@ abstract class SyncWebArt : DefaultTask() {
 }
 
 val syncWebArt = tasks.register<SyncWebArt>("syncWebArt") {
-    val childArt = rootProject.layout.projectDirectory.dir("../../public/onboarding/child")
-    sources.from(childArt.file("dori-happy.webp"), childArt.file("dori-castle.webp"))
+    val onboarding = rootProject.layout.projectDirectory.dir("../../public/onboarding")
+    sources.from(
+        onboarding.file("child/dori-happy.webp"),
+        onboarding.file("child/dori-castle.webp"),
+        onboarding.file("signup/hero.webp"),
+    )
 }
 
 // Upload key for Play. Lives outside git; see mobile/android/README.md.
@@ -90,7 +94,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // intgr review (000000): the local `next dev` wallet with mock data. Needs `adb reverse tcp:3000 tcp:3000`.
+            buildConfigField("String", "REVIEW_WALLET_URL", "\"http://localhost:3000/wallet?mock=running\"")
+        }
         release {
+            buildConfigField("String", "REVIEW_WALLET_URL", "\"\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

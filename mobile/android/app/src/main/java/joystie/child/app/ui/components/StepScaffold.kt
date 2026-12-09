@@ -29,6 +29,8 @@ fun StepScaffold(
     modifier: Modifier = Modifier,
     primaryEnabled: Boolean = true,
     error: String? = null,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
     art: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -64,6 +66,10 @@ fun StepScaffold(
                 Spacer(Modifier.height(12.dp))
             }
             JoystiePrimaryButton(text = primary, onClick = onPrimary, enabled = primaryEnabled)
+            if (secondary != null) {
+                Spacer(Modifier.height(12.dp))
+                JoystieSecondaryButton(text = secondary, onClick = onSecondary)
+            }
         }
     }
 }

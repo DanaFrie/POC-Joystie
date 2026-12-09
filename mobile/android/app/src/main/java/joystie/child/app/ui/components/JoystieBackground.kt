@@ -23,6 +23,7 @@ import joystie.child.app.ui.theme.JoystieDimens
 fun JoystieBackground(
     modifier: Modifier = Modifier,
     showGlow: Boolean = true,
+    showGrid: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -30,17 +31,19 @@ fun JoystieBackground(
             .fillMaxSize()
             .background(JoystieColors.Green900)
             .drawBehind {
-                val cell = JoystieDimens.GridCell.toPx()
-                val stroke = 1.dp.toPx()
-                var x = 0f
-                while (x < size.width) {
-                    drawLine(JoystieColors.GridLine, Offset(x, 0f), Offset(x, size.height), stroke)
-                    x += cell
-                }
-                var y = 0f
-                while (y < size.height) {
-                    drawLine(JoystieColors.GridLine, Offset(0f, y), Offset(size.width, y), stroke)
-                    y += cell
+                if (showGrid) {
+                    val cell = JoystieDimens.GridCell.toPx()
+                    val stroke = 1.dp.toPx()
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(JoystieColors.GridLine, Offset(x, 0f), Offset(x, size.height), stroke)
+                        x += cell
+                    }
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(JoystieColors.GridLine, Offset(0f, y), Offset(size.width, y), stroke)
+                        y += cell
+                    }
                 }
                 if (showGlow) {
                     // Figma Ellipse 385: 272dp disc, left -98dp, 217dp below the screen, blur 150.

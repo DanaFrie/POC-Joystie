@@ -11,12 +11,29 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
 
-data class PairedChild(val name: String, val gender: ChildGender)
+data class PairedChild(val name: String, val gender: ChildGender, val walletToken: String?)
 
 class PairingClient(
     private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("us-central1"),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
 ) {
+    /** The server answers the same for unknown addresses, so success means "if it exists, it was sent". */
+    suspend fun requestEmailCode(email: String) {
+        try {
+            functions.getHttpsCallable("requestDevicePairingEmail").call(hashMapOf("email" to email.trim())).await()
+        } catch (error: FirebaseFunctionsException) {
+            throw when (error.code) {
+                FirebaseFunctionsException.Code.INVALID_ARGUMENT -> PairingException.BadEmail
+                FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED -> PairingException.TooMany
+                FirebaseFunctionsException.Code.UNAVAILABLE,
+                FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> PairingException.Offline
+                else -> PairingException.Failed
+            }
+        } catch (error: java.io.IOException) {
+            throw PairingException.Offline
+        }
+    }
+
     suspend fun claim(code: String): PairedChild {
         val clean = digitsCode(code) ?: throw PairingException.Invalid
         val result = try {
@@ -26,8 +43,11 @@ class PairingClient(
                 FirebaseFunctionsException.Code.NOT_FOUND -> PairingException.NotFound
                 FirebaseFunctionsException.Code.FAILED_PRECONDITION -> PairingException.Used
                 FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> PairingException.Expired
+                FirebaseFunctionsException.Code.UNAVAILABLE -> PairingException.Offline
                 else -> PairingException.Failed
             }
+        } catch (error: java.io.IOException) {
+            throw PairingException.Offline
         }
         val data = result.getData() as? Map<*, *> ?: throw PairingException.Failed
         val token = data["token"] as? String ?: throw PairingException.Failed
@@ -35,10 +55,13 @@ class PairingClient(
         return PairedChild(
             name = (data["childName"] as? String).orEmpty(),
             gender = ChildGender.fromStored(data["childGender"] as? String),
+            walletToken = data["walletToken"] as? String,
         )
     }
 
     fun signedIn(): Boolean = auth.currentUser != null
+
+    fun signOut() = auth.signOut()
 }
 
 suspend fun readInstallCode(context: Context): String? = suspendCancellableCoroutine { cont ->
@@ -66,5 +89,8 @@ sealed class PairingException : Exception() {
     data object NotFound : PairingException()
     data object Used : PairingException()
     data object Expired : PairingException()
+    data object BadEmail : PairingException()
+    data object TooMany : PairingException()
+    data object Offline : PairingException()
     data object Failed : PairingException()
 }

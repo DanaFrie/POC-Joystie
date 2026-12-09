@@ -21,7 +21,14 @@ const WHATSAPP_ICON_SRC = '/deals/wa-hero.webp';
 type DashboardHeaderMenuProps = {
   /** Parent: Help + Logout dropdown. Child: generic purple avatar. */
   variant?: 'parent' | 'child';
+  /** Child only. Set inside the Android app, where the avatar opens a sign-out menu. */
+  onSignOut?: () => void;
 };
+
+const MENU_PANEL_CLASS =
+  'absolute right-0 top-10 z-50 min-w-[160px] overflow-hidden rounded-[18px] border border-white/20 bg-v03-green-900/95 shadow-v03-display backdrop-blur-md';
+const MENU_ITEM_CLASS =
+  'block w-full px-4 py-3 text-right font-simpler text-[15px] font-bold transition hover:bg-white/10';
 
 function WhatsAppConsultButton() {
   return (
@@ -94,18 +101,67 @@ function GenericPurpleProfileIcon({ className = '' }: { className?: string }) {
   );
 }
 
+function MenuBackdrop({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      className="fixed inset-0 z-40"
+      aria-label="סגור תפריט"
+      onClick={onClose}
+    />
+  );
+}
+
 export function DashboardHeaderMenu({
   variant = 'parent',
+  onSignOut,
 }: DashboardHeaderMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
   if (variant === 'child') {
-    // TODO: Bell and avatar look tappable and do nothing. Wire them or stop presenting them as controls.
+    // TODO: Bell looks tappable and does nothing. Outside the Android app the avatar does too.
+    if (!onSignOut) {
+      return (
+        <div className="flex items-center gap-4">
+          <NotificationBellIcon />
+          <GenericPurpleProfileIcon />
+        </div>
+      );
+    }
     return (
       <div className="flex items-center gap-4">
         <NotificationBellIcon />
-        <GenericPurpleProfileIcon />
+        <div className="relative z-30">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="flex shrink-0 items-center justify-center"
+            aria-label={open ? 'סגור תפריט' : 'פתח תפריט'}
+            aria-expanded={open}
+            aria-haspopup="menu"
+          >
+            <GenericPurpleProfileIcon />
+          </button>
+          {open ? (
+            <>
+              <MenuBackdrop onClose={() => setOpen(false)} />
+              <div role="menu" className={MENU_PANEL_CLASS}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onSignOut();
+                  }}
+                  className={`${MENU_ITEM_CLASS} text-red-200`}
+                >
+                  התנתקות
+                </button>
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -138,16 +194,8 @@ export function DashboardHeaderMenu({
 
         {open ? (
           <>
-            <button
-              type="button"
-              className="fixed inset-0 z-40"
-              aria-label="סגור תפריט"
-              onClick={() => setOpen(false)}
-            />
-            <div
-              role="menu"
-              className="absolute right-0 top-10 z-50 min-w-[160px] overflow-hidden rounded-[18px] border border-white/20 bg-v03-green-900/95 shadow-v03-display backdrop-blur-md"
-            >
+            <MenuBackdrop onClose={() => setOpen(false)} />
+            <div role="menu" className={MENU_PANEL_CLASS}>
               {/* TODO: ייעוץ overlaps the header WhatsApp button. Both are "talk to us". */}
               <Link
                 href="/consultant"
