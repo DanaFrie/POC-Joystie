@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   FunnelViewportProvider,
   type FunnelViewportMetrics,
@@ -78,24 +78,55 @@ function readActiveCanvasHeightPx(): number {
   return V03_SCREEN_HEIGHT;
 }
 
-function measureViewport(
-  scaleMode: FunnelScaleMode,
-  ignoreSafeArea: boolean
-): FunnelViewportMetrics {
-  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+type ViewportSize = { width: number; height: number };
+
+/** A height drop larger than this while a field is focused is the on-screen keyboard. */
+const KEYBOARD_MIN_SHRINK_PX = 120;
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+
+function isTextFieldFocused(): boolean {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable || el instanceof HTMLTextAreaElement) return true;
+  return el instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(el.type);
+}
+
+function readViewportSize(): ViewportSize {
+  const vv = window.visualViewport;
   /**
    * Prefer `visualViewport` when present — on iOS Safari `innerHeight` /
    * `100vh` can include the area behind the browser chrome, so CTAs sit
    * under the URL/tool bars. `visualViewport` tracks the visible height.
    */
-  const width =
-    vv && vv.width > 0
-      ? vv.width
-      : Math.max(document.documentElement.clientWidth, window.innerWidth);
-  const height =
-    vv && vv.height > 0
-      ? vv.height
-      : Math.max(document.documentElement.clientHeight, window.innerHeight);
+  return {
+    width:
+      vv && vv.width > 0
+        ? vv.width
+        : Math.max(document.documentElement.clientWidth, window.innerWidth),
+    height:
+      vv && vv.height > 0
+        ? vv.height
+        : Math.max(document.documentElement.clientHeight, window.innerHeight),
+  };
+}
+
+function measureViewport(
+  scaleMode: FunnelScaleMode,
+  ignoreSafeArea: boolean,
+  { width, height }: ViewportSize
+): FunnelViewportMetrics {
 
   const safeTop = ignoreSafeArea
     ? 0
@@ -268,8 +299,22 @@ export function FunnelViewport({
     []
   );
 
+  const stableSizeRef = useRef<ViewportSize | null>(null);
+
   const measureAndApply = useCallback(() => {
-    applyLayout(measureViewport(scaleMode, ignoreSafeArea));
+    const size = readViewportSize();
+    const stable = stableSizeRef.current;
+    // The keyboard only shrinks the visual viewport; keep the canvas at full height
+    // or the space under a shrunken canvas shows as a bare green block.
+    const keyboardOpen =
+      stable != null &&
+      isTextFieldFocused() &&
+      Math.abs(size.width - stable.width) < 2 &&
+      stable.height - size.height > KEYBOARD_MIN_SHRINK_PX;
+    if (!keyboardOpen) stableSizeRef.current = size;
+    applyLayout(
+      measureViewport(scaleMode, ignoreSafeArea, keyboardOpen && stable ? stable : size)
+    );
   }, [applyLayout, scaleMode, ignoreSafeArea]);
 
   useLayoutEffect(() => {

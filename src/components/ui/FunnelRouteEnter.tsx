@@ -8,6 +8,7 @@ type FunnelRouteEnterProps = {
   /** Remount key when the route identity changes. */
   stepKey?: string;
   clipOverflow?: boolean;
+  innerClassName?: string;
 };
 
 /**
@@ -18,9 +19,14 @@ export function FunnelRouteEnter({
   children,
   stepKey = 'route',
   clipOverflow = false,
+  innerClassName,
 }: FunnelRouteEnterProps) {
   return (
-    <OnboardingFunnelStepSlot stepKey={stepKey} clipOverflow={clipOverflow}>
+    <OnboardingFunnelStepSlot
+      stepKey={stepKey}
+      clipOverflow={clipOverflow}
+      innerClassName={innerClassName}
+    >
       {children}
     </OnboardingFunnelStepSlot>
   );

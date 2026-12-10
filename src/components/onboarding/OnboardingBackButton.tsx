@@ -65,6 +65,7 @@ export function OnboardingBackButton({
       type="button"
       onClick={onClick}
       aria-label="חזרה"
+      data-onboarding-back=""
       className={hitTargetClass}
       style={controlStyle}
     >
@@ -74,6 +75,7 @@ export function OnboardingBackButton({
     <Link
       href={href ?? '/onboarding'}
       aria-label="חזרה"
+      data-onboarding-back=""
       className={hitTargetClass}
       style={controlStyle}
     >

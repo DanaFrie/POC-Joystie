@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { TrackAnalyticsEvent } from '@/components/analytics/TrackAnalyticsEvent';
 import {
   CONSULTANT_ASSETS,
@@ -357,12 +358,31 @@ function FaqAccordion({
   );
 }
 
+function cameFromDashboard(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('from') === 'dashboard';
+}
+
 function BackToJoystie({ variant }: { variant: 'desktop' | 'mobile' }) {
-  const href = landingHomePath('he');
+  const router = useRouter();
+  const home = landingHomePath('he');
+  const [href, setHref] = useState(home);
+
+  useEffect(() => {
+    if (cameFromDashboard()) setHref('/dashboard');
+  }, []);
+
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!cameFromDashboard()) return;
+    event.preventDefault();
+    router.push('/dashboard');
+  };
+
   if (variant === 'mobile') {
     return (
       <Link
         href={href}
+        onClick={onClick}
         className="inline-flex items-center gap-1.5 font-rubik text-[14px] font-bold leading-[1.28] tracking-[-0.28px] text-white underline underline-offset-2"
       >
         {/* RTL: first child = right → chevron on the right, pointing right */}
@@ -390,6 +410,7 @@ function BackToJoystie({ variant }: { variant: 'desktop' | 'mobile' }) {
     <Link
       href={href}
       dir="ltr"
+      onClick={onClick}
       className="inline-flex h-[46px] flex-row items-center justify-center gap-3 rounded-[16px] border border-white px-[22px] py-[11px] transition hover:bg-white/5"
     >
       <span

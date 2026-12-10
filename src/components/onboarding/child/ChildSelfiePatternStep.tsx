@@ -29,6 +29,7 @@ import {
   CHILD_SELFIE_PATTERN_CAPTURE_LABEL,
 } from '@/lib/onboarding/childPostGameCopy';
 import { resolveParentCourtLabel } from '@/lib/onboarding/childBondingLabels';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 function SelfieBlurredHole({
   hole,
@@ -328,7 +329,7 @@ export function ChildSelfiePatternStep({
           fillViewport
           distribution="between"
           padTopPx={0}
-          padBottomPx={Math.max(24, Math.round(34 * scale))}
+          padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}
           className="pointer-events-none !px-0"
         >
           <div aria-hidden />

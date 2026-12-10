@@ -6,13 +6,15 @@ import { PARENT_DASHBOARD_LAYOUT } from '@/constants/parent-dashboard-layout';
 import { formatNumber } from '@/utils/formatting';
 
 type DashboardTopBarProps = {
-  balance: number;
+  balance?: number;
   menuSlot: ReactNode;
   /**
    * Physical side for the coin wallet (`dir="ltr"` so RTL screens cannot flip it).
-   * `'end'` = left (child dashboard + parent default), `'start'` = right.
+   * `'end'` = left (child dashboard), `'start'` = right.
    */
   walletSide?: 'start' | 'end';
+  /** Parent header: profile mark on the physical right. Hides the coin wallet. */
+  profileSlot?: ReactNode;
 };
 
 function DashboardCoinIcon({ className = '', style }: { className?: string; style?: CSSProperties }) {
@@ -85,9 +87,10 @@ function DashboardDoubleCoins() {
 
 /** Landing-style top bar — blur glass, no fillet, flush top (safe-area is on layout). */
 export function DashboardTopBar({
-  balance,
+  balance = 0,
   menuSlot,
   walletSide = 'end',
+  profileSlot,
 }: DashboardTopBarProps) {
   const headerRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -139,15 +142,15 @@ export function DashboardTopBar({
           height: PARENT_DASHBOARD_LAYOUT.topBarHeight,
           paddingInline: PARENT_DASHBOARD_LAYOUT.gutter,
         }}
-        dir="ltr"
+        dir={profileSlot ? 'rtl' : 'ltr'}
       >
-        {walletSide === 'end' ? wallet : menu}
+        {profileSlot ? menu : walletSide === 'end' ? wallet : menu}
 
         <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <JoyWordmarkLogo className="h-[34px] w-auto" />
         </div>
 
-        {walletSide === 'end' ? menu : wallet}
+        {profileSlot ? profileSlot : walletSide === 'end' ? menu : wallet}
       </div>
     </header>
   );

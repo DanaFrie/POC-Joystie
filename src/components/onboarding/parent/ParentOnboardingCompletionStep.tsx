@@ -16,6 +16,7 @@ import {
 import { defaultSelfieAssetForChild } from '@/lib/onboarding/defaultSelfieAsset';
 import { loadImageBlob, shareImageFile } from '@/lib/share/shareImage';
 import { createContextLogger } from '@/utils/logger';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 const logger = createContextLogger('ParentOnboardingCompletion');
 
@@ -100,7 +101,7 @@ export function ParentOnboardingCompletionStep({
         fitViewport
         distribution="between"
         padTopPx={layout.content.top}
-        padBottomPx={34}
+        padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}
       >
         <FunnelStepMain className="items-center">
           <div

@@ -55,7 +55,7 @@ export function OnboardingScreenCutStep() {
     >
       <p
         ref={eyebrowRef}
-        className="w-full max-w-v03-content shrink-0 pt-[clamp(48px,9dvh,72px)] text-center font-simpler text-[24px] font-normal leading-[1.2] tracking-[-0.72px] text-v03-text-on-light"
+        className="v03-reveal-seq-0 w-full max-w-v03-content shrink-0 pt-[clamp(48px,9dvh,72px)] text-center font-simpler text-[24px] font-normal leading-[1.2] tracking-[-0.72px] text-v03-text-on-light"
       >
         לא נעים לנו להשוויץ,
         <br />
@@ -64,7 +64,7 @@ export function OnboardingScreenCutStep() {
 
       <div className="flex min-h-0 w-full flex-1 flex-col items-center">
         <div
-          className="relative w-full shrink-0"
+          className="v03-reveal-seq-1 relative w-full shrink-0"
           style={{
             height: PHONE_NATURAL_HEIGHT_PX * phoneScale,
             marginTop: PHONE_GAP_BELOW_EYEBROW_PX,
@@ -80,10 +80,10 @@ export function OnboardingScreenCutStep() {
           className="relative z-10 flex w-full max-w-v03-content shrink-0 flex-col items-center gap-[clamp(12px,4.15dvh,35px)] pb-2"
           style={{ marginTop: -statOverlapPx }}
         >
-          <h1 className="w-full text-center font-simpler text-[30px] font-extrabold leading-[1.1] tracking-[-0.9px] text-v03-text-on-light">
+          <h1 className="v03-reveal-seq-2 w-full text-center font-simpler text-[30px] font-extrabold leading-[1.1] tracking-[-0.9px] text-v03-text-on-light">
             שימוש בג׳ויסטי מצמצם זמן מסך ב:
           </h1>
-          <div className="flex w-full items-center gap-3 overflow-visible">
+          <div className="v03-reveal-seq-3 flex w-full items-center gap-3 overflow-visible">
             <GoodNewsPercentSideLine />
             <div className="relative flex shrink-0 items-center gap-3" dir="ltr">
               <GoodNewsPercentArrow className="shrink-0" />

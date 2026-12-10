@@ -7,6 +7,14 @@ const LOGO_PATH = path.join(__dirname, '../../assets/logo-joystie-email.png');
 
 const MEET_TEAM_URL = 'https://calendar.app.google/XxKAvtFC2Na2zipD9';
 
+/** Keep in sync with src/constants/whatsapp.ts DORI_WHATSAPP_GROUP_MESSAGE. */
+const DORI_WHATSAPP_PHONE = '972552630066';
+const DORI_WHATSAPP_GROUP_MESSAGE = 'היי דורי, פתחנו דיל בג׳ויסטי. תפתח לנו קבוצה יחד?';
+
+function doriGroupWhatsAppUrl(): string {
+  return `https://wa.me/${DORI_WHATSAPP_PHONE}?text=${encodeURIComponent(DORI_WHATSAPP_GROUP_MESSAGE)}`;
+}
+
 export function appBaseUrl(): string {
   let raw = (process.env.SERVICE_FUNCTION_BASE_URL || 'https://joystie.com').trim().replace(/\/$/, '');
   if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
@@ -112,11 +120,11 @@ export async function sendDevicePairingCodeEmail(params: {
   await sendPlain({
     to: params.to,
     lang: 'he',
-    subject: `קוד התחברות לאפליקציה של ${who}: ${params.code}`,
+    subject: `קוד התחברות לארנק ג׳ויסטי של ${who}: ${params.code}`,
     preview: `הקוד בתוקף ל-15 דקות`,
     before: [
       params.parentName ? `היי ${params.parentName},` : 'היי,',
-      `${who} ${asked} להתחבר לאפליקציית ג׳ויסטי בטלפון.`,
+      `${who} ${asked} להתחבר לארנק ג׳ויסטי בטלפון.`,
       `הקוד: ${params.code}`,
       'הקוד בתוקף ל-15 דקות ואפשר להשתמש בו פעם אחת.',
       'לא ביקשתם קוד? אפשר להתעלם מהמייל.',
@@ -150,6 +158,44 @@ export async function sendFirstDealEmail(params: {
       'שנצא לדרך? מחכים לכם שם.',
       'צוות Joystie',
     ],
+  });
+}
+
+export async function sendDoriGroupEmail(params: {
+  to: string;
+  parentName: string;
+}): Promise<void> {
+  await sendPlain({
+    to: params.to,
+    lang: 'he',
+    subject: 'מוכנים לחבר את דורי הדרקון לוואטסאפ?',
+    preview: 'התהליך של ג׳ויסטי קורה דרך הקבוצה',
+    before: [
+      `היי ${params.parentName},`,
+      'התהליך של ג׳ויסטי קורה דרך קבוצת הוואטסאפ עם דורי.',
+      'תזכורות, דיווחי זמן מסך והצעות עוברים דרך שם, ולכן עדיף להצטרף לדורי בוואטסאפ.',
+    ],
+    buttons: [{ label: 'חיבור לוואטסאפ', href: doriGroupWhatsAppUrl() }],
+    after: ['מחכים לכם שם,', 'צוות Joystie'],
+  });
+}
+
+export async function sendFarewellEmail(params: {
+  to: string;
+  parentName?: string;
+}): Promise<void> {
+  await sendPlain({
+    to: params.to,
+    lang: 'he',
+    subject: 'נפרדים מג׳ויסטי',
+    preview: 'תודה שהייתם וניסיתם',
+    before: [
+      params.parentName ? `היי ${params.parentName},` : 'היי,',
+      'קיבלנו את הבקשה. המנוי בוטל, ואם ביקשתם גם למחוק את החשבון - הוא נסגר יחד איתו.',
+      'אם תרצו לחזור, הדלת תמיד פתוחה ואנחנו רק משתפרים.',
+      `אתם גם [מוזמנים לדבר איתנו](${MEET_TEAM_URL}),`,
+    ],
+    after: ['צוות ג׳ויסטי'],
   });
 }
 
@@ -194,24 +240,3 @@ export async function sendConsultantMeetingConfirmedEmail(params: {
   });
 }
 
-export async function sendTrialEndingEmail(params: {
-  to: string;
-  parentName: string;
-}): Promise<void> {
-  await sendPlain({
-    to: params.to,
-    lang: 'he',
-    subject: 'תקופת הניסיון שלכם ב־Joystie מסתיימת בעוד יומיים',
-    preview: 'נשמח לשמוע איך התחושות!',
-    before: [
-      `היי ${params.parentName},`,
-      'תקופת הניסיון שלכם ב־Joystie מסתיימת בעוד יומיים.\nיחד עם זאת, לאחר תום תקופת הנסיון לא תחויבו בתשלום עבור המנוי אותו רכשתם.',
-    ],
-    after: [
-      'אנחנו עדיין בהרצה הראשונית של Joystie, ולכן הפידבק שלכם משמעותי עבורנו.\nאם יש משהו שעבד טוב, פחות טוב, או שהייתם רוצים שנעשה אחרת - נשמח מאוד לשמוע.',
-      `[מוזמנים לדבר איתנו כאן](${MEET_TEAM_URL}) או לשלוח מייל חוזר`,
-      'אתם חלק משמעותי מהדרך של Joystie, ליצירת עתיד טוב יותר להרגלי מסך של ילדים.',
-      'צוות Joystie',
-    ],
-  });
-}

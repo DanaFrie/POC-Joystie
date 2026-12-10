@@ -1,5 +1,12 @@
 import { get, onValue, ref, runTransaction, update, type Unsubscribe } from 'firebase/database';
-import { createSnakeMatch, type SnakeDir, type SnakeMatch, type SnakeRole } from '@/lib/game/snake/engine';
+import {
+  createSnakeMatch,
+  resetSnakesAfterCrash,
+  type SnakeDir,
+  type SnakeMatch,
+  type SnakeRole,
+  type SnakeTap,
+} from '@/lib/game/snake/engine';
 import { snakeRoomPath } from '@/lib/game/paths';
 import { getDatabaseInstance } from '@/lib/firebase';
 import { getCurrentUserId } from '@/utils/auth';
@@ -13,7 +20,8 @@ export type SnakeRoom = {
   /** ISO time when the opening countdown started. */
   countdownAt: string | null;
   ready: { parent: boolean; child: boolean };
-  inputs: { parent: SnakeDir | null; child: SnakeDir | null };
+  /** Last taps of the moving side, newest last. Older taps ride along so a merged write keeps them. */
+  inputs: { parent: SnakeTap[] | null; child: SnakeTap[] | null };
   match: SnakeMatch | null;
   restartRequested: boolean;
   /** Child opened the close-deal funnel. */
@@ -41,6 +49,26 @@ function isDir(value: unknown): value is SnakeDir {
   return typeof value === 'string' && DIRS.includes(value as SnakeDir);
 }
 
+/** Stored as `id:dir:step|id:dir:step`. */
+export function encodeSnakeTaps(taps: SnakeTap[]): string {
+  return taps
+    .map((tap) => (typeof tap.step === 'number' ? `${tap.id}:${tap.dir}:${tap.step}` : `${tap.id}:${tap.dir}`))
+    .join('|');
+}
+
+function parseTaps(value: unknown): SnakeTap[] | null {
+  if (typeof value !== 'string' || value.length === 0) return null;
+  const taps: SnakeTap[] = [];
+  for (const part of value.split('|')) {
+    const [rawId, dir, rawStep] = part.split(':');
+    const id = Number(rawId);
+    const step = rawStep === undefined ? NaN : Number(rawStep);
+    if (!Number.isFinite(id) || !isDir(dir)) continue;
+    taps.push(Number.isFinite(step) ? { id, dir, step } : { id, dir });
+  }
+  return taps.length > 0 ? taps : null;
+}
+
 function isRole(value: unknown): value is SnakeRole {
   return value === 'parent' || value === 'child';
 }
@@ -57,7 +85,10 @@ function parseBody(value: unknown): SnakeMatch['parent'] | null {
     body?: unknown;
     dir?: unknown;
     queued?: unknown;
+    then?: unknown;
+    picked?: unknown;
     ready?: unknown;
+    tap?: unknown;
   };
   if (!Array.isArray(raw.body) || raw.body.length === 0 || !raw.body.every(isCell)) return null;
   if (!isDir(raw.dir) || !isDir(raw.queued)) return null;
@@ -65,7 +96,10 @@ function parseBody(value: unknown): SnakeMatch['parent'] | null {
     body: raw.body.map((cell) => ({ x: cell.x, y: cell.y })),
     dir: raw.dir,
     queued: raw.queued,
+    then: isDir(raw.then) ? raw.then : null,
+    picked: raw.picked === true,
     ready: raw.ready === true,
+    tap: typeof raw.tap === 'number' ? raw.tap : 0,
   };
 }
 
@@ -88,6 +122,7 @@ function parseMatch(value: unknown): SnakeMatch | null {
     phase,
     crashedRole: isRole(raw.crashedRole) ? raw.crashedRole : null,
     crash,
+    step: typeof raw.step === 'number' ? raw.step : 0,
   };
 }
 
@@ -114,8 +149,8 @@ export function parseSnakeRoom(value: unknown): SnakeRoom | null {
     countdownAt: typeof raw.countdownAt === 'string' ? raw.countdownAt : null,
     ready: { parent: ready?.parent === true, child: ready?.child === true },
     inputs: {
-      parent: isDir(parentInput) ? parentInput : null,
-      child: isDir(childInput) ? childInput : null,
+      parent: parseTaps(parentInput),
+      child: parseTaps(childInput),
     },
     match: parseMatch(raw.match),
     restartRequested: raw.restartRequested === true,
@@ -208,8 +243,13 @@ export async function openParentSnakeRoom(parentId: string): Promise<void> {
   await update(roomRef, patch);
 }
 
+/** A room written this recently, past the lobby, is a close that is still going on. */
+const LIVE_ROOM_MS = 10 * 60 * 1000;
+
 /**
  * A new close starts clean. An old match must not keep moving or show an old score.
+ * A match or payout that is still going on is left alone, so a parent remount or refresh
+ * does not drop both players back to an empty lobby.
  * The child staying in the funnel is kept, so "מחכים שיכנס" does not ask twice.
  */
 export async function resetRedeemLobby(parentId: string): Promise<void> {
@@ -218,6 +258,12 @@ export async function resetRedeemLobby(parentId: string): Promise<void> {
   const snap = await get(roomRef);
   const now = Date.now();
   const existing = snap.exists() ? parseSnakeRoom(snap.val()) : null;
+  const live =
+    existing != null &&
+    existing.status !== 'lobby' &&
+    typeof existing.updatedAt === 'number' &&
+    now - existing.updatedAt < LIVE_ROOM_MS;
+  if (live) return;
   await update(roomRef, {
     parentId,
     childUid: existing?.childUid ?? null,
@@ -414,16 +460,15 @@ export async function releaseSnakePlay(parentId: string): Promise<SnakeRoom | nu
   return parseSnakeRoom(result.snapshot.val());
 }
 
-/** A steer counts only while that snake is the one moving. */
-export async function writeSnakeInput(parentId: string, role: SnakeRole, dir: SnakeDir): Promise<void> {
+/**
+ * Written straight away, with no read first. The parent clock applies taps only to the
+ * snake whose turn it is, and skips ids it already applied.
+ */
+export async function writeSnakeInput(parentId: string, role: SnakeRole, taps: SnakeTap[]): Promise<void> {
   const db = await getDatabaseInstance();
-  const roomRef = ref(db, snakeRoomPath(parentId));
-  const snap = await get(roomRef);
-  const room = snap.exists() ? parseSnakeRoom(snap.val()) : null;
-  if (!room?.match || room.match.phase !== 'playing' || room.match.turn !== role) return;
   // Path update only — child may write `inputs/child`, not the whole room.
-  await update(roomRef, {
-    [`inputs/${role}`]: dir,
+  await update(ref(db, snakeRoomPath(parentId)), {
+    [`inputs/${role}`]: encodeSnakeTaps(taps),
     updatedAt: Date.now(),
   });
 }
@@ -456,49 +501,30 @@ export async function continueSnakeTurn(parentId: string): Promise<SnakeRoom | n
       stepAt,
       seq: existing.seq + 1,
       updatedAt: stepAt,
-      match: {
-        ...match,
-        phase: 'playing',
-        crashedRole: null,
-        crash: null,
-        turn: nextTurn,
-        parent: { ...match.parent, ready: false },
-        child: { ...match.child, ready: false },
-      },
+      match: resetSnakesAfterCrash(match, nextTurn),
     };
   });
   return parseSnakeRoom(result.snapshot.val());
 }
 
 /**
- * Parent tab is the only clock. Publish a tick it already applied.
- * A direction that landed during the write stays with the snake whose turn it is.
+ * Parent tab is the only clock. Publish a tick it already applied, as one path update with no read.
+ * Inputs are left alone so a tap that lands during the write is kept. They are cleared only
+ * when the turn passed to the other snake.
  */
-export async function syncSnakeRoom(room: SnakeRoom): Promise<void> {
+export async function syncSnakeRoom(room: SnakeRoom, clearInputs: boolean): Promise<void> {
   if (!room.match) return;
   const db = await getDatabaseInstance();
-  const roomRef = ref(db, snakeRoomPath(room.parentId));
-  await runTransaction(roomRef, (current) => {
-    if (current == null) return current;
-    const existing = parseSnakeRoom(current);
-    if (!existing || !room.match) return current;
-    if (room.seq < existing.seq) return current;
-    const turnChanged = existing.match?.turn != null && existing.match.turn !== room.match.turn;
-    const turn = room.match.turn;
-    const inputs = turnChanged
-      ? { parent: null, child: null }
-      : {
-          parent: turn === 'parent' ? (existing.inputs.parent ?? room.inputs.parent) : null,
-          child: turn === 'child' ? (existing.inputs.child ?? room.inputs.child) : null,
-        };
-    return {
-      ...asRecord(current),
-      match: room.match,
-      status: room.status,
-      seq: room.seq,
-      stepAt: typeof room.stepAt === 'number' ? room.stepAt : existing.stepAt ?? null,
-      inputs,
-      updatedAt: Date.now(),
-    };
-  });
+  const patch: Record<string, unknown> = {
+    match: room.match,
+    status: room.status,
+    seq: room.seq,
+    stepAt: typeof room.stepAt === 'number' ? room.stepAt : null,
+    updatedAt: Date.now(),
+  };
+  if (clearInputs) {
+    patch['inputs/parent'] = null;
+    patch['inputs/child'] = null;
+  }
+  await update(ref(db, snakeRoomPath(room.parentId)), patch);
 }

@@ -1,5 +1,5 @@
 import { getAuthInstance } from '@/lib/firebase';
-import { getUserByEmail } from '@/lib/api/users';
+import { fetchSignupAccountStatus } from '@/lib/api/userAccess';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('AuthApi');
@@ -20,16 +20,17 @@ export async function authEmailHasSignInMethods(email: string): Promise<boolean>
   }
 }
 
-/**
- * Returns true when an account already exists for this email.
- * Prefers Firestore (works before deploy / without enumeration API).
- */
+/** Returns true when an account already exists for this email. */
 export async function checkAuthEmailExists(email: string): Promise<boolean> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return false;
 
-  const profile = await getUserByEmail(normalized);
-  if (profile) return true;
+  try {
+    const { status } = await fetchSignupAccountStatus(normalized);
+    if (status !== 'new') return true;
+  } catch (error) {
+    logger.warn('signupAccountStatus unavailable', error);
+  }
 
   return authEmailHasSignInMethods(normalized);
 }

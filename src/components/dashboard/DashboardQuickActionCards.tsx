@@ -1,56 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { ChallengeTitle } from '@/components/dashboard/challenge/ChallengeCardPrimitives';
-import { DashboardBlurCardOverlay } from '@/components/dashboard/challenge/DashboardBlurCardOverlay';
-import { DEAL_SETUP_ASSETS } from '@/constants/deal-setup';
-import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
-
-type DashboardDealBadgeCardProps = {
-  visible: boolean;
-  childName: string;
-  weeklyBudget: number;
-  targetHours: number;
-  hourlyRate: number;
-  onClose: () => void;
-};
-
-/** Deal badge from the live deal — the image sent with the deal. */
-export function DashboardDealBadgeCard({
-  visible,
-  childName,
-  weeklyBudget,
-  targetHours,
-  hourlyRate,
-  onClose,
-}: DashboardDealBadgeCardProps) {
-  const titleId = 'deal-badge-card-title';
-  const name = childName || 'הילד';
-
-  return (
-    <DashboardBlurCardOverlay
-      visible={visible}
-      titleId={titleId}
-      onClose={onClose}
-      compact
-      contentBleed
-      footer={null}
-    >
-      <ChallengeTitle id={titleId}>{`תג הדיל עם ${name}`}</ChallengeTitle>
-      <div className="flex w-full justify-center">
-        <DealBadgeCard
-          childName={name}
-          weeklyBudget={weeklyBudget}
-          targetHours={targetHours}
-          hourlyRate={hourlyRate}
-          jarSrc={DEAL_SETUP_ASSETS.dealJar}
-          doriSrc={DEAL_SETUP_ASSETS.dealDori}
-          timerSrc={DEAL_SETUP_ASSETS.dealTimer}
-        />
-      </div>
-    </DashboardBlurCardOverlay>
-  );
-}
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 type DashboardContractImageCardProps = {
   visible: boolean;
@@ -62,7 +14,9 @@ type DashboardContractImageCardProps = {
   emptyLabel?: string;
 };
 
-/** In-app card preview of the share/contract image. */
+const CONTRACT_EXIT_MS = 200;
+
+/** Contract image, same chrome as the deal-badge preview: blur and an X on the left. */
 export function DashboardContractImageCard({
   visible,
   imageUrl,
@@ -71,35 +25,69 @@ export function DashboardContractImageCard({
   title,
   emptyLabel = 'אין תמונת חוזה זמינה כרגע',
 }: DashboardContractImageCardProps) {
-  const titleId = 'contract-image-card-title';
   const name = childName || 'הילד';
   const heading = title || `החוזה עם ${name}`;
+  const [present, setPresent] = useState(visible);
+  const [phase, setPhase] = useState<'enter' | 'exit'>('enter');
 
-  return (
-    <DashboardBlurCardOverlay
-      visible={visible}
-      titleId={titleId}
-      onClose={onClose}
-      compact
-      footer={null}
+  useEffect(() => {
+    if (visible) {
+      setPresent(true);
+      setPhase('enter');
+      return undefined;
+    }
+    if (!present) return undefined;
+    setPhase('exit');
+    const timer = window.setTimeout(() => setPresent(false), CONTRACT_EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible, present]);
+
+  if (!present || typeof document === 'undefined') return null;
+  const motion = phase === 'exit' ? 'is-exit' : 'is-enter';
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={heading}
+      dir="rtl"
     >
-      <ChallengeTitle id={titleId}>{heading}</ChallengeTitle>
-      <div className="relative mx-auto w-full max-w-[280px] overflow-hidden rounded-[18px] border border-white/20 bg-black/30">
+      <button
+        type="button"
+        aria-label="סגירה"
+        className={`deal-preview-backdrop absolute inset-0 cursor-default bg-black/40 backdrop-blur-[18px] ${motion}`}
+        onClick={onClose}
+      />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="סגירה"
+        className="absolute left-4 top-[max(16px,env(safe-area-inset-top))] z-[2] flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/30 backdrop-blur-[6.5px] before:absolute before:-inset-[8px] before:content-['']"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+          <path d="M4 4l8 8M12 4L4 12" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </button>
+      <div className={`deal-preview-card relative z-[1] mx-6 flex max-h-[calc(100dvh-120px)] max-w-[min(327px,calc(100vw-48px))] items-center justify-center ${motion}`}>
         {imageUrl ? (
-          <Image
-            src={imageUrl}
-            alt={heading}
-            width={560}
-            height={700}
-            className="h-auto w-full object-contain"
-            unoptimized
-          />
+          <div className="overflow-hidden rounded-[40px]">
+            <Image
+              src={imageUrl}
+              alt={heading}
+              width={560}
+              height={700}
+              className="block h-auto max-h-[calc(100dvh-120px)] w-auto max-w-full object-contain"
+              unoptimized
+            />
+          </div>
         ) : (
-          <p className="px-4 py-10 text-center font-simpler text-[15px] text-white/70">
+          <p className="px-4 py-10 text-center font-simpler text-[15px] text-white/80">
             {emptyLabel}
           </p>
         )}
       </div>
-    </DashboardBlurCardOverlay>
+    </div>,
+    document.body
   );
 }

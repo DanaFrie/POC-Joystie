@@ -37,6 +37,7 @@ import {
 } from '@/lib/ops/weekMath';
 import type { FamilyOpsFollowUp, FamilyOpsStage } from '@/types/firestore';
 import { getCurrentUserId } from '@/utils/auth';
+import { generateChildUrl } from '@/utils/url-encoding';
 
 function invalidDayMinutesMessage(days: Record<MeasuredDay, string>): string | null {
   const bad = MEASURED_DAYS.filter((day) => {
@@ -287,6 +288,19 @@ function FamilyDetail({
         <p className="mt-1 text-sm text-text-secondary">
           {family.childName} · {family.deviceLabel}
           {family.parentEmail ? ` · ${family.parentEmail}` : ''}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <CopyLinkButton
+            label="העתקת קישור להורה"
+            url={`${window.location.origin}/dashboard`}
+          />
+          <CopyLinkButton
+            label="העתקת קישור לילד"
+            url={generateChildUrl(family.parentId, family.childId || undefined)}
+          />
+        </div>
+        <p className="mt-2 text-xs text-text-secondary">
+          מסך המימוש נפתח רק אחרי שהשבוע נגמר ולוחצים על הצגת השבוע הזה במימוש. שבוע שעוד לא נגמר נשאר סגור.
         </p>
       </section>
 
@@ -731,6 +745,40 @@ function NumberField({
         min={0}
       />
     </label>
+  );
+}
+
+function CopyLinkButton({ label, url }: { label: string; url: string }) {
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <button
+        type="button"
+        className="rounded-full bg-v03-bg-light px-4 py-2 text-sm"
+        onClick={() => {
+          void navigator.clipboard.writeText(url).then(() => {
+            setFailed(false);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+          }).catch(() => {
+            setCopied(false);
+            setFailed(true);
+          });
+        }}
+      >
+        {copied ? 'הועתק' : label}
+      </button>
+      {failed ? (
+        <input
+          readOnly
+          dir="ltr"
+          value={url}
+          className="w-full max-w-md rounded-xl border border-black/10 bg-v03-bg-light px-3 py-2 text-left text-xs"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      ) : null}
+    </div>
   );
 }
 

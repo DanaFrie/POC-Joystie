@@ -122,10 +122,9 @@ function getFirebaseConfig() {
     (projectId ? `${projectId}.firebasestorage.app` : '');
   const config = {
     apiKey: getEnv('NEXT_PUBLIC_FIREBASE_API_KEY'),
-    // TODO: Google popup host is this authDomain (joystie-poc.firebaseapp.com or
-    // joystie-poc-prod.firebaseapp.com). Point it at a Firebase Hosting custom
-    // domain that serves /__/auth/handler (auth.joystie.com / auth-intgr.joystie.com)
-    // before changing FIREBASE_AUTH_DOMAIN_PROD_SECRET or FIREBASE_AUTH_DOMAIN_INTGR_SECRET.
+    // TODO: Keep the firebaseapp.com auth domain until auth.joystie.com is live
+    // and serves /__/auth/handler. Only then change FIREBASE_AUTH_DOMAIN_PROD_SECRET
+    // and FIREBASE_AUTH_DOMAIN_INTGR_SECRET. Do not point authDomain at that host before.
     authDomain: getEnv('NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN'),
     projectId,
     storageBucket,

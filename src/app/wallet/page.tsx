@@ -28,8 +28,8 @@ import {
 const logger = createContextLogger('Wallet');
 
 const emptyDashboardState: DashboardState = {
-  parent: { name: '', id: '', googleAuth: {}, profilePicture: '' },
-  child: { name: '', id: '', profilePicture: '', gender: 'boy' },
+  parent: { name: '', id: '' },
+  child: { name: '', id: '', gender: 'boy' },
   challenge: {
     selectedBudget: 0,
     weeklyBudget: 0,
@@ -40,7 +40,6 @@ const emptyDashboardState: DashboardState = {
   },
   today: {
     date: '',
-    hebrewDate: '',
     screenshotStatus: 'pending',
     screenTimeUsed: 0,
     screenTimeGoal: 0,
@@ -121,14 +120,11 @@ function DashboardChildPageContent() {
       parent: {
         name: user.firstName || 'הורה',
         id: user.id || parentId,
-        googleAuth: {},
-        profilePicture: '',
         gender,
       },
       child: {
         name: '',
         id: user.primaryChildId || '',
-        profilePicture: '',
         gender: 'boy',
       },
     });

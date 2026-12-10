@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/FunnelViewportContext';
 import {
   FUNNEL_CTA_HEIGHT_PX,
-  FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX,
+  FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT,
   FUNNEL_FOOTER_INNER_GAP_PX,
   FUNNEL_FOOTER_SHELL_PAD_TOP_PX,
   getFunnelStackedFooterShellHeightPx,
@@ -67,7 +67,7 @@ type FunnelStepFooterProps = {
 
 /**
  * Bottom footer frame — Figma @ top 690, width 375: pt 20, column, gap 15.
- * CTA → optional login row (role) → 32px home-indicator spacer (always last).
+ * CTA → optional login row (role) → safe-area bottom spacer (always last).
  */
 export function FunnelStepFooter({
   children,
@@ -140,7 +140,7 @@ export function FunnelStepFooter({
             {customFooter}
             <div
               className="w-full shrink-0"
-              style={{ height: FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX }}
+              style={{ height: FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT }}
               aria-hidden
             />
           </div>
@@ -219,7 +219,7 @@ export function FunnelStepFooter({
 
             <div
               className="relative z-[1] w-full shrink-0"
-              style={{ height: FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX }}
+              style={{ height: FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT }}
               aria-hidden
             />
           </>

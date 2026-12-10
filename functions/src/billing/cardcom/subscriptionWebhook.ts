@@ -83,11 +83,10 @@ export async function handleHostedBillingWebhook(
       return 200;
     }
 
-    // Idempotent: Cardcom retries must not reset the billing clock / session counters.
-    if (
-      existingSub?.lowProfileId === lowProfileId ||
-      existingSub?.returnValue === returnValue
-    ) {
+    // A new checkout stores this id while still checkout_pending. Only skip once that charge is active.
+    const sameSession =
+      existingSub?.lowProfileId === lowProfileId || existingSub?.returnValue === returnValue;
+    if (sameSession && (existingStatus === 'active' || existingStatus === 'past_due')) {
       return 200;
     }
 

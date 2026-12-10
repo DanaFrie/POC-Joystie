@@ -20,8 +20,7 @@ type ChallengeConversionRateControlProps = {
 };
 
 /**
- * Setup conversion control — same visual language as DashboardConversionBar,
- * with an editable ₪/hour rate (loss-aversion price of one screen hour).
+ * Setup conversion control. The parent sets the ₪/hour rate for one screen hour.
  */
 export function ChallengeConversionRateControl({
   minutes,

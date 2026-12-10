@@ -1,5 +1,6 @@
 import { getAuthInstance } from '@/lib/firebase';
-import { createUser, getUser, getUserByEmail, getUsersByEmail, updateUser } from '@/lib/api/users';
+import { fetchEmailTwinProfile } from '@/lib/api/userAccess';
+import { createUser, getUser, updateUser } from '@/lib/api/users';
 import { splitDisplayName } from '@/lib/onboarding/persistOnboardingAccount';
 import { getOAuthUserDisplayName, getOAuthUserEmail } from '@/utils/auth-oauth';
 import { hasV03KidsAgesReady } from '@/lib/auth/userOnboardingStatus';
@@ -9,22 +10,6 @@ import type { FirestoreUser } from '@/types/firestore';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('EnsureUserProfile');
-
-function profileFromFirestoreDoc(profile: FirestoreUser): Omit<
-  FirestoreUser,
-  'id' | 'createdAt' | 'updatedAt'
-> {
-  return {
-    email: profile.email,
-    firstName: profile.firstName,
-    lastName: profile.lastName,
-    gender: profile.gender,
-    kidsAges: profile.kidsAges ?? [],
-    termsAccepted: profile.termsAccepted ?? false,
-    onboarding: profile.onboarding ?? false,
-    signupDate: profile.signupDate,
-  };
-}
 
 /**
  * Google always signs into the original Auth uid. A later signup can leave a
@@ -40,29 +25,32 @@ async function mergeRicherEmailTwin(
   const email = existing.email?.trim().toLowerCase();
   if (!email) return existing;
 
-  const twins = (await getUsersByEmail(email)).filter((row) => row.id !== uid);
-  const better = twins
-    .filter((row) => hasV03KidsAgesReady(row))
-    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
-  if (!better) return existing;
+  const twin = await fetchEmailTwinProfile();
+  if (!twin.found || !twin.id || twin.id === uid || !hasV03KidsAgesReady(twin)) return existing;
+  const better = twin;
 
   try {
-    const gender =
+    const gender: FirestoreUser['gender'] =
       existing.gender === 'male' || existing.gender === 'female'
         ? existing.gender
-        : better.gender;
+        : better.gender === 'female'
+          ? 'female'
+          : 'male';
+    const kidsAges = better.kidsAges ?? [];
+    const firstName = existing.firstName || better.firstName || '';
+    const lastName = existing.lastName || better.lastName || '';
     await updateUser(uid, {
-      kidsAges: better.kidsAges,
-      firstName: existing.firstName || better.firstName,
-      lastName: existing.lastName || better.lastName,
+      kidsAges,
+      firstName,
+      lastName,
       gender,
     });
     logger.log('Merged v03 kidsAges from email twin', { uid, from: better.id });
     return {
       ...existing,
-      kidsAges: better.kidsAges,
-      firstName: existing.firstName || better.firstName,
-      lastName: existing.lastName || better.lastName,
+      kidsAges,
+      firstName,
+      lastName,
       gender,
     };
   } catch (error) {
@@ -95,17 +83,23 @@ export async function ensureUserProfileForLogin(uid: string): Promise<FirestoreU
   }
 
   const email = getOAuthUserEmail(firebaseUser).toLowerCase();
-  const byEmail = email ? await getUserByEmail(email) : null;
+  const byEmail = email ? await fetchEmailTwinProfile() : null;
   const now = new Date().toISOString();
 
-  if (byEmail) {
+  if (byEmail?.found && byEmail.id) {
     if (byEmail.id !== uid) {
       logger.warn(
         `Firestore user ${byEmail.id} email match but Auth uid is ${uid} — creating profile at Auth uid`
       );
     }
     const profile = {
-      ...profileFromFirestoreDoc(byEmail),
+      email: byEmail.email || email,
+      firstName: byEmail.firstName || '',
+      lastName: byEmail.lastName || '',
+      gender: byEmail.gender === 'female' ? ('female' as const) : ('male' as const),
+      kidsAges: byEmail.kidsAges ?? [],
+      termsAccepted: byEmail.termsAccepted === true,
+      onboarding: byEmail.onboarding === true,
       signupDate: byEmail.signupDate || now,
     };
     await createUser(uid, profile);

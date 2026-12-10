@@ -112,7 +112,6 @@ export interface FirestoreChild {
   cashBalance?: number;
   /** Kept goal-directed money from redeem. */
   earnsBalance?: number;
-  profilePicture?: string;
   nickname?: string;
   /**
    * @deprecated v0.3 — not written; goals live on `challenge.moneyGoals`.
@@ -150,9 +149,11 @@ export interface WeeklyUpload {
   uploadedBy: 'operator' | 'device'; // Who entered the week
   /** How the minutes were obtained. Absent on weeks saved before this field existed. */
   source?: 'manual' | 'screenshot' | 'android_usage';
-  // TODO(redeemWeek): nothing writes 'approved' or 'rejected' since the parent approves in /deal-redeem,
-  // so status stays 'pending' after approval and the dashboard auto-redirect replays. A server-side
-  // redeemWeek function should set 'approved'; decide whether 'rejected' is still needed.
+  /**
+   * pending: ops published the screen time, so redeem is open.
+   * approved: the parent finished cash or savings, so redeem stays closed.
+   * rejected is unused. Screen time is not approved by the parent.
+   */
   status: 'pending' | 'approved' | 'rejected';
   /** Sunday the minutes belong to, `YYYY-MM-DD`. Set when an operator enters the week. */
   weekSunday?: string;
@@ -183,7 +184,8 @@ export interface WeeklyUpload {
 }
 
 /**
- * Operator tags. Stored only in `ops_tags/{parentId}`, which admin@joystie.com can read and write.
+ * Operator tags. Stage lives in `ops_tags/{parentId}` so the parent dashboard can read it.
+ * TODO: Follow-up in `ops_follow_up/{parentId}` is a provisional split. Revisit it.
  * Pause and end are labels. They do not change the deal.
  */
 export type FamilyOpsStage =

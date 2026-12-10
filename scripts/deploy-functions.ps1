@@ -23,7 +23,7 @@ Write-Host "Functions deploy ($Environment)" -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Building functions..." -ForegroundColor Yellow
-& npm run build --prefix functions
+& npm.cmd run build --prefix functions
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Deploying functions..." -ForegroundColor Yellow

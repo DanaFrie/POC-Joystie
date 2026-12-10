@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import Link from 'next/link';
 import { TermsCheckboxIcon } from '@/components/onboarding/signup/TermsCheckboxIcon';
 
@@ -17,6 +18,7 @@ export function SignupTermsConsent({
   error,
   disabled = false,
 }: SignupTermsConsentProps) {
+  const labelId = useId();
   return (
     <div className="flex w-full flex-col items-stretch gap-2">
       <div
@@ -31,39 +33,41 @@ export function SignupTermsConsent({
           השימוש ומדיניות הפרטיות שלנו.
         </p>
 
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={accepted}
-          disabled={disabled}
-          onClick={() => onAcceptedChange(!accepted)}
-          className={`flex w-full items-center gap-5 overflow-hidden rounded-[18px] bg-white/5 px-5 py-[15px] text-right outline outline-[1.5px] outline-offset-[-1.5px] outline-white transition ${
-            disabled ? 'opacity-50' : 'hover:bg-white/[0.07]'
+        <div
+          className={`flex w-full cursor-pointer items-center gap-5 overflow-hidden rounded-[18px] bg-white/5 px-5 py-[15px] text-right outline outline-[1.5px] outline-offset-[-1.5px] outline-white transition ${
+            disabled ? 'pointer-events-none opacity-50' : 'hover:bg-white/[0.07]'
           }`}
+          onClick={(e) => {
+            if (disabled || (e.target as HTMLElement).closest('a, button')) return;
+            onAcceptedChange(!accepted);
+          }}
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={accepted}
+            aria-labelledby={labelId}
+            disabled={disabled}
+            onClick={() => onAcceptedChange(!accepted)}
+            className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center"
+          >
             <TermsCheckboxIcon checked={accepted} />
-          </span>
+          </button>
 
-          <span className="flex-1 font-simpler text-[16px] font-normal leading-[21.6px] text-[#E3EDEA]">
+          <span
+            id={labelId}
+            className="flex-1 font-simpler text-[16px] font-normal leading-[21.6px] text-[#E3EDEA]"
+          >
             קראתי ואני מאשר/ת את{' '}
-            <Link
-              href="/terms"
-              className="underline decoration-solid underline-offset-2"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <Link href="/terms" className="py-[17px] underline decoration-solid underline-offset-2">
               תנאי השימוש
             </Link>
             ,{' '}
-            <Link
-              href="/privacy"
-              className="underline decoration-solid underline-offset-2"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <Link href="/privacy" className="py-[17px] underline decoration-solid underline-offset-2">
               מדיניות הפרטיות
             </Link>
           </span>
-        </button>
+        </div>
 
         <div className="min-h-[21px] px-2.5" aria-live="polite">
           {error ? (

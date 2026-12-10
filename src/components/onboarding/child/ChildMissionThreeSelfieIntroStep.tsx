@@ -21,6 +21,7 @@ import {
   CHILD_MISSION_THREE_HEADLINE_LINE2,
 } from '@/lib/onboarding/childPostGameCopy';
 import { childPlayReadyConfirmLabel } from '@/lib/onboarding/childBondingLabels';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 function missionThreeHeroSrc(parentGender?: 'female' | 'male' | null): string {
   return parentGender === 'female'
@@ -62,7 +63,7 @@ export function ChildMissionThreeSelfieIntroStep({
     >
       <ChildPostGameGreenBackground />
 
-      <FunnelStepForeground fitViewport distribution="between" padTopPx={0} padBottomPx={34}>
+      <FunnelStepForeground fitViewport distribution="between" padTopPx={0} padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}>
         <FunnelStepSection className="flex min-h-0 flex-1 flex-col items-center justify-center">
           <div
             className="flex w-full max-w-v03-content flex-col items-center"

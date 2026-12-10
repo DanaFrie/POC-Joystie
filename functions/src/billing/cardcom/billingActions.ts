@@ -53,6 +53,7 @@ async function readSub(uid: string): Promise<SubDoc> {
   return (snap.data()?.subscription as SubDoc | undefined) ?? {};
 }
 
+// TODO(receipts): refunds are not built. A refund action must also create the refund document.
 export const cancelSubscription = functions.https.onCall(CALLABLE, async (request) => {
   const uid = requireUid(request);
   const sub = await readSub(uid);
@@ -118,32 +119,33 @@ export const createCardUpdateCheckout = functions.https.onCall(CALLABLE, async (
 
 export const buyPersonalSession = functions.https.onCall(CALLABLE, async (request) => {
   const uid = requireUid(request);
-  const sub = await readSub(uid);
-  const plan = sub.plan;
-  const included = Number(sub.sessionsIncluded || 0);
-  const used = Number(sub.sessionsUsed || 0);
-  const inCoaching =
-    isPaidPlan(plan) &&
-    sub.startedAt &&
-    billingMonthIndex(sub.startedAt, new Date()) < 3 &&
-    sessionsIncluded(plan, billingMonthIndex(sub.startedAt, new Date())) > 0;
-
-  if (inCoaching && used < included) {
-    // TODO(bugbot): sessionsUsed read-then-write is racy under concurrent calls — use a transaction.
-    const now = new Date().toISOString();
-    await db()
-      .collection('users')
-      .doc(uid)
-      .set(
-        {
-          subscription: { sessionsUsed: used + 1, updatedAt: now },
-          updatedAt: now,
-        },
-        { merge: true }
-      );
-    return { charged: false, sessionsUsed: used + 1 };
+  const userRef = db().collection('users').doc(uid);
+  const now = new Date();
+  const claimed = await db().runTransaction(async (tx) => {
+    const snap = await tx.get(userRef);
+    const sub = (snap.data()?.subscription as SubDoc | undefined) ?? {};
+    const monthIndex = sub.startedAt ? billingMonthIndex(sub.startedAt, now) : 99;
+    const allowance = isPaidPlan(sub.plan) ? sessionsIncluded(sub.plan, monthIndex) : 0;
+    const included = Number(sub.sessionsIncluded || 0);
+    const used = Number(sub.sessionsUsed || 0);
+    if (!(allowance > 0 && used < included)) return null;
+    const next = used + 1;
+    const nowIso = now.toISOString();
+    tx.set(
+      userRef,
+      {
+        subscription: { sessionsUsed: next, updatedAt: nowIso },
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+    return next;
+  });
+  if (claimed != null) {
+    return { charged: false, sessionsUsed: claimed };
   }
 
+  // TODO(receipts): attach a קבלה document for the ₪260 session.
   const returnValue = `session_${uid}_${Date.now()}`;
   const base = getBaseUrl();
   const result = await createLowProfileDeal(getCreds(), {

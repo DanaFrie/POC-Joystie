@@ -13,7 +13,8 @@ import { useRouter } from 'next/navigation';
 import { BudgetStepper } from '@/components/dashboard/challenge/BudgetStepper';
 import { HoursHebrewStepper } from '@/components/dashboard/challenge/HoursHebrewStepper';
 import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
-import { DealDrawerScreen } from '@/components/deals/DealDrawerScreen';
+import { DealBadgeFullscreen } from '@/components/deals/DealBadgeFullscreen';
+import { OvertimeHourSheet } from '@/components/deals/OvertimeHourSheet';
 import {
   BudgetEditDrawer,
   HourlyRateEditDrawer,
@@ -49,7 +50,7 @@ import {
 } from '@/constants/v03-challenge';
 import { CHALLENGE_WEEK_DAY_COUNT, roundMoney } from '@/lib/challenge/v03ChallengeMath';
 import {
-  DORI_WHATSAPP_CONSULT_MESSAGE,
+  DORI_WHATSAPP_GROUP_MESSAGE,
   DORI_WHATSAPP_PHONE,
 } from '@/constants/whatsapp';
 import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
@@ -77,11 +78,11 @@ const CTA_MINT =
 const CTA_GHOST =
   `${V03_CTA_LABEL_CLASS} inline-flex w-[100px] shrink-0 items-center justify-center gap-2 overflow-hidden rounded-v03-button border border-white bg-transparent px-[15px] py-2 text-white shadow-v03-button ${CTA_PRESS} hover:bg-white/10`;
 
-/** Step shell — short phones: clamp chrome so middle content fits without scroll. */
+/** Step shell — no Figma status-bar / home-indicator reserve; real insets come from the safe area. */
 const STEP_SHELL =
-  'relative flex h-full min-h-0 flex-1 flex-col overflow-hidden px-6 pb-[clamp(16px,3dvh,32px)] pt-[clamp(32px,7dvh,56px)]';
+  'relative flex h-full min-h-0 flex-1 flex-col overflow-hidden px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]';
 const STEP_SHELL_TIGHT =
-  'relative flex h-full min-h-0 flex-1 flex-col overflow-hidden px-5 pb-[clamp(16px,3dvh,32px)] pt-[clamp(32px,7dvh,56px)]';
+  'relative flex h-full min-h-0 flex-1 flex-col overflow-hidden px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]';
 const STEP_COLUMN =
   'm-stagger relative z-[1] flex min-h-0 flex-1 flex-col gap-[clamp(6px,1.8dvh,24px)]';
 const STEP_COLUMN_WIDE =
@@ -149,76 +150,6 @@ function DealPreviewScale({
         style: { zoom: 'var(--s, 1)' } as CSSProperties,
       })}
     </div>
-  );
-}
-
-/** Figma Ellipse 386 (top) + 385 (bottom-left) — turquoise #00FFB3 @ 0.9, layer blur 300. */
-/** Figma 15121:50605 — «מה זה שעת מסך חורגת?» bottom sheet. */
-function OvertimeHourSheet({
-  open,
-  onClose,
-  childName,
-}: {
-  open: boolean;
-  onClose: () => void;
-  childName: string;
-}) {
-  return (
-    <DealDrawerScreen
-      open={open}
-      labelledBy="overtime-hour-title"
-      onClose={onClose}
-    >
-      <div className="v03-oauth-terms-sheet relative flex h-auto max-h-full min-h-0 w-full flex-col items-end overflow-hidden rounded-t-[32px] border-t border-white bg-[#092125] px-6 pt-[30px] pb-[max(32px,env(safe-area-inset-bottom))] backdrop-blur-[25px]">
-        <div
-          className="pointer-events-none absolute bottom-[-40px] left-[-63px] size-[176px] rounded-full"
-          style={{
-            background: 'rgba(0, 231, 162, 0.55)',
-            filter: 'blur(100px)',
-          }}
-          aria-hidden
-        />
-        <div className="flex w-full items-center justify-start px-[15px]">
-          <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#14353c]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={DEAL_SETUP_ASSETS.circleQuestion}
-              alt=""
-              width={38}
-              height={38}
-            />
-          </div>
-        </div>
-        <div className="flex min-h-0 w-full flex-col gap-6 overflow-y-auto v03-scroll-hidden">
-          <div className="flex w-full flex-col items-end gap-3">
-            <h2
-              id="overtime-hour-title"
-              className="w-full px-[15px] text-center font-rubik text-[30px] font-bold leading-[1.15] tracking-[-0.9px] text-white"
-            >
-              מה זה שעת מסך חורגת?
-            </h2>
-            <div className="flex w-full flex-col gap-5 px-[15px] text-right font-rubik text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-[#e3edea]">
-              <p>
-                שעה חורגת היא כל שעת מסך מעבר לזמן היומי שסיכמתם. למשל, אם קבעתם יעד של שעה וחצי ביום, רק הזמן שמעבר לשעה וחצי יתחיל לשחוק את דמי הכיס.
-              </p>
-              <p>
-                הרעיון מבוסס על עיקרון <span className="font-bold">״המנה היומית״</span>: בדיוק כמו עם ממתקים, אפשר ליהנות גם ממסכים, אבל כדאי להגדיר מראש מהי המנה המתאימה.
-              </p>
-              <p>
-                {`כן, הזמן שסיכמתם עליו הוא המנה היומית שבחרת עבור ${childName} - הוא יכול ליהנות ממנה ועדיין לשמור על התגמול. רק אם הוא בוחר לחרוג מעבר - מתחילה השחיקה.`}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-12 w-full shrink-0 items-center justify-center rounded-[18px] bg-white px-[15px] font-rubik text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-[#092125] shadow-[2px_2px_20px_rgba(109,109,109,0.15)]"
-          >
-            הבנתי
-          </button>
-        </div>
-      </div>
-    </DealDrawerScreen>
   );
 }
 
@@ -361,7 +292,7 @@ const INTRO_STEPS = [
   {
     badge: 'יום שבת',
     title: 'סוגרים את הדיל',
-    body: 'משחקים משחק משותף במסך, מצלמים את זמן המסך ומחשבים את דמי הכיס!',
+    body: 'משחקים משחק משותף במסך, מצלמים את זמן המסך של {child} ומחשבים את דמי הכיס!',
   },
 ] as const;
 
@@ -510,8 +441,6 @@ export function DealSetupReviewFunnel({
   const [calcOpenBaseline, setCalcOpenBaseline] = useState<CalculatorSnapshot | null>(null);
   const [overtimeInfoOpen, setOvertimeInfoOpen] = useState(false);
   const [previewFullOpen, setPreviewFullOpen] = useState(false);
-  const [previewPresent, setPreviewPresent] = useState(false);
-  const [previewPhase, setPreviewPhase] = useState<'enter' | 'exit'>('enter');
   /** Calculator sheet tucked away while a nested editor covers it. */
   const [calcSheetCovered, setCalcSheetCovered] = useState(false);
   const [leavingForLoad, setLeavingForLoad] = useState(false);
@@ -725,15 +654,6 @@ export function DealSetupReviewFunnel({
   const exitMotionClass = 'deal-setup-step-out';
   const stepExitClass = leavingForLoad ? ' deal-setup-to-loading-exit' : '';
 
-  useEffect(() => {
-    if (previewFullOpen) {
-      setPreviewPresent(true);
-      setPreviewPhase('enter');
-      return;
-    }
-    if (previewPresent) setPreviewPhase('exit');
-  }, [previewFullOpen, previewPresent]);
-
   useLayoutEffect(() => {
     const root = document.querySelector('.deal-setup-review');
     if (!root) return undefined;
@@ -770,7 +690,8 @@ export function DealSetupReviewFunnel({
   const weekMeta = DEAL_SETUP_WEEK_LABEL;
   const targetLabel = formatHebrewHoursLabel(targetHours);
   const targetHoursMin = 0.5;
-  const targetHoursMax = Math.max(baselineHours, 4);
+  /** The goal can never exceed the current daily screen time set one step earlier. */
+  const targetHoursMax = Math.max(targetHoursMin, baselineHours);
   const targetRecNote = targetRecommendationNote(
     targetHours,
     baselineHours,
@@ -805,7 +726,7 @@ export function DealSetupReviewFunnel({
               }
               reset();
             }}
-            className="absolute right-6 top-[clamp(40px,7dvh,58.5px)] z-[2] flex size-6 items-center justify-center text-white before:absolute before:-inset-[10px] before:content-['']"
+            className="absolute right-[15px] top-[15px] z-[2] flex size-6 items-center justify-center text-white before:absolute before:-inset-[10px] before:content-['']"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
               <path
@@ -818,15 +739,15 @@ export function DealSetupReviewFunnel({
             </svg>
           </button>
 
-          <div className="m-item relative z-[1] mx-auto mt-[clamp(40px,8dvh,91px)] flex w-[263px] shrink-0 flex-col items-center">
-            <h1 className="w-[255px] text-center font-rubik text-[clamp(32px,5.5dvh,40px)] font-bold leading-[1.1] tracking-[-1.2px] text-white">
+          <div className="m-item relative z-[1] mx-auto mt-[47px] flex w-[263px] shrink-0 flex-col items-center">
+            <h1 className="w-[255px] text-center font-rubik text-[40px] font-bold leading-[1.1] tracking-[-1.2px] text-white">
               מתחילים את הדיל הראשון!
             </h1>
           </div>
 
-          {/* Timeline — clamp gaps/lines so short phones fit without scroll. */}
+          {/* Figma: 338px column at left 26 (11px from the right edge); scrolls on short phones. */}
           <div
-            className="deal-setup-middle-scroll relative z-[1] mx-auto flex min-h-0 w-[min(338px,100%)] flex-1 flex-col items-end gap-[clamp(6px,2dvh,30px)] px-6 pb-2 pt-[clamp(4px,1.5dvh,32px)]"
+            className="deal-setup-middle-scroll relative z-[1] flex min-h-0 w-full flex-1 flex-col items-end gap-[30px] pb-2 pl-[26px] pr-[11px] pt-[26px]"
             dir="ltr"
           >
             {INTRO_STEPS.map((item, i) => {
@@ -834,11 +755,11 @@ export function DealSetupReviewFunnel({
               return (
                 <div
                   key={item.title}
-                  className="deal-setup-timeline-item relative flex min-h-0 w-full shrink-0 items-start justify-end gap-2"
+                  className="deal-setup-timeline-item relative flex min-h-[120px] w-full shrink-0 items-start justify-end gap-3"
                   style={{ animationDelay: `${160 + i * 70}ms` }}
                 >
                   <div className="flex min-w-0 flex-1 flex-col items-end">
-                    <div className="flex w-full flex-col items-end gap-1">
+                    <div className="flex w-full flex-col items-end gap-1.5">
                       <span className="inline-flex items-center justify-center rounded-full bg-white/20 px-2 py-1.5 font-rubik text-[12px] font-bold leading-[1.1] tracking-[-0.36px] text-white">
                         {item.badge}
                       </span>
@@ -846,20 +767,30 @@ export function DealSetupReviewFunnel({
                         className="flex w-full flex-col items-stretch justify-center gap-1 text-right"
                         dir="rtl"
                       >
-                        <h2 className="w-full font-rubik text-[clamp(20px,3.3dvh,24px)] font-bold leading-[1.1] tracking-[-0.72px] text-white">
+                        <h2 className="w-full font-rubik text-[24px] font-bold leading-[1.1] tracking-[-0.72px] text-white">
                           {item.title}
                         </h2>
-                        <p className="w-full font-rubik text-[clamp(14px,2.4dvh,18px)] font-normal leading-[1.25] tracking-[-0.36px] text-[#DCE4E6]">
-                          {item.body}
+                        <p className="w-full font-rubik text-[18px] font-normal leading-[1.25] tracking-[-0.36px] text-[#DCE4E6]">
+                          {item.body.replace('{child}', CHILD)}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="relative flex w-[27px] shrink-0 flex-col items-center justify-center">
-                    <div
-                      className={`flex items-center py-[5px] ${isLast ? '' : 'mb-[-7px]'}`}
-                    >
+                  <div className="relative w-[27px] shrink-0 self-stretch">
+                    {!isLast ? (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute left-1/2 top-[17px] z-0 w-[2px] -translate-x-1/2"
+                        style={{
+                          /* Rail is the item height; 30px is the list gap, 5px meets the next dot. */
+                          height: 'calc(100% - 17px + 30px + 5px)',
+                          backgroundImage:
+                            'repeating-linear-gradient(to bottom, rgba(255,255,255,0.55) 0 3px, transparent 3px 7px)',
+                        }}
+                      />
+                    ) : null}
+                    <div className="relative z-[1] flex justify-center py-[5px]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={DEAL_SETUP_ASSETS.timelineDot}
@@ -870,29 +801,13 @@ export function DealSetupReviewFunnel({
                         draggable={false}
                       />
                     </div>
-                    {!isLast ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={DEAL_SETUP_ASSETS.timelineLine}
-                        alt=""
-                        width={3}
-                        height={142}
-                        className="h-[clamp(40px,calc(19dvh-40px),140px)] w-[3px] shrink-0"
-                        draggable={false}
-                      />
-                    ) : null}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div
-            className="pointer-events-none relative z-[1] h-[clamp(24px,6dvh,110px)] w-full shrink-0"
-            aria-hidden
-          />
-
-          <div className="m-item deal-setup-rise-late relative z-[1] mx-auto flex w-full max-w-[375px] shrink-0 flex-col items-center px-6 pb-[clamp(12px,3dvh,32px)] pt-1">
+          <div className="m-item deal-setup-rise-late relative z-[1] mx-auto flex w-full shrink-0 flex-col items-center px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
             <button
               type="button"
               className={`${CTA_MINT} w-full max-w-[327px]`}
@@ -1386,15 +1301,22 @@ export function DealSetupReviewFunnel({
                     >
                       לצפייה במסך מלא
                     </button>
-                    <DealBadgeCard
-                      childName={CHILD}
-                      weeklyBudget={weeklyBudget}
-                      targetHours={targetHours}
-                      hourlyRate={hourlyRate}
-                      jarSrc={DEAL_SETUP_ASSETS.dealJar}
-                      doriSrc={DEAL_SETUP_ASSETS.dealDori}
-                      timerSrc={DEAL_SETUP_ASSETS.dealTimer}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setPreviewFullOpen(true)}
+                      aria-label="לצפייה בתג הדיל במסך מלא"
+                      className="block cursor-zoom-in"
+                    >
+                      <DealBadgeCard
+                        childName={CHILD}
+                        weeklyBudget={weeklyBudget}
+                        targetHours={targetHours}
+                        hourlyRate={hourlyRate}
+                        jarSrc={DEAL_SETUP_ASSETS.dealJar}
+                        doriSrc={DEAL_SETUP_ASSETS.dealDori}
+                        timerSrc={DEAL_SETUP_ASSETS.dealTimer}
+                      />
+                    </button>
                   </div>
                 )}
               </DealPreviewScale>
@@ -1519,7 +1441,7 @@ export function DealSetupReviewFunnel({
             className={`${CTA_MINT} absolute left-1/2 top-[335px] z-[1] w-[327px] max-w-none -translate-x-1/2`}
             style={{ minHeight: FUNNEL_CTA_HEIGHT_PX }}
             onClick={() => {
-              openWhatsAppWithMessage(DORI_WHATSAPP_CONSULT_MESSAGE, DORI_WHATSAPP_PHONE);
+              openWhatsAppWithMessage(DORI_WHATSAPP_GROUP_MESSAGE, DORI_WHATSAPP_PHONE);
               leaveToDashboard();
             }}
           >
@@ -1558,44 +1480,17 @@ export function DealSetupReviewFunnel({
         onClose={() => setOvertimeInfoOpen(false)}
         childName={CHILD}
       />
-      {previewPresent ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="תצוגת דיל מלאה"
-        >
-          <button
-            type="button"
-            aria-label="סגירה"
-            className={`deal-preview-backdrop absolute inset-0 cursor-default bg-black/70 ${
-              previewPhase === 'exit' ? 'is-exit' : 'is-enter'
-            }`}
-            onClick={() => setPreviewFullOpen(false)}
-            onAnimationEnd={(event) => {
-              if (event.target !== event.currentTarget) return;
-              if (previewPhase === 'exit' && !previewFullOpen) {
-                setPreviewPresent(false);
-              }
-            }}
-          />
-          <div
-            className={`deal-preview-card relative z-[1] max-h-full overflow-y-auto rounded-[35px] bg-white p-4 ${
-              previewPhase === 'exit' ? 'is-exit' : 'is-enter'
-            }`}
-          >
-            <DealBadgeCard
-              childName={CHILD}
-              weeklyBudget={weeklyBudget}
-              targetHours={targetHours}
-              hourlyRate={hourlyRate}
-              jarSrc={DEAL_SETUP_ASSETS.dealJar}
-              doriSrc={DEAL_SETUP_ASSETS.dealDori}
-              timerSrc={DEAL_SETUP_ASSETS.dealTimer}
-            />
-          </div>
-        </div>
-      ) : null}
+      <DealBadgeFullscreen open={previewFullOpen} onClose={() => setPreviewFullOpen(false)}>
+        <DealBadgeCard
+          childName={CHILD}
+          weeklyBudget={weeklyBudget}
+          targetHours={targetHours}
+          hourlyRate={hourlyRate}
+          jarSrc={DEAL_SETUP_ASSETS.dealJar}
+          doriSrc={DEAL_SETUP_ASSETS.dealDori}
+          timerSrc={DEAL_SETUP_ASSETS.dealTimer}
+        />
+      </DealBadgeFullscreen>
           </>
   );
   return (
@@ -1672,7 +1567,7 @@ export function DealSetupReviewFunnel({
         suppressScrim={calculatorOpen}
         title={
           hoursEditMode === 'target'
-            ? 'יעד זמן מסך'
+            ? 'יעד מסך יומי'
             : 'ממוצע זמן מסך יומי בפועל'
         }
         value={hoursEditMode === 'target' ? targetHours : exampleHours}

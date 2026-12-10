@@ -16,21 +16,38 @@ import { createContextLogger } from '@/utils/logger';
 const logger = createContextLogger('DashboardHeaderMenu');
 
 const NOTIFICATION_BELL_SRC = '/dashboard/icons/notification.svg';
+const MENU_ICON_SRC = '/landing/nav/menu.svg';
 const WHATSAPP_ICON_SRC = '/deals/wa-hero.webp';
 
 type DashboardHeaderMenuProps = {
-  /** Parent: Help + Logout dropdown. Child: generic purple avatar. */
+  /** Parent: Help + Logout dropdown on the hamburger. Child: generic purple avatar. */
   variant?: 'parent' | 'child';
   /** Child only. Set inside the Android app, where the avatar opens a sign-out menu. */
   onSignOut?: () => void;
 };
 
 const MENU_PANEL_CLASS =
-  'absolute right-0 top-10 z-50 min-w-[160px] overflow-hidden rounded-[18px] border border-white/20 bg-v03-green-900/95 shadow-v03-display backdrop-blur-md';
+  'absolute top-10 z-50 min-w-[160px] overflow-hidden rounded-[18px] border border-white/20 bg-v03-green-900/95 shadow-v03-display backdrop-blur-md';
 const MENU_ITEM_CLASS =
   'block w-full px-4 py-3 text-right font-simpler text-[15px] font-bold transition hover:bg-white/10';
 
-function WhatsAppConsultButton() {
+function NotificationBellIcon() {
+  return (
+    <span className="relative size-6 shrink-0 overflow-hidden" aria-hidden>
+      <Image
+        src={NOTIFICATION_BELL_SRC}
+        alt=""
+        width={24}
+        height={24}
+        className="size-6 object-contain"
+        unoptimized
+      />
+    </span>
+  );
+}
+
+/** Header consult button. Sends the Dori consult line. */
+export function DashboardHeaderWhatsAppButton() {
   return (
     <button
       type="button"
@@ -51,23 +68,21 @@ function WhatsAppConsultButton() {
   );
 }
 
-function NotificationBellIcon() {
+function HamburgerIcon() {
   return (
-    <span className="relative size-6 shrink-0 overflow-hidden" aria-hidden>
-      <Image
-        src={NOTIFICATION_BELL_SRC}
-        alt=""
-        width={24}
-        height={24}
-        className="size-6 object-contain"
-        unoptimized
-      />
-    </span>
+    <Image
+      src={MENU_ICON_SRC}
+      alt=""
+      width={24}
+      height={24}
+      className="size-6"
+      unoptimized
+    />
   );
 }
 
-/** Landing user glyph in the Figma 32px Blue-900 disc. */
-function GenericPurpleProfileIcon({ className = '' }: { className?: string }) {
+/** Landing user glyph in the Figma 32px Blue-900 disc. Not a menu. */
+export function DashboardHeaderProfileMark({ className = '' }: { className?: string }) {
   return (
     <span
       className={`flex shrink-0 items-center justify-center ${className}`}
@@ -125,7 +140,7 @@ export function DashboardHeaderMenu({
       return (
         <div className="flex items-center gap-4">
           <NotificationBellIcon />
-          <GenericPurpleProfileIcon />
+          <DashboardHeaderProfileMark />
         </div>
       );
     }
@@ -141,12 +156,12 @@ export function DashboardHeaderMenu({
             aria-expanded={open}
             aria-haspopup="menu"
           >
-            <GenericPurpleProfileIcon />
+            <DashboardHeaderProfileMark />
           </button>
           {open ? (
             <>
               <MenuBackdrop onClose={() => setOpen(false)} />
-              <div role="menu" className={MENU_PANEL_CLASS}>
+              <div role="menu" className={`${MENU_PANEL_CLASS} right-0`}>
                 <button
                   type="button"
                   role="menuitem"
@@ -178,27 +193,24 @@ export function DashboardHeaderMenu({
   };
 
   return (
-    <div className="flex items-center gap-4">
-      <WhatsAppConsultButton />
-      <div className="relative z-30">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex shrink-0 items-center justify-center"
-          aria-label={open ? 'סגור תפריט' : 'פתח תפריט'}
-          aria-expanded={open}
-          aria-haspopup="menu"
-        >
-          <GenericPurpleProfileIcon />
-        </button>
+    <div className="relative z-30">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex size-6 shrink-0 items-center justify-center"
+        aria-label={open ? 'סגור תפריט' : 'פתח תפריט'}
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <HamburgerIcon />
+      </button>
 
-        {open ? (
-          <>
-            <MenuBackdrop onClose={() => setOpen(false)} />
-            <div role="menu" className={MENU_PANEL_CLASS}>
-              {/* TODO: ייעוץ overlaps the header WhatsApp button. Both are "talk to us". */}
+      {open ? (
+        <>
+          <MenuBackdrop onClose={() => setOpen(false)} />
+          <div role="menu" className={`${MENU_PANEL_CLASS} start-0`}>
               <Link
-                href="/consultant"
+                href="/consultant?from=dashboard"
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="block px-4 py-3 text-right font-simpler text-[15px] font-bold text-white transition hover:bg-white/10"
@@ -232,7 +244,6 @@ export function DashboardHeaderMenu({
             </div>
           </>
         ) : null}
-      </div>
     </div>
   );
 }

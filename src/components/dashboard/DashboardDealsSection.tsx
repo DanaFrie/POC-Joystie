@@ -20,7 +20,10 @@ type DashboardDealsSectionProps = {
     challengeDays?: number;
     weeklyBudget: number;
     hourlyRate: number;
+    dailyGoalLabel: string;
   } | null;
+  onEditDeal?: () => void;
+  onOvertimeInfo?: () => void;
   completedChallenges: FirestoreChallenge[];
   /** Empty active after redemption — show create-deal CTA under header. */
   showEmptyActiveCta?: boolean;
@@ -36,22 +39,30 @@ export function DashboardDealsSection({
   showEmptyActiveCta = false,
   onCreateDeal,
   onOpenCompleted,
+  onEditDeal,
+  onOvertimeInfo,
 }: DashboardDealsSectionProps) {
-  const activeCount = activeChallenge ? 1 : 0;
   const completedCount = completedChallenges.length;
   const name = childName || PLACEHOLDER_CHILD.name;
 
   return (
     <section className="flex w-full flex-col gap-[15px]" dir="rtl">
       <div className="flex w-full flex-col gap-[15px]">
-        <p className="w-full text-right font-simpler text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-white">
-          {`דילים פעילים (${activeCount})`}
+        <p className="w-full px-2.5 text-right font-simpler text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-white">
+          הדיל השבועי שלנו
         </p>
 
         {activeChallenge ? (
           <DashboardActiveDealCard
             hourlyRate={activeChallenge.hourlyRate}
-            startDate={activeChallenge.startDate}
+            weeklyBudget={activeChallenge.weeklyBudget}
+            dailyGoalLabel={activeChallenge.dailyGoalLabel}
+            dateLabel={formatDealDateRange(
+              activeChallenge.startDate,
+              activeChallenge.challengeDays
+            )}
+            onEdit={onEditDeal}
+            onOvertimeInfo={onOvertimeInfo}
           />
         ) : null}
 
@@ -70,10 +81,10 @@ export function DashboardDealsSection({
         onClick={onOpenCompleted}
         className="flex w-full items-center justify-start gap-2 px-2.5"
       >
-        <span className="font-simpler text-[16px] font-normal leading-[1.28] tracking-[-0.32px] text-white">
-          {`דילים שהסתיימו (${completedCount})`}
+        <span className="font-simpler text-[14px] font-bold leading-normal tracking-[-0.28px] text-white">
+          {`דילים משבועות קודמים (${completedCount})`}
         </span>
-        <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center gap-[10.909px] rounded-full bg-white/5">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white/5">
           <Image
             src={PARENT_DASHBOARD_ASSETS.completedDealsChevron}
             alt=""

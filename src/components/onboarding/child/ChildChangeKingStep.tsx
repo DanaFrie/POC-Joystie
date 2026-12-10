@@ -18,6 +18,7 @@ import {
   childChangeKingBody,
   childChangeKingHeadline,
 } from '@/lib/onboarding/childPostGameCopy';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 type ChildChangeKingStepProps = {
   childName: string;
@@ -74,7 +75,7 @@ export function ChildChangeKingStep({
         fitViewport
         distribution="center"
         padTopPx={layout.contentTop}
-        padBottomPx={34}
+        padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}
         aria-label="חגיגת בחירת שינוי"
       >
         <FunnelStepSection className="flex flex-col items-center">

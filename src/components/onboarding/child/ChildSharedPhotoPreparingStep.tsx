@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/funnel-layout';
 import { CHILD_SHARED_PHOTO_PREPARING_MS } from '@/constants/child-post-game-layout';
 import { CHILD_SHARED_PHOTO_PREPARING_SUBTITLE } from '@/lib/onboarding/childPostGameCopy';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 type ChildSharedPhotoPreparingStepProps = {
   onComplete: () => void;
@@ -71,7 +72,7 @@ export function ChildSharedPhotoPreparingStep({
 
   return (
     <ChildPostGameFunnelShell ellipse="upper" showGrid>
-      <FunnelStepForeground fitViewport distribution="center" padTopPx={0} padBottomPx={34}>
+      <FunnelStepForeground fitViewport distribution="center" padTopPx={0} padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}>
         <FunnelStepSection
           className="flex flex-col items-center justify-center"
           aria-busy="true"

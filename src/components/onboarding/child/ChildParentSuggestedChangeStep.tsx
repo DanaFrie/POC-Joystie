@@ -51,6 +51,7 @@ import {
   childParentSuggestedDeclineLabelForChild,
 
 } from '@/lib/onboarding/childPostGameCopy';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 
 
@@ -216,7 +217,7 @@ export function ChildParentSuggestedChangeStep({
 
         padTopPx={layout.contentTop}
 
-        padBottomPx={34}
+        padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}
 
         aria-labelledby={titleId}
 

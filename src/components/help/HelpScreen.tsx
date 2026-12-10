@@ -6,6 +6,11 @@ import { FunnelMintEllipse } from '@/components/onboarding/game/FunnelMintEllips
 import { OnboardingBackButton } from '@/components/onboarding/OnboardingBackButton';
 import { LANDING_FOOTER_LINKS } from '@/constants/landing-marketing';
 import {
+  DORI_WHATSAPP_CONSULT_MESSAGE,
+  DORI_WHATSAPP_PHONE,
+} from '@/constants/whatsapp';
+import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
+import {
   ONBOARDING_BACK_HEIGHT_PX,
   ONBOARDING_BACK_SCROLL_GAP_PX,
   ONBOARDING_BACK_TOP_PX,
@@ -16,37 +21,42 @@ const FAQ_ITEMS = [
   {
     question: 'איך מתחילים דיל?',
     answer:
-      'בלוח הבקרה בוחרים יצירת דיל או טעינת ארנק. מגדירים דמי כיס לארנק ומחיר לשעת מסך, ושולחים לילד/ה. הארנק נטען רק אחרי שהילד/ה מאשרים - והשבוע מתחיל למחרת.',
+      'בלוח הבקרה בוחרים יצירת דיל. מגדירים דמי כיס ומחיר לשעת מסך, ושולחים לילד/ה. הארנק נטען אחרי שהילד/ה מאשרים.',
   },
   {
-    question: 'מה הילד/ה צריכים לעשות במהלך השבוע?',
+    question: 'האם התנאים משתנים כל שבוע?',
     answer:
-      'אין העלאות יומיות. הארנק כבר טעון, וכל שעת מסך מורידה מהתקציב לפי המחיר שהגדרתם. בסוף 6 הימים מעלים צילום מסך אחד של זמן המסך (Screen Time / Family Link).',
+      'הדיל ממשיך באותם תנאים. שינוי נעשה במחשבון דרך עריכת דיל, ונכנס לתוקף ביום ראשון הקרוב.',
   },
   {
-    question: 'מה מעלים בסוף השבוע?',
+    question: 'איך מסנכרנים זמן מסך?',
     answer:
-      'צילום של סיכום זמן המסך לשבוע. המערכת קוראת את הצילום ומציגה כמה נשאר בארנק - ואז מאשרים ב«אישור השבוע».',
+      'באנדרואיד הילד/ה מסנכרנים מאפליקציית הילד. באייפון מעלים צילום מסך במפגש הדיל.',
   },
   {
-    question: 'מה קורה אחרי אישור השבוע?',
+    question: 'מה הילד/ה עושים במהלך השבוע?',
     answer:
-      'זה הרגע המשותף שלכם - מפגש סיום קצר של הורה וילד/ה: עוברים יחד על השבוע, סוגרים את הדיל, ואם נשאר כסף בארנק הילד/ה מסמנים מה לעשות איתו: מזומן, פעילות משותפת, תרומה או חיסכון.',
+      'הארנק כבר טעון. כל שעת מסך מורידה מהתקציב לפי המחיר שהגדרתם.',
+  },
+  {
+    question: 'מה קורה במפגש הדיל?',
+    answer:
+      'נפגשים הורה וילד/ה, סוגרים את השבוע, ואם נשאר כסף בארנק הילד/ה בוחרים מה לעשות איתו.',
   },
   {
     question: 'איך מחשבים כמה נשאר בארנק?',
     answer:
-      'דמי הכיס שהטענתם פחות (שעות מסך × מחיר לשעה). ככל שפחות שעות מסך - נשאר יותר בארנק.',
+      'דמי הכיס פחות שעות המסך כפול המחיר לשעה. פחות שעות מסך, יותר נשאר בארנק.',
   },
   {
-    question: 'הילד/ה לא רואים דילים או שהארנק סגור',
+    question: 'הילד/ה לא רואים את הדיל',
     answer:
-      'לרוב חסרה גישה מצד ההורה (מנוי), או שהילד/ה עדיין לא אישרו את הדיל שנשלח. בדקו שהגישה לדילים פתוחה ושנשלח דיל פעיל.',
+      'לרוב חסרה גישה מצד ההורה, או שהילד/ה עדיין לא אישרו את הדיל. בדקו שהגישה פתוחה ושנשלח דיל פעיל.',
   },
   {
     question: 'הילד/ה לא מוצאים את הקישור לארנק',
     answer:
-      'בלוח הבקרה שלכם אפשר להעתיק את הלינק לארנק של הילד/ה (פעולה מהירה: «העתקת לינק לארנק») ולשלוח אותו בהודעה או בוואטסאפ - כך הם נכנסים ישירות לארנק שלהם.',
+      'בלוח הבקרה מעתיקים את הלינק לארנק ושולחים אותו בהודעה או בוואטסאפ.',
   },
 ] as const;
 
@@ -55,6 +65,7 @@ const contentTopPadPx =
 
 const linkedinLink = LANDING_FOOTER_LINKS.find((link) => link.label === 'לינקדאין');
 const facebookLink = LANDING_FOOTER_LINKS.find((link) => link.label === 'פייסבוק');
+const whatsappLink = LANDING_FOOTER_LINKS.find((link) => link.label === 'וואטסאפ');
 const contactLinkClass =
   'font-simpler text-[16px] text-white underline decoration-solid underline-offset-2';
 
@@ -123,7 +134,24 @@ export function HelpScreen() {
                 פייסבוק
               </a>
             ) : null}
-            {(linkedinLink || facebookLink) ? <span aria-hidden>·</span> : null}
+            {whatsappLink && 'whatsappMessage' in whatsappLink ? (
+              <>
+                <span aria-hidden>·</span>
+                <button
+                  type="button"
+                  className={`${contactLinkClass} border-0 bg-transparent p-0`}
+                  onClick={() =>
+                    openWhatsAppWithMessage(
+                      whatsappLink.whatsappMessage || DORI_WHATSAPP_CONSULT_MESSAGE,
+                      DORI_WHATSAPP_PHONE
+                    )
+                  }
+                >
+                  {whatsappLink.label}
+                </button>
+              </>
+            ) : null}
+            <span aria-hidden>·</span>
             <a href="mailto:info@joystie.com" className={contactLinkClass}>
               מייל
             </a>

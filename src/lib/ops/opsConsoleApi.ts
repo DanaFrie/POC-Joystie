@@ -21,6 +21,7 @@ import { createContextLogger } from '@/utils/logger';
 const logger = createContextLogger('OpsConsole');
 const CHALLENGES = 'challenges';
 const OPS_TAGS = 'ops_tags';
+const OPS_FOLLOW_UP = 'ops_follow_up';
 
 export type OperatorWeekNumbers = {
   totalMinutes: number;
@@ -60,12 +61,40 @@ function hebrewError(error: unknown, fallback: string): Error {
   return new Error(fallback);
 }
 
+// TODO: This split is the wrong shape. Follow-up was moved to ops_follow_up,
+// and opening a family copies the old label off ops_tags. Revisit the construction
+// before treating that copy as the real store. Stage stays on ops_tags for the
+// parent dashboard WhatsApp row.
 async function loadOpsTags(parentId: string): Promise<FamilyOps> {
-  const { doc, getDoc } = await import('firebase/firestore');
+  const { deleteField, doc, getDoc, setDoc, updateDoc } = await import('firebase/firestore');
   const db = await getFirestoreInstance();
-  const snap = await getDoc(doc(db, OPS_TAGS, parentId));
-  if (!snap.exists()) return {};
-  return snap.data() as FamilyOps;
+  const stageRef = doc(db, OPS_TAGS, parentId);
+  const followRef = doc(db, OPS_FOLLOW_UP, parentId);
+  const stageSnap = await getDoc(stageRef);
+  const stageData = stageSnap.exists() ? (stageSnap.data() as FamilyOps) : {};
+  let followData: FamilyOps = {};
+  try {
+    const followSnap = await getDoc(followRef);
+    if (followSnap.exists()) followData = followSnap.data() as FamilyOps;
+  } catch (error) {
+    logger.error('follow-up read failed', error);
+  }
+  const followUp = followData.followUp ?? stageData.followUp;
+  if (stageData.followUp) {
+    try {
+      if (!followData.followUp) {
+        await setDoc(followRef, { followUp: stageData.followUp, updatedAt: new Date().toISOString() });
+      }
+      await updateDoc(stageRef, { followUp: deleteField() });
+    } catch (error) {
+      logger.error('follow-up move failed', error);
+    }
+  }
+  return {
+    stage: stageData.stage,
+    followUp,
+    updatedAt: followData.updatedAt ?? stageData.updatedAt,
+  };
 }
 
 async function loadView(challenge: FirestoreChallenge): Promise<OpsFamilyView> {
@@ -137,12 +166,18 @@ export async function saveFamilyOps(
   followUp: FamilyOpsFollowUp | ''
 ): Promise<void> {
   try {
-    const { doc, setDoc } = await import('firebase/firestore');
+    const { deleteDoc, doc, setDoc } = await import('firebase/firestore');
     const db = await getFirestoreInstance();
-    const familyOps: FamilyOps = { updatedAt: new Date().toISOString() };
-    if (stage) familyOps.stage = stage;
-    if (followUp) familyOps.followUp = followUp;
-    await setDoc(doc(db, OPS_TAGS, parentId), familyOps);
+    const now = new Date().toISOString();
+    const followRef = doc(db, OPS_FOLLOW_UP, parentId);
+    if (followUp) {
+      await setDoc(followRef, { followUp, updatedAt: now });
+    } else {
+      await deleteDoc(followRef);
+    }
+    const stageDoc: FamilyOps = { updatedAt: now };
+    if (stage) stageDoc.stage = stage;
+    await setDoc(doc(db, OPS_TAGS, parentId), stageDoc);
   } catch (error) {
     throw hebrewError(error, 'שגיאה בשמירת התגיות.');
   }

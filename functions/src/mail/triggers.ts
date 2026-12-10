@@ -7,9 +7,10 @@ import { buildBondingCalendarUrl } from './calendarLink';
 import {
   appBaseUrl,
   sendChildNotStartedEmail,
+  sendDoriGroupEmail,
   sendEnglishWaitlistEmail,
+  sendFarewellEmail,
   sendFirstDealEmail,
-  sendTrialEndingEmail,
   sendWelcomeEmail,
 } from './sendLifecycle';
 
@@ -27,7 +28,8 @@ type LifecycleMail = {
   welcomeAt?: string;
   childNotStartedAt?: string;
   firstDealNudgeAt?: string;
-  trialEndingAt?: string;
+  doriGroupAt?: string;
+  farewellAt?: string;
 };
 type UserDoc = {
   email?: string;
@@ -39,13 +41,7 @@ type UserDoc = {
   kidsAges?: Kid[];
   bondingInviteId?: string;
   lifecycleMail?: LifecycleMail;
-  subscription?: {
-    status?: string;
-    plan?: 'monthly' | 'annual';
-    trialEndsAt?: string;
-    /** ISO time the card was stored and the trial actually started. */
-    cardcomVerifiedAt?: string;
-  };
+  subscription?: { cancelAtPeriodEnd?: boolean; currentPeriodEnd?: string };
 };
 
 function db() {
@@ -179,9 +175,12 @@ export const onEnglishWaitlistCreated = onDocumentCreated(
   }
 );
 
+// Trial-ending mail was removed from this job. Intgr scheduledLifecycleMails
+// is already deployed without it. Prod still sends the old mail until this
+// function is deployed there. There is no separate Cloud Function to delete.
 export const scheduledLifecycleMails = onSchedule(
   {
-    schedule: '0 * * * *',
+    schedule: '3 * * * *',
     timeZone: 'Asia/Jerusalem',
     region: REGION,
     serviceAccount: getServiceAccount(),
@@ -191,7 +190,8 @@ export const scheduledLifecycleMails = onSchedule(
     const now = Date.now();
     await sendChildNotStartedNudges(now);
     await sendFirstDealNudges(now);
-    await sendTrialEndingNudges(now);
+    await sendDoriGroupNudges();
+    await sendFarewellNudges();
   }
 );
 
@@ -264,43 +264,76 @@ async function sendFirstDealNudges(now: number): Promise<void> {
   }
 }
 
-const TRIAL_DAYS = 30;
+const DORI_GROUP_STAGES = ['waiting_group', 'waiting_child'] as const;
 
-/** Trial end: 30 days after the card was stored. Falls back to the stored end. */
-function trialEndMs(user: UserDoc): number | null {
-  const verified = Date.parse(user.subscription?.cardcomVerifiedAt || '');
-  if (!Number.isNaN(verified)) return verified + TRIAL_DAYS * DAY_MS;
-  const stored = Date.parse(user.subscription?.trialEndsAt || '');
-  return Number.isNaN(stored) ? null : stored;
-}
-
-async function sendTrialEndingNudges(now: number): Promise<void> {
+/** Once, while ops stage is מחכה לקבוצה or מחכה לילד. */
+async function sendDoriGroupNudges(): Promise<void> {
   const snap = await db()
-    .collection('users')
-    .where('subscription.status', '==', 'trialing')
+    .collection('ops_tags')
+    .where('stage', 'in', [...DORI_GROUP_STAGES])
     .limit(200)
     .get();
 
-  for (const doc of snap.docs) {
-    const user = doc.data() as UserDoc;
-    if (user.lifecycleMail?.trialEndingAt) continue;
+  for (const tag of snap.docs) {
+    const parentId = tag.id;
+    const userRef = db().collection('users').doc(parentId);
+    const userSnap = await userRef.get();
+    if (!userSnap.exists) continue;
+    const user = userSnap.data() as UserDoc;
+    if (user.lifecycleMail?.doriGroupAt) continue;
     const email = user.email?.trim();
     const parentName = parentNameFrom(user);
     if (!email || !parentName) continue;
-    const ends = trialEndMs(user);
-    if (ends == null) continue;
-    // 30-day trial: send once from day 28 (two days before the end) until it ends.
-    const sendFrom = ends - 2 * DAY_MS;
-    if (now < sendFrom || now >= ends) continue;
     try {
-      await sendTrialEndingEmail({
-        to: email,
-        parentName,
-      });
-      await doc.ref.update({ 'lifecycleMail.trialEndingAt': new Date().toISOString() });
-      console.log('[lifecycleMail] trial-ending sent', doc.id);
+      await sendDoriGroupEmail({ to: email, parentName });
+      await userRef.update({ 'lifecycleMail.doriGroupAt': new Date().toISOString() });
+      console.log('[lifecycleMail] dori-group sent', parentId);
     } catch (error) {
-      console.error('[lifecycleMail] trial-ending failed', doc.id, error);
+      console.error('[lifecycleMail] dori-group failed', parentId, error);
     }
   }
 }
+
+async function sendFarewellIfNeeded(
+  ref: admin.firestore.DocumentReference,
+  user: UserDoc
+): Promise<void> {
+  if (user.lifecycleMail?.farewellAt) return;
+  const email = user.email?.trim();
+  if (!email) return;
+  try {
+    await sendFarewellEmail({ to: email, parentName: parentNameFrom(user) });
+    await ref.update({ 'lifecycleMail.farewellAt': new Date().toISOString() });
+    console.log('[lifecycleMail] farewell sent', ref.id);
+  } catch (error) {
+    console.error('[lifecycleMail] farewell failed', ref.id, error);
+  }
+}
+
+/** Cancel mail waits until the paid period ends. A deleted account still gets it right away. */
+async function sendFarewellNudges(): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const canceled = await db()
+    .collection('users')
+    .where('subscription.cancelAtPeriodEnd', '==', true)
+    .limit(200)
+    .get();
+  for (const doc of canceled.docs) {
+    const user = doc.data() as UserDoc;
+    const periodEnd = user.subscription?.currentPeriodEnd;
+    if (!periodEnd || periodEnd > nowIso) continue;
+    await sendFarewellIfNeeded(doc.ref, user);
+  }
+
+  const archived = await db()
+    .collection('users_archive')
+    .orderBy('archivedAt', 'desc')
+    .limit(200)
+    .get();
+  for (const doc of archived.docs) {
+    const data = doc.data() as UserDoc & { archivedBy?: string };
+    if (data.archivedBy !== 'self') continue;
+    await sendFarewellIfNeeded(doc.ref, data);
+  }
+}
+

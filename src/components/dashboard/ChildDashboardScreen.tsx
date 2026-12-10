@@ -132,9 +132,12 @@ export function ChildDashboardScreen({
   const hourlyRate = deriveHourlyRate(challenge);
   const dealLive = isV03DealLive(challengeEnabled, challenge, challengeNotStarted);
   const parentDealPending = false;
-  const redemptionOpen =
-    dashboardData.weeklyUpload?.status !== 'approved' &&
-    canOpenChildRedemption(challengeEnabled, challenge, null, new Date(now));
+  const redemptionOpen = canOpenChildRedemption(
+    challengeEnabled,
+    challenge,
+    dashboardData.weeklyUpload,
+    new Date(now)
+  );
 
   const phase: ChildDashPhase = beforePayment
     ? 'beforePayment'

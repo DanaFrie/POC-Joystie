@@ -1,15 +1,14 @@
+import type { WeeklyUpload } from '@/types/firestore';
+
 export interface Parent {
   name: string;
   id: string;
-  googleAuth: any; // Replace with proper Google Auth type
-  profilePicture: string;
   gender?: 'male' | 'female';
 }
 
 export interface Child {
   name: string;
   id: string;
-  profilePicture: string;
   gender?: 'boy' | 'girl';
   nickname?: string;
   changes?: string[];
@@ -47,23 +46,6 @@ export interface Challenge {
 }
 
 // Weekly upload summary for dashboard display
-export interface WeeklyUploadSummary {
-  status: 'waiting' | 'pending_approval' | 'approved' | 'rejected' | 'not_uploaded';
-  screenshotUrl?: string;
-  uploadedAt?: string;
-  uploadedBy?: 'operator' | 'device';
-  // Child's estimate
-  childEstimate?: {
-    metGoal: boolean;
-    estimatedEarnings: number;
-  };
-  // Actual results
-  actualScreenTimeMinutes?: number;
-  actualEarnings?: number;
-  metGoal?: boolean;
-  // Comparison
-  earningsDifference?: number; // actualEarnings - estimatedEarnings
-}
 
 export interface App {
   name: string;
@@ -73,7 +55,6 @@ export interface App {
 
 export interface Today {
   date: string;
-  hebrewDate: string;
   screenshotStatus: 'pending' | 'uploaded' | 'approved' | 'overdue' | 'missing';
   screenTimeUsed: number;
   screenTimeGoal: number;
@@ -115,7 +96,8 @@ export interface DashboardState {
   today: Today;
   week: WeekDay[];
   weeklyTotals: WeeklyTotals;
-  weeklyUpload?: WeeklyUploadSummary; // Weekly upload summary
+  /** Ops publish lives here. pending opens redeem after the week has ended. */
+  weeklyUpload?: WeeklyUpload;
   /** Avg daily minutes from latest weeklyUpload (post-redemption ring). */
   lastWeeklyAvgMinutes?: number;
   challengeNotStarted?: boolean;

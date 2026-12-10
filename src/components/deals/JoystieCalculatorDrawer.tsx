@@ -6,7 +6,7 @@ import {
   joystieCalculatorWeek,
   type CalculatorSnapshot,
 } from '@/lib/challenge/joystieCalculator';
-import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
+import { formatNumber } from '@/utils/formatting';
 
 export type { CalculatorSnapshot, CalculatorWeekRow } from '@/lib/challenge/joystieCalculator';
 export { joystieCalculatorWeek } from '@/lib/challenge/joystieCalculator';
@@ -37,6 +37,8 @@ type JoystieCalculatorDrawerProps = {
   onEditHourlyRate?: () => void;
   /** Restore values from when the calculator opened (איפוס). */
   onReset?: (snapshot: CalculatorSnapshot) => void;
+  /** יישום שינויים. Called before `onClose` only from that button. */
+  onApply?: () => void;
 };
 
 function formatClockHours(hours: number): string {
@@ -118,35 +120,66 @@ function ChevronDownChip() {
   );
 }
 
-/** Value + chevron — Figma LTR chip (chevron left of value, gap 6px). */
+/** Hours as `N שעות`, number on the right. */
+function HoursSheotValue({
+  hours,
+  className,
+}: {
+  hours: number;
+  className: string;
+}) {
+  return (
+    <span dir="rtl" className={`inline-flex items-baseline gap-1 ${className}`}>
+      <span>{formatNumber(hours)}</span>
+      <span>שעות</span>
+    </span>
+  );
+}
+
+/** Value + chevron. LTR keeps the chevron on the left; RTL puts the value on the right. */
 function EditableMetricValue({
   children,
   onClick,
   valueClassName,
   hitClassName = 'after:-inset-[10px]',
+  dir = 'ltr',
 }: {
   children: ReactNode;
   onClick?: () => void;
   valueClassName?: string;
   /** Expands the hit box without changing the visible chip. */
   hitClassName?: string;
+  dir?: 'ltr' | 'rtl';
 }) {
+  const value = (
+    <span
+      className={
+        valueClassName ??
+        'font-rubik text-[20px] font-bold leading-6 text-white'
+      }
+    >
+      {children}
+    </span>
+  );
+  const chevron = <ChevronDownChip />;
   return (
     <button
       type="button"
-      dir="ltr"
+      dir={dir}
       className={`relative inline-flex items-center justify-center gap-1.5 after:absolute after:content-[''] ${hitClassName}`}
       onClick={onClick}
     >
-      <ChevronDownChip />
-      <span
-        className={
-          valueClassName ??
-          'font-rubik text-[20px] font-bold leading-6 text-white'
-        }
-      >
-        {children}
-      </span>
+      {dir === 'rtl' ? (
+        <>
+          {value}
+          {chevron}
+        </>
+      ) : (
+        <>
+          {chevron}
+          {value}
+        </>
+      )}
     </button>
   );
 }
@@ -164,11 +197,12 @@ export function JoystieCalculatorDrawer({
   hourlyRate,
   averageHours,
   openBaseline = null,
-  onEditAverageHours: _onEditAverageHours,
+  onEditAverageHours,
   onEditTargetHours,
   onEditWeeklyBudget,
   onEditHourlyRate,
   onReset,
+  onApply,
 }: JoystieCalculatorDrawerProps) {
   const wasOpenRef = useRef(false);
   const openBaselineRef = useRef(openBaseline);
@@ -224,13 +258,12 @@ export function JoystieCalculatorDrawer({
     return () => rowsObserver.current?.disconnect();
   }, [open]);
 
-  const { rows, finalRemaining } = joystieCalculatorWeek({
+  const { rows, finalRemaining, dailyAverage } = joystieCalculatorWeek({
     targetHours,
     weeklyBudget,
     hourlyRate,
     averageHours,
   });
-  const weekBurn = rows.reduce((sum, row) => sum + row.burn, 0);
 
   return (
     <DealDrawerScreen
@@ -322,10 +355,13 @@ export function JoystieCalculatorDrawer({
                 </div>
                 <div className="flex w-[109px] flex-col items-center justify-center">
                   <p className="w-full text-center font-rubik text-[12px] font-normal uppercase leading-[15px] text-[#ABBEC3]">
-                    יעד זמן מסך
+                    יעד מסך יומי
                   </p>
-                  <EditableMetricValue onClick={onEditTargetHours}>
-                    {formatHebrewHoursLabel(targetHours)}
+                  <EditableMetricValue dir="rtl" onClick={onEditTargetHours}>
+                    <HoursSheotValue
+                      hours={targetHours}
+                      className="font-rubik text-[20px] font-bold leading-6 text-white"
+                    />
                   </EditableMetricValue>
                 </div>
               </div>
@@ -359,12 +395,12 @@ export function JoystieCalculatorDrawer({
                   </div>
                   <div
                     ref={bindRows}
-                    className="redeem-calc-rows flex min-h-[52px] max-h-[180px] flex-1 flex-col gap-4 overflow-y-auto"
+                    className="redeem-calc-rows flex min-h-0 flex-1 flex-col overflow-y-auto"
                   >
                     {rows.map((row) => (
                       <div
                         key={row.day}
-                        className="flex w-full items-center px-[15px]"
+                        className="flex w-full min-h-[26px] flex-1 items-center px-[15px]"
                       >
                         <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
                           {row.day}
@@ -372,8 +408,13 @@ export function JoystieCalculatorDrawer({
                         <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
                           {formatClockHours(row.hours)}
                         </span>
-                        <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
-                          {row.burn > 0 ? `-₪${formatNumber(row.burn, row.burn % 1 === 0 ? 0 : 1)}` : '-'}
+                        <span
+                          dir="ltr"
+                          className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]"
+                        >
+                          {row.burn > 0
+                            ? `₪-${formatNumber(row.burn, row.burn % 1 === 0 ? 0 : 1)}`
+                            : '-'}
                         </span>
                         <span className="min-w-0 flex-1 text-right font-rubik text-[14px] font-normal leading-[17.5px] text-[#ABBEC3]">
                           ₪{formatNumber(row.remaining, 0)}
@@ -384,21 +425,39 @@ export function JoystieCalculatorDrawer({
                 </div>
 
                 <div className="flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-b-[18px] bg-[#14353C] py-[5px]">
-                  <div className="flex w-full items-center px-[15px] py-2.5">
-                    <div className="flex min-w-0 flex-1 flex-col items-stretch gap-0.5">
-                      <p className="w-full text-center font-rubik text-[12px] font-normal uppercase leading-[15px] text-[#00FFB3]">
-                        שחיקה השבוע
+                  <div className="flex w-full items-stretch px-[15px] py-2.5">
+                    <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5">
+                      <p className="w-full text-center font-rubik text-[12px] font-normal leading-[15px] text-[#00FFB3]">
+                        ממוצע זמן מסך יומי בפועל
                       </p>
-                      <p className="w-full text-center font-rubik text-[18px] font-bold leading-[21.6px] text-white">
-                        {weekBurn > 0 ? `-₪${formatNumber(weekBurn, weekBurn % 1 === 0 ? 0 : 1)}` : '-'}
-                      </p>
+                      {onEditAverageHours ? (
+                        <EditableMetricValue
+                          dir="rtl"
+                          onClick={onEditAverageHours}
+                          valueClassName="whitespace-nowrap font-rubik text-[18px] font-bold leading-[21.6px] text-white"
+                        >
+                          <HoursSheotValue
+                            hours={dailyAverage}
+                            className="font-rubik text-[18px] font-bold leading-[21.6px] text-white"
+                          />
+                        </EditableMetricValue>
+                      ) : (
+                        <HoursSheotValue
+                          hours={dailyAverage}
+                          className="whitespace-nowrap font-rubik text-[18px] font-bold leading-[21.6px] text-white"
+                        />
+                      )}
                     </div>
                     <div
-                      className="mx-2 h-10 w-px shrink-0 bg-[#ABBEC3]"
+                      className="mx-2 w-px shrink-0 self-stretch"
+                      style={{
+                        backgroundImage:
+                          'repeating-linear-gradient(to bottom, #ABBEC3 0 2px, transparent 2px 6px)',
+                      }}
                       aria-hidden
                     />
-                    <div className="flex min-w-0 flex-1 flex-col items-stretch gap-0.5">
-                      <p className="w-full text-center font-rubik text-[12px] font-normal uppercase leading-[15px] text-[#00FFB3]">
+                    <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5">
+                      <p className="w-full text-center font-rubik text-[12px] font-normal leading-[15px] text-[#00FFB3]">
                         יתרת דמי כיס
                       </p>
                       <p className="w-full text-center font-rubik text-[18px] font-bold leading-[21.6px] text-white">
@@ -416,7 +475,10 @@ export function JoystieCalculatorDrawer({
             <button
               type="button"
               disabled={!isDirty}
-              onClick={onClose}
+              onClick={() => {
+                onApply?.();
+                onClose();
+              }}
               className="flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] bg-white px-[15px] py-2 font-rubik text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-[#092125] shadow-[2px_2px_20px_rgba(109,109,109,0.15)] transition disabled:opacity-30"
             >
               יישום שינויים

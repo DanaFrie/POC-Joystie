@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   DashboardLoadingState,
@@ -31,6 +31,10 @@ import {
   normalizeAdminPreviewPath,
   rememberAdminPreviewReturn,
 } from '@/lib/auth/adminPreview';
+import {
+  isParentDashboardStatePreview,
+  parentDashboardPreview,
+} from '@/lib/dashboard/parentDashboardPreview';
 
 const logger = createContextLogger('Dashboard');
 
@@ -38,13 +42,10 @@ const emptyDashboardState: DashboardState = {
   parent: {
     name: '',
     id: '',
-    googleAuth: {},
-    profilePicture: '',
   },
   child: {
     name: '',
     id: '',
-    profilePicture: '',
     gender: 'boy',
   },
   challenge: {
@@ -57,7 +58,6 @@ const emptyDashboardState: DashboardState = {
   },
   today: {
     date: '',
-    hebrewDate: '',
     screenshotStatus: 'pending',
     screenTimeUsed: 0,
     screenTimeGoal: 0,
@@ -177,7 +177,18 @@ function DashboardPageContent() {
     };
   }, [router, searchParams]);
 
+  const previewQuery = searchParams?.get('preview') ?? null;
+  const recognizedPreview = useMemo(() => {
+    if (!previewQuery) return null;
+    return normalizeAdminPreviewPath(`/dashboard?${searchParams?.toString() ?? ''}`);
+  }, [previewQuery, searchParams]);
+  const statePreview = useMemo(() => {
+    if (!adminPreviewReady || !isParentDashboardStatePreview(previewQuery)) return null;
+    return parentDashboardPreview(previewQuery);
+  }, [adminPreviewReady, previewQuery]);
+
   useLayoutEffect(() => {
+    if (recognizedPreview) return;
     const uid = getSession()?.userId;
     if (!uid || hasLoadedRef.current) return;
     const snap = readPrefetchedDashboard(uid);
@@ -187,9 +198,11 @@ function DashboardPageContent() {
     setNoChallengeExists(!snap.challenge.isActive);
     setIsLoading(false);
     hideSessionWaiter();
-  }, []);
+  }, [recognizedPreview]);
 
   useEffect(() => {
+    if (recognizedPreview && !adminPreviewReady) return;
+    if (isParentDashboardStatePreview(previewQuery)) return;
     if (hasLoadedRef.current) return;
 
     const loadDashboardData = async () => {
@@ -236,14 +249,11 @@ function DashboardPageContent() {
             parent: {
               name: profile.firstName || 'הורה',
               id: profile.id,
-              googleAuth: {},
-              profilePicture: '',
               gender: profile.gender,
             },
             child: {
               name: '',
               id: '',
-              profilePicture: '',
               gender: 'boy',
             },
           });
@@ -273,9 +283,14 @@ function DashboardPageContent() {
     };
 
     loadDashboardData();
-  }, [router]);
+  }, [router, recognizedPreview, adminPreviewReady, previewQuery]);
 
   useEffect(() => {
+    if (recognizedPreview && !adminPreviewReady) return;
+    if (statePreview) {
+      setChildShareUrl('');
+      return;
+    }
     const generateUrls = async () => {
       try {
         const userId = await getCurrentUserIdAsync();
@@ -303,9 +318,22 @@ function DashboardPageContent() {
     if (isLoggedIn()) {
       void generateUrls();
     }
-  }, [dashboardData?.child.id]);
+  }, [dashboardData?.child.id, statePreview, recognizedPreview, adminPreviewReady]);
 
   useEffect(() => {
+    if (!statePreview || !adminPreviewReady) return;
+    setDashboardData(statePreview.dashboard);
+    setNoChallengeExists(statePreview.noChallengeExists);
+    setWeeklyUpload(null);
+    setActiveChallengeData(null);
+    setIsLoading(false);
+    setError(null);
+    hasLoadedRef.current = true;
+    hideSessionWaiter();
+  }, [adminPreviewReady, statePreview]);
+
+  useEffect(() => {
+    if (statePreview) return;
     if (!dashboardData?.challenge?.startDate || !challengeEnabled) return;
 
     const startDate = new Date(dashboardData.challenge.startDate);
@@ -394,9 +422,10 @@ function DashboardPageContent() {
       if (openTimer != null) window.clearTimeout(openTimer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [dashboardData?.challenge?.startDate, challengeEnabled]);
+  }, [dashboardData?.challenge?.startDate, challengeEnabled, statePreview]);
 
   const refreshDashboard = useCallback(async () => {
+    if (statePreview) return;
     try {
       const userId = await getCurrentUserIdAsync();
       if (!userId) return;
@@ -416,7 +445,11 @@ function DashboardPageContent() {
     } catch (refreshError) {
       logger.error('Error refreshing dashboard:', refreshError);
     }
-  }, []);
+  }, [statePreview]);
+
+  if (recognizedPreview && !adminPreviewReady) {
+    return <DashboardLoadingState />;
+  }
 
   if (isLoading || !dashboardData) {
     if (getSessionWaiterMode() === 'show') return null;
@@ -459,12 +492,13 @@ function DashboardPageContent() {
       weeklyUpload={weeklyUpload}
       activeChallengeData={activeChallengeData}
       childShareUrl={childShareUrl}
-      noChallengeExists={noChallengeExists}
-      initialSubscriptionOpen={openSubscription}
+      noChallengeExists={statePreview ? statePreview.noChallengeExists : noChallengeExists}
+      initialSubscriptionOpen={openSubscription || Boolean(statePreview?.subscriptionOpen)}
       initialChallengeSetupOpen={openChallengeSetup}
       adminPreview={adminPreviewReady ? (searchParams?.get('preview') ?? null) : null}
+      previewChallenges={statePreview?.challenges ?? null}
+      challengeEnabled={statePreview ? statePreview.challengeEnabled : challengeEnabled}
       skipGame={adminPreviewReady && searchParams?.get('skipGame') === '1'}
-      challengeEnabled={challengeEnabled}
       onRefresh={refreshDashboard}
     />
   );

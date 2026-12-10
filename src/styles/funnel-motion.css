@@ -10,6 +10,13 @@
   --m-screen-in: 300ms;
   --m-screen-rise: 18px;
   --m-item-in: 320ms;
+  --m-reveal-seq-first-in: 900ms;
+  --m-reveal-seq-lead: 900ms;
+  --m-reveal-seq-step: 450ms;
+  --m-reveal-seq-in: 1200ms;
+  --m-reveal-seq-emphasis: 1700ms;
+  --m-reveal-seq-cta-in: 900ms;
+  --m-welcome-splash-in: 1400ms;
   --m-item-rise: 12px;
   --m-stagger: 70ms;
   --m-stagger-max: 400ms;
@@ -424,6 +431,22 @@
 .child-deal-redeem .redeem-turn-fade {
   transition: opacity var(--m-reduced) var(--m-ease-out);
 }
+/* Final hero: video → bucket still. Prototype smart-animate is 300ms ease-out. */
+.child-deal-redeem .redeem-final-hero {
+  transition: opacity 300ms ease-out;
+}
+/* Feather the still's rectangular frame so border blocks fade into the screen. */
+.child-deal-redeem .redeem-final-still {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 9%, #000 91%, transparent),
+    linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 9%, #000 91%, transparent),
+    linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+  mask-mode: alpha;
+}
 
 /* ── Drawers / overlays (tokenized durations) ───────────────── */
 
@@ -507,6 +530,17 @@ html[data-parent-flow='1'] .v03-flow-stage-exit .v03-funnel-screen {
 }
 html[data-parent-flow='1'][data-funnel-dir='back'] .v03-flow-stage-exit .v03-funnel-screen {
   animation-name: m-fade-out;
+}
+
+/* Intro ↔ parent flow — outgoing phase (with its hero / grid) fades while the new screen enters. */
+.v03-phase-exit {
+  animation: m-fade-out 200ms var(--m-ease-in) both;
+}
+html .v03-phase-exit .v03-funnel-screen {
+  animation: none !important;
+}
+.v03-phase-enter [data-onboarding-back] {
+  animation: m-fade-in 220ms var(--m-ease-out) both;
 }
 
 html[data-funnel-vt='on'] .v03-funnel-screen {
@@ -610,6 +644,42 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   animation: m-item-in var(--m-item-in) var(--m-ease-out) 900ms both;
 }
 
+/* Top → bottom reveal (screen-time cut). The eyebrow first; the rest follow once it is in,
+   slower, with a longer emphasis on the 55% row. CTA is in by ~3.15s. */
+.v03-reveal-seq-0,
+.v03-reveal-seq-1,
+.v03-reveal-seq-2,
+.v03-reveal-seq-3,
+.v03-reveal-seq-4 {
+  opacity: 0;
+  animation: m-item-in var(--m-reveal-seq-in) var(--m-ease-out) both;
+}
+.v03-reveal-seq-0 {
+  animation-duration: var(--m-reveal-seq-first-in);
+  animation-delay: 0ms;
+}
+.v03-reveal-seq-1 {
+  animation-delay: var(--m-reveal-seq-lead);
+}
+.v03-reveal-seq-2 {
+  animation-delay: calc(var(--m-reveal-seq-lead) + var(--m-reveal-seq-step));
+}
+.v03-reveal-seq-3 {
+  animation-duration: var(--m-reveal-seq-emphasis);
+  animation-delay: calc(var(--m-reveal-seq-lead) + var(--m-reveal-seq-step) * 2);
+}
+.v03-reveal-seq-4 {
+  animation-name: m-cta-in;
+  animation-duration: var(--m-reveal-seq-cta-in);
+  animation-delay: calc(var(--m-reveal-seq-lead) + var(--m-reveal-seq-step) * 3);
+}
+
+/* Welcome splash — slow fade + rise */
+.v03-welcome-splash-in {
+  opacity: 0;
+  animation: m-item-in var(--m-welcome-splash-in) var(--m-ease-out) 200ms both;
+}
+
 .v03-oauth-terms-sheet {
   animation: deal-drawer-sheet-in var(--m-sheet-in) var(--m-ease-out) both;
 }
@@ -696,10 +766,18 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   .v03-welcome-enter-divider-0,
   .v03-welcome-enter-divider-1,
   .v03-welcome-enter-cta,
+  .v03-reveal-seq-0,
+  .v03-reveal-seq-1,
+  .v03-reveal-seq-2,
+  .v03-reveal-seq-3,
+  .v03-reveal-seq-4,
+  .v03-welcome-splash-in,
   .v03-oauth-terms-sheet,
   .v03-crossfade-in,
   .v03-crossfade-out,
   .v03-fade-in-quick,
+  .v03-phase-exit,
+  .v03-phase-enter [data-onboarding-back],
   html[data-parent-flow='1'] .v03-funnel-screen,
   html[data-parent-flow='1'] .v03-funnel-screen.v03-funnel-screen-pop,
   html[data-parent-flow='1'] .v03-slide-enter,
@@ -722,6 +800,7 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   .deal-setup-to-loading-exit,
   .v03-slide-exit,
   .v03-crossfade-out,
+  .v03-phase-exit,
   .deal-drawer-scrim.is-exit,
   .deal-drawer-sheet.is-exit,
   .deal-preview-backdrop.is-exit,
@@ -734,7 +813,8 @@ html[data-funnel-motion='reduce']::view-transition-new(parent-step) {
   }
 
   .child-deal-redeem .redeem-reveal-fade,
-  .child-deal-redeem .redeem-turn-fade {
+  .child-deal-redeem .redeem-turn-fade,
+  .child-deal-redeem .redeem-final-hero {
     transition-duration: var(--m-reduced);
   }
 }

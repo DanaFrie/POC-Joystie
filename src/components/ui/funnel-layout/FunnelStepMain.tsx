@@ -7,6 +7,8 @@ type FunnelStepMainProps = {
   className?: string;
   /** When true, main region scrolls (template B). */
   scroll?: boolean;
+  /** Hide the scrollbar while scrolling (default). Long forms show it. */
+  hideScrollbar?: boolean;
   /** Center content vertically when not scrolling (template A — news-style). */
   center?: boolean;
   scrollRef?: Ref<HTMLDivElement>;
@@ -22,6 +24,7 @@ export function FunnelStepMain({
   children,
   className = '',
   scroll = false,
+  hideScrollbar = true,
   center = false,
   scrollRef,
   onScroll,
@@ -34,7 +37,7 @@ export function FunnelStepMain({
       ref={scroll ? scrollRef : undefined}
       onScroll={scroll ? onScroll : undefined}
       className={`flex min-h-0 w-full flex-1 flex-col ${layoutClass} ${
-        scroll ? 'overflow-y-auto overflow-x-hidden v03-scroll-hidden' : ''
+        scroll ? `overflow-y-auto overflow-x-hidden ${hideScrollbar ? 'v03-scroll-hidden' : ''}` : ''
       } ${className}`}
       style={
         footerOverlayReservePx

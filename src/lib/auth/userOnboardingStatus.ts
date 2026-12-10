@@ -28,8 +28,10 @@ function isKidObject(entry: unknown): entry is UserKidAgeScreenTime {
   return entry != null && typeof entry === 'object' && 'age' in entry;
 }
 
+type KidsAgesHolder = { kidsAges?: FirestoreUser['kidsAges'] | null };
+
 /** True when kidsAges has at least one v0.3 object with a real child name. */
-export function hasV03KidsAgesReady(user: Pick<FirestoreUser, 'kidsAges'>): boolean {
+export function hasV03KidsAgesReady(user: KidsAgesHolder): boolean {
   const kids = user.kidsAges ?? [];
   if (!kids.length) return false;
 
@@ -41,11 +43,16 @@ export function hasV03KidsAgesReady(user: Pick<FirestoreUser, 'kidsAges'>): bool
   });
 }
 
-export function hasLegacyStringKidsAges(user: Pick<FirestoreUser, 'kidsAges'>): boolean {
+export function hasLegacyStringKidsAges(user: KidsAgesHolder): boolean {
   const kids = (user.kidsAges ?? []) as unknown[];
   return kids.some((entry) => typeof entry === 'string' && entry.trim().length > 0);
 }
 
+// TODO: Check v0.4 against existing accounts before release.
+// - Onboarding not finished (v03_resume, v02_legacy, fresh) must stay in onboarding.
+// - Onboarding finished (onboarding === true) must reach the dashboard.
+// - v0.3 trial users (subscription.status === 'trialing') who finished onboarding
+//   must still pass the dashboard gate in useDashboardSubscribeMode.
 export function classifyUserOnboarding(
   user: FirestoreUser,
   options?: ClassifyUserOnboardingOptions

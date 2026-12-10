@@ -60,8 +60,8 @@ export interface CardcomTokenChargeInput {
 
 /**
  * Charge a stored token. ResponseCode 0 is success. Does not throw on a card decline.
- * TODO(code-review): Receipts (מודול מסמכים) stay off until the accountant confirms
- * the document type. Charges work without a document payload. Do not add one here yet.
+ * TODO(receipts): add an optional קבלה `Document` (full name, email, gross amount) here and
+ * on `createLowProfileDeal`, gated by `CARDCOM_DOCUMENT_TYPE`. See docs/CARDCOM-SETUP.md.
  */
 export async function chargeStoredToken(
   creds: CardcomCredentials,

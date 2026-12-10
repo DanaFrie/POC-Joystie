@@ -33,7 +33,19 @@ export const PARENT_DASHBOARD_ASSETS = {
   /** Mint tick for quick-action success (copy / add-to-home). */
   quickActionTick: '/onboarding/parent/subscription-feature-check.svg',
   quickCopy: '/dashboard/quick-actions/copy.svg',
-  dealInfo: '/dashboard/deals/info.svg',
+  quickHome: '/dashboard/quick-actions/home.svg',
+  quickPhone: '/dashboard/quick-actions/phone-check.svg',
+  quickDocument: '/dashboard/quick-actions/document.svg',
+  quickWhatsapp: '/dashboard/quick-actions/whatsapp.svg',
+  /** Dori holding the savings jar — same art in every savings state. */
+  savingsJar: '/deals/redeem-dori-savings.webp',
+  menu: '/landing/nav/menu.svg',
+  dealInfo: '/dashboard/deals/info-03.svg',
+  dealCoins: '/dashboard/deals/coins.svg',
+  dealPhone: '/dashboard/deals/phone-check.svg',
+  dealPower: '/dashboard/deals/power.svg',
+  dealChevron: '/dashboard/deals/chevron.svg',
+  dealEditIcon: '/dashboard/deals/edit-03.svg',
   dealHourInfo: '/dashboard/icons/screen-hour.svg',
   timeCircle: '/dashboard/icons/time-circle.svg',
   /** Figma 14293:25679 — completed-deals row chevron. */
@@ -47,10 +59,10 @@ export const PARENT_DASHBOARD_LAYOUT = {
   topBarHeight: 56,
   /** Side gutters — keep on Pixel / Samsung at 100vw. */
   gutter: 24,
-  /** Major sections: deals → quick actions → השינוי. */
-  contentGap: 40,
-  /** Below blur top bar (no fillet / no top:10 offset). */
-  contentTop: 72,
+  /** Major sections: screen time → deal → quick actions → savings. */
+  contentGap: 45,
+  /** Info bar 56px + 25px before the first card. */
+  contentTop: 81,
   sectionGap: 12,
   frame1Gap: 15,
   frame2Gap: 8,

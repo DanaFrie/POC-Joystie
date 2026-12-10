@@ -64,11 +64,11 @@ export const ONBOARDING_LANDING_COPY_TOP_PX = 402;
 export const ONBOARDING_LANDING_LOGO_GLOW_TOP_PX = 114;
 export const ONBOARDING_LANDING_LOGO_TOP_PX = 152.53;
 
-/** Intro carousel phones — Figma screens 889 / 895 / 888. */
+/** Intro carousel inner phone screens (190px wide in Figma) — the glass frame is CSS. */
 export const ONBOARDING_INTRO_PHONE_IMAGES = {
-  wallet: '/onboarding/landing/intro-phone-wallet.webp',
-  savings: '/onboarding/landing/intro-phone-savings.webp',
-  whatsapp: '/onboarding/landing/intro-phone-whatsapp.webp',
+  wallet: { src: '/onboarding/landing/intro-screen-wallet.webp', height: 411.413 },
+  savings: { src: '/onboarding/landing/intro-screen-savings.webp', height: 350 },
+  whatsapp: { src: '/onboarding/landing/intro-screen-whatsapp.webp', height: 341 },
 } as const;
 
 /** `/onboarding/parent` — role picker */

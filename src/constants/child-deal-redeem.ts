@@ -34,6 +34,9 @@ export const CHILD_DEAL_REDEEM_ASSETS = {
 
 export const CHILD_DEAL_REDEEM_CHILD_NAME = 'יואב';
 export const CHILD_DEAL_REDEEM_PARENT_LABEL = 'אבא';
+/** Admin preview goal. The live goal still comes from /ops. */
+export const REDEEM_PREVIEW_GOAL_NAME = 'פלייסטיישן';
+export const REDEEM_PREVIEW_GOAL_AMOUNT = 200;
 /** Positive path demo amount. Zero path: `?zero=1` → 0. */
 export const CHILD_DEAL_REDEEM_AMOUNT = 39.2;
 export const CHILD_DEAL_REDEEM_GOAL_LABEL = 'בחירת מטרה';
@@ -57,7 +60,7 @@ export const CHILD_DEAL_REDEEM_STEPS = [
   { id: 'payout', figma: '15282:76720', name: 'Screen 842' },
   { id: 'cash-waiting', figma: 'cash-waiting', name: 'Cash waiting' },
   { id: 'savings', figma: '15391:94791', name: 'Screen 907' },
-  /** Zero final 15391:94792 · positive final 15282:76728. */
+  /** Video 15282:76727, then bucket still 15282:76728. Zero 15391:94792 keeps the clip. */
   { id: 'final', figma: '15282:76728', name: 'Deal closed' },
 ] as const;
 

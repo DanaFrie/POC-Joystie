@@ -164,11 +164,8 @@ export const createCardcomSubscriptionCheckout = functions.https.onCall(
         throw new functions.https.HttpsError('invalid-argument', 'יש לבחור מסלול');
       }
 
-      const existingStatus = String(
-        (await getDb().collection('users').doc(uid).get()).data()?.subscription?.status || ''
-      );
-      // TODO(bugbot): also block `checkout_pending` so a second hosted checkout cannot
-      // overwrite lowProfileId / returnValue while the first session may still charge.
+      const subscription = (await getDb().collection('users').doc(uid).get()).data()?.subscription;
+      const existingStatus = String(subscription?.status || '');
       if (
         existingStatus === 'active' ||
         existingStatus === 'past_due' ||
@@ -179,10 +176,22 @@ export const createCardcomSubscriptionCheckout = functions.https.onCall(
           'כבר יש מנוי פעיל'
         );
       }
+      if (existingStatus === 'checkout_pending') {
+        const pendingMs = Date.parse(String(subscription?.updatedAt || ''));
+        const stillOpen = Number.isFinite(pendingMs) && Date.now() - pendingMs < 30 * 60 * 1000;
+        if (stillOpen) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'יש תשלום פתוח. סיימו אותו בדף הכרטיס, או נסו שוב בעוד כמה דקות.'
+          );
+        }
+      }
 
       const amount = packageAmount(plan);
       const base = getBaseUrl();
       const returnValue = `sub_${plan}_${uid}_${Date.now()}`;
+
+      // TODO(receipts): attach a קבלה document for month 1 (customer full name + email).
 
       const result = await createLowProfileDeal(getCreds(), {
         Operation: 'ChargeAndCreateToken',
@@ -286,6 +295,8 @@ export const createCardcomConsultantCheckout = functions.https.onCall(
     try {
       const base = getBaseUrl();
       const returnValue = `consultant_${offerId}_${payerKey}_${Date.now()}`;
+
+      // TODO(receipts): attach a קבלה document with payerName / payerEmail.
 
       const result = await createLowProfileDeal(getCreds(), {
         Operation: 'ChargeOnly',
@@ -554,9 +565,8 @@ export const cardcomWebhook = functions.https.onRequest(
         return;
       }
 
-      // TODO(code-review): after one successful intgr checkout, delete the old function.
-      // Prod stays until intgr is correct.
-      // firebase functions:delete createCardcomTrialCheckout
+      // Intgr function createCardcomTrialCheckout was deleted after a successful checkout.
+      // Prod still has that function. Do not delete it until intgr is correct.
       const isTrial = returnValue.startsWith('trial_');
       const isConsultant = returnValue.startsWith('consultant_');
       if (!isTrial && !isConsultant) {

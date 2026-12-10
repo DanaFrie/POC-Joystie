@@ -34,25 +34,17 @@ service cloud.firestore {
 
     
 
-    // Users collection - users can read/write their own data
-
-    // NOTE: For POC/development, we allow public read/create for signup flow
-
-    // In production, consider using Cloud Functions for username availability checks
+    // Users: a person reads and creates only their own document. Admin reads everyone.
+    // Signup status, an older profile with the same email, and the child link
+    // go through Cloud Functions. They do not open this collection.
 
     match /users/{userId} {
 
-      // Allow read for all (needed for username availability check before authentication)
+      allow get: if isAdmin() || isOwner(userId);
 
-      // TODO: In production, restrict this or use Cloud Functions
+      allow list: if isAdmin();
 
-      allow read: if true;
-
-      // Allow create for new users (signup)
-
-      // TODO: In production, add validation (e.g., email verification)
-
-      allow create: if true;
+      allow create: if isAuthenticated() && request.auth.uid == userId;
 
       // Paid subscription and challengeUnlocked are Cloud Functions only.
       // The client may still mark a new parent as freemium during onboarding.
@@ -204,12 +196,14 @@ service cloud.firestore {
 
       allow read: if true;
 
-      // weeklyUpload.source is set by ops (admin) and Cloud Functions only.
-      // Other writers may keep it or drop it, never set or change it.
-      function keepsWeekSource() {
-        let newSource = request.resource.data.get('weeklyUpload', {}).get('source', null);
-        let oldSource = resource.data.get('weeklyUpload', {}).get('source', null);
-        return newSource == oldSource || newSource == null;
+      // weeklyUpload source, Sunday, and day minutes are set by ops (admin) only.
+      // A parent or child update may change status. It cannot clear or replace those fields.
+      function keepsWeekUpload() {
+        let newUpload = request.resource.data.get('weeklyUpload', {});
+        let oldUpload = resource.data.get('weeklyUpload', {});
+        return newUpload.get('source', null) == oldUpload.get('source', null)
+          && newUpload.get('weekSunday', null) == oldUpload.get('weekSunday', null)
+          && newUpload.get('processedData', null) == oldUpload.get('processedData', null);
       }
 
       // Child deal accept / redemption — any auth state (incl. anonymous child).
@@ -219,7 +213,7 @@ service cloud.firestore {
         request.resource.data.childId == resource.data.childId &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['weeklyUpload', 'moneyGoals', 'pendingRedeemChoice', 'updatedAt']) &&
-        keepsWeekSource();
+        keepsWeekUpload();
 
       // Create / full update / delete for owning parent
 
@@ -229,7 +223,7 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
         resource != null &&
         resource.data.parentId == request.auth.uid &&
-        keepsWeekSource();
+        keepsWeekUpload();
 
       allow delete: if isAuthenticated() &&
         resource != null &&
@@ -301,8 +295,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Operator tags for /ops. The signed-in admin@joystie.com account only.
+    // Operator stage for /ops. Admin writes. The parent may read their own stage
+    // so the dashboard can show the Dori WhatsApp row (waiting_group / waiting_child).
     match /ops_tags/{parentId} {
+      allow read: if isAdmin() || isOwner(parentId);
+      allow write: if isAdmin();
+    }
+
+    // TODO: ops_follow_up is a provisional split. Revisit before relying on it.
+    // Follow-up labels. Admin only. The parent dashboard does not read these.
+    match /ops_follow_up/{parentId} {
       allow read, write: if isAdmin();
     }
 

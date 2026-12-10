@@ -123,6 +123,8 @@ async function chargeDueUser(uid: string, sub: SubDoc, now: Date): Promise<void>
   const dueDay = jerusalemDayString(new Date(sub.chargeAnchorAt || sub.nextChargeAt || nowIso));
   const periodKey = `${dueDay}_${attempt}`;
   let verified: Record<string, unknown>;
+  // TODO(receipts): pass a קבלה document (saved billingName + email) and store DocumentInfo
+  // in billing_documents/{uid}/items on success.
   try {
     verified = await chargeStoredToken(getCreds(), {
       token: token.token,

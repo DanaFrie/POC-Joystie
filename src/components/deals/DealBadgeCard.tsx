@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import { formatHebrewHoursLabel, formatNumber } from '@/utils/formatting';
 
 type DealBadgeCardProps = {
@@ -11,6 +12,37 @@ type DealBadgeCardProps = {
   doriSrc: string;
   timerSrc: string;
 };
+
+/** Keeps a label on one line, shrinking only when the row is too narrow. */
+function OneLineLabel({ text, className }: { text: string; className: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return undefined;
+    const fit = () => {
+      let size = 11;
+      el.style.fontSize = `${size}px`;
+      const available = el.clientWidth;
+      if (available <= 0) return;
+      while (size > 7 && el.scrollWidth > available + 0.5) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(parent);
+    return () => ro.disconnect();
+  }, [text]);
+
+  return (
+    <p ref={ref} className={className} dir="rtl">
+      {text}
+    </p>
+  );
+}
 
 /** Figma trending-down on the ₪ פחות chip (15121:50613). */
 function TrendingDownIcon() {
@@ -83,7 +115,7 @@ export function DealBadgeCard({
       />
 
       {/* Title — left 27 / top 30.5 / w 189 */}
-      <p className="absolute left-[12px] right-[12px] top-[30px] z-[2] whitespace-nowrap text-center font-rubik text-[23px] font-bold leading-[26.5px] text-white">
+      <p className="absolute left-[12px] right-[12px] top-[30px] z-[2] truncate text-center font-rubik text-[23px] font-bold leading-[26.5px] text-white">
         {`הדיל של ${childName} לשבוע`}
       </p>
 
@@ -143,8 +175,8 @@ export function DealBadgeCard({
       >
         <div className="flex w-full flex-col gap-[14px]">
           {/* dir=ltr: phone/timer on physical left, Hebrew copy on the right */}
-          <div className="flex w-full items-center justify-between" dir="ltr">
-            <div className="relative h-[62px] w-[73px] shrink-0">
+          <div className="flex w-full items-center justify-between gap-2" dir="ltr">
+            <div className="relative h-[62px] w-[61px] shrink-0">
               <div className="absolute left-0 top-0 h-[62px] w-[61px] overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -161,11 +193,11 @@ export function DealBadgeCard({
                 </span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-col items-end" dir="rtl">
-              <p className="text-center font-rubik text-[15px] font-bold leading-[20px] text-white">
+            <div className="flex min-w-0 flex-1 flex-col items-stretch gap-0.5 text-right" dir="rtl">
+              <p className="break-words font-rubik text-[15px] font-bold leading-[19px] text-white">
                 {`עד ${targetLabel} ביום`}
               </p>
-              <p className="text-center font-rubik text-[13px] font-normal leading-[13.5px] text-white">
+              <p className="break-words font-rubik text-[12px] font-normal leading-[15px] text-white">
                 דמי הכיס נשמרים במלואם!
               </p>
             </div>
@@ -186,12 +218,10 @@ export function DealBadgeCard({
               {`₪${rateLabel} פחות`}
             </span>
           </span>
-          <p
-            className="shrink-0 whitespace-nowrap text-right font-rubik text-[11px] font-semibold leading-[15px] text-white"
-            dir="rtl"
-          >
-            כל שעה מעבר לזמן הזה =
-          </p>
+          <OneLineLabel
+            text="כל שעה מעבר לזמן הזה ="
+            className="min-w-0 flex-1 whitespace-nowrap text-right font-rubik text-[11px] font-semibold leading-[14px] text-white"
+          />
         </div>
       </div>
     </div>

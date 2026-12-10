@@ -10,15 +10,17 @@ import {
 import {
   formatIsoDate,
   nextDealStartSunday,
-  redeemSaturdaysSinceStart,
-  CHALLENGE_WEEK_DAYS,
-  remainingAfterDayMinutes,
-  remainingOnCard,
   roundMoney,
   V03_CHALLENGE_DAYS,
 } from '@/lib/challenge/v03ChallengeMath';
+import {
+  applyRedeemBalance,
+  planRedeemSettlement,
+  weekPocketShekels,
+  weekSavedHours,
+} from '@/lib/challenge/redeemSettlement';
 import type { FirestoreChallenge } from '@/types/firestore';
-import { updateChild } from '@/lib/api/children';
+import { getChildrenByParent, updateChild } from '@/lib/api/children';
 
 export type ParentChallengeSetupResult = {
   weeklyBudget: number;
@@ -59,6 +61,133 @@ export function formatGoalAmount(amount: number): string {
   }).format(amount);
 }
 
+/** Pocket still open on this deal: explicit amount, else the day-by-day remainder. */
+function openWeekPocket(deal: FirestoreChallenge): number {
+  return weekPocketShekels(
+    deal.selectedBudget ?? 0,
+    deal.hourlyRate ?? 0,
+    deal.targetDailyHours ?? deal.dailyScreenTimeGoal ?? deal.baselineDailyHours ?? 0,
+    deal.weeklyUpload?.processedData
+  );
+}
+
+export type ChildRedeemSavings = {
+  childName: string;
+  goalName: string;
+  goalAmount: number | null;
+  /** Goal savings already kept, plus this week's pocket when that week is not settled yet. */
+  savedTotal: number;
+  /** Screen hours ops entered for the open week. 0 when that week has no minutes. */
+  weekHours: number;
+  /** This close: redeemed deals so far, plus one when this close is not stored yet. */
+  redeemedDealNumber: number;
+};
+
+const HEBREW_DEAL_ORDINALS = [
+  'ראשון',
+  'שני',
+  'שלישי',
+  'רביעי',
+  'חמישי',
+  'שישי',
+  'שביעי',
+  'שמיני',
+  'תשיעי',
+  'עשירי',
+] as const;
+
+/** Masculine ordinal for דיל. Definite form is הראשון, השני, השלישי. */
+export function hebrewDealOrdinal(dealNumber: number, definite = false): string {
+  const n = Math.max(1, Math.floor(dealNumber));
+  const word = HEBREW_DEAL_ORDINALS[n - 1];
+  if (!word) return definite ? `ה-${n}` : String(n);
+  return definite ? `ה${word}` : word;
+}
+
+/** Goal written in /ops, and the child's aggregated goal savings for the redeem ring. */
+export async function loadChildRedeemSavings(parentId: string): Promise<ChildRedeemSavings> {
+  const [challenges, kids] = await Promise.all([
+    getUserChallenges(parentId),
+    getChildrenByParent(parentId),
+  ]);
+  const ranked = [...challenges].sort((a, b) => {
+    const active = Number(Boolean(b.isActive)) - Number(Boolean(a.isActive));
+    if (active !== 0) return active;
+    return (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '');
+  });
+
+  let goalName = '';
+  let goalAmount: number | null = null;
+  for (const deal of ranked) {
+    const goal = storedSavingsGoal(deal);
+    if (!goalName && goal.name) goalName = goal.name;
+    if (goalAmount == null && goal.amount != null) goalAmount = goal.amount;
+    if (goalName && goalAmount != null) break;
+  }
+
+  const active = ranked.find((deal) => deal.isActive) ?? ranked[0];
+  const child =
+    kids.find((kid) => active && kid.id === active.childId) ??
+    kids.find((kid) => kid.name.trim()) ??
+    kids[0];
+
+  const weekLists = await Promise.all(
+    challenges.map(async (deal) => {
+      try {
+        return await listDealWeeks(deal.id);
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  let settledEarn = 0;
+  for (const weeks of weekLists) {
+    for (const week of weeks) {
+      if (week.status !== 'done' || week.choice !== 'earn') continue;
+      if (typeof week.settlementAmount === 'number' && Number.isFinite(week.settlementAmount)) {
+        settledEarn += week.settlementAmount;
+      }
+    }
+  }
+
+  const activeIndex = active ? challenges.findIndex((deal) => deal.id === active.id) : -1;
+  const activeWeeks = activeIndex >= 0 ? weekLists[activeIndex] : [];
+  const pinned = active?.weeklyUpload?.weekSunday?.slice(0, 10);
+  const pinnedDone = Boolean(
+    pinned &&
+      activeWeeks.some((week) => week.status === 'done' && week.sunday.slice(0, 10) === pinned)
+  );
+  const anyEarnSettled = weekLists.some((weeks) =>
+    weeks.some((week) => week.status === 'done' && week.choice === 'earn')
+  );
+  const pending =
+    active && !pinnedDone && (Boolean(pinned) || !anyEarnSettled) ? openWeekPocket(active) : 0;
+  const earns = child?.earnsBalance ?? 0;
+  let redeemedDeals = 0;
+  challenges.forEach((deal, index) => {
+    const doneWeeks = (weekLists[index] ?? []).filter((week) => week.status === 'done');
+    if (doneWeeks.length > 0) redeemedDeals += doneWeeks.length;
+    else if (isAccomplishedChallenge(deal)) redeemedDeals += 1;
+  });
+  const thisCloseAlreadyStored = Boolean(
+    active &&
+      ((pinned && pinnedDone) ||
+        (!pinned &&
+          activeWeeks.length === 0 &&
+          isAccomplishedChallenge(active)))
+  );
+
+  return {
+    childName: child?.name?.trim() ?? '',
+    goalName,
+    goalAmount,
+    savedTotal: roundMoney(Math.max(earns, roundMoney(settledEarn, 1)) + pending, 1),
+    weekHours: weekSavedHours(active?.weeklyUpload?.processedData),
+    redeemedDealNumber: thisCloseAlreadyStored ? Math.max(1, redeemedDeals) : redeemedDeals + 1,
+  };
+}
+
 function invalidateDashboardCache(parentId: string) {
   void import('@/utils/data-cache').then(({ dataCache, cacheKeys }) => {
     dataCache.invalidate(cacheKeys.dashboard(parentId));
@@ -93,12 +222,8 @@ export type DealSetupWrite = ParentChallengeSetupResult & {
 
 /**
  * Flip a scheduled deal on when its Sunday has arrived. Returns true if a doc changed.
- *
- * TODO(code-review): this is the only trigger. Saving a change only stores a
- * scheduled deal; the old deal stays active until the next getDashboardData
- * call on or after effectiveFrom. There is no Sunday job, so a family that
- * never opens the dashboard keeps the previous deal. Review whether the
- * handoff should stay on dashboard load.
+ * The Sunday job does this for every open wallet. Dashboard load still runs it
+ * so a family that subscribes later, or before that job is deployed, catches up.
  */
 export async function promoteScheduledDeal(parentId: string): Promise<boolean> {
   const all = await getUserChallenges(parentId);
@@ -112,6 +237,9 @@ export async function promoteScheduledDeal(parentId: string): Promise<boolean> {
   const active = all.find((c) => c.isActive && c.id !== next.id);
   if (active) {
     await updateChallenge(active.id, { isActive: false, status: 'replaced' });
+  }
+  for (const old of due.slice(1)) {
+    await updateChallenge(old.id, { isActive: false, status: 'replaced' });
   }
   await updateChallenge(next.id, { isActive: true, status: 'active' });
   invalidateDashboardCache(parentId);
@@ -223,84 +351,100 @@ export async function persistChildRedeemChoice(
   invalidateDashboardCache(parentId);
 }
 
-function sundayId(date: Date): string {
-  return formatIsoDate(date);
-}
-
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
 /** Parent approval adds the week remainder to cash or goal money and leaves the deal active. */
 export async function persistParentRedeemApproval(parentId: string): Promise<void> {
   const deal = await getActiveChallenge(parentId, false);
-  if (!deal?.startDate) return;
-  // TODO(bugbot): do not default missing pendingRedeemChoice to 'cash' — refuse until
-  // Firestore has 'earn' | 'cash' (child may still be writing choice after RTDB payout).
-  const choice = deal.pendingRedeemChoice === 'earn' ? 'earn' : 'cash';
+  if (!deal?.startDate) {
+    throw new Error('אין דיל פעיל לסגירה.');
+  }
+  const rawChoice = deal.pendingRedeemChoice;
+  const pinnedSundayEarly = deal.weeklyUpload?.weekSunday?.slice(0, 10);
+  if (rawChoice !== 'cash' && rawChoice !== 'earn') {
+    // A finished approval clears the choice. Retrying that same week must not pay again.
+    if (pinnedSundayEarly) {
+      const prior = await listDealWeeks(deal.id);
+      if (prior.some((week) => week.status === 'done' && week.sunday === pinnedSundayEarly)) {
+        await closePublishedRedeem(deal, pinnedSundayEarly);
+        return;
+      }
+    }
+    throw new Error('הבחירה של הילד עוד לא נשמרה.');
+  }
+  const choice = rawChoice;
+  if (!deal.childId) {
+    throw new Error('אין ילד לדיל הזה.');
+  }
   // An operator week names its Sunday. Those minutes stay on that Sunday.
   // Older uploads have no Sunday, so they keep the previous two-week loop.
   const pinnedSunday = deal.weeklyUpload?.weekSunday?.slice(0, 10);
-  const weeksToSettle = pinnedSunday
-    ? 1
-    : redeemSaturdaysSinceStart(new Date(deal.startDate)) >= 2
-      ? 2
-      : 1;
   const existing = await listDealWeeks(deal.id);
-  const done = new Set(existing.filter((w) => w.status === 'done').map((w) => w.sunday));
-  const hourly = deal.hourlyRate ?? 0;
-  const budget = deal.selectedBudget ?? 0;
-  const perDay = deal.weeklyUpload?.processedData?.minutesPerDay;
-  const explicitPocket = deal.weeklyUpload?.processedData?.pocketMoney;
-  const targetHours = deal.targetDailyHours ?? deal.dailyScreenTimeGoal ?? deal.baselineDailyHours ?? 0;
-  const measuredMinutes = deal.weeklyUpload?.processedData?.screenTimeMinutes ?? 0;
-  const measuredHours = roundMoney(measuredMinutes / 60, 1);
-  const dayNames = CHALLENGE_WEEK_DAYS;
-  const amount =
-    explicitPocket != null
-      ? explicitPocket
-      : perDay && dayNames.some((day) => typeof perDay[day] === 'number')
-        ? remainingAfterDayMinutes(budget, hourly, targetHours, dayNames.map((day) => perDay[day]))
-        : remainingOnCard(budget, measuredHours, hourly);
-  const start = new Date(deal.startDate);
-  let added = 0;
-  let settled = 0;
-  for (let i = 0; settled < weeksToSettle && i < 8; i += 1) {
-    const sunday = addDays(start, i * 7);
-    const id = sundayId(sunday);
-    if (sunday.getTime() > Date.now()) break;
-    if (pinnedSunday && id !== pinnedSunday) continue;
-    if (done.has(id)) continue;
+  const plan = planRedeemSettlement({
+    startDate: new Date(deal.startDate),
+    weekSunday: pinnedSunday,
+    budget: deal.selectedBudget ?? 0,
+    hourlyRate: deal.hourlyRate ?? 0,
+    targetHours: deal.targetDailyHours ?? deal.dailyScreenTimeGoal ?? deal.baselineDailyHours ?? 0,
+    minutesPerDay: deal.weeklyUpload?.processedData?.minutesPerDay,
+    screenTimeMinutes: deal.weeklyUpload?.processedData?.screenTimeMinutes,
+    pocketMoney: deal.weeklyUpload?.processedData?.pocketMoney,
+    doneSundays: existing.filter((w) => w.status === 'done').map((w) => w.sunday),
+    now: new Date(),
+  });
+  if (plan.sundays.length === 0) {
+    throw new Error('אין שבוע פתוח לסגירה.');
+  }
+  const redeemedAt = new Date().toISOString();
+  for (const id of plan.sundays) {
     await upsertDealWeek(deal.id, {
       id,
       dealId: deal.id,
       sunday: id,
       status: 'done',
       choice,
-      measuredHours,
-      settlementAmount: amount,
-      redeemedAt: new Date().toISOString(),
+      measuredHours: plan.measuredHours,
+      settlementAmount: plan.amount,
+      redeemedAt,
     });
-    added += amount;
-    settled += 1;
   }
-  // TODO(bugbot): settled === 0 still resolves as success — throw so redeem UI does not
-  // advance to deal-running when no week was settled / no balance update ran.
-  if (settled === 0) return;
+  const added = plan.added;
   const fresh = await getChallenge(deal.id, false);
   const childId = fresh?.childId || deal.childId;
-  if (!childId) return;
+  if (!childId) {
+    throw new Error('אין ילד לדיל הזה.');
+  }
   const { getChild } = await import('@/lib/api/children');
   const child = await getChild(childId, false);
   const cash = child?.cashBalance ?? 0;
   const earns = child?.earnsBalance ?? 0;
+  const balances = applyRedeemBalance(choice, cash, earns, added);
   await updateChild(
     childId,
-    choice === 'cash' ? { cashBalance: roundMoney(cash + added) } : { earnsBalance: roundMoney(earns + added) },
+    choice === 'cash' ? { cashBalance: balances.cashBalance } : { earnsBalance: balances.earnsBalance },
     parentId
   );
-  await updateChallenge(deal.id, { pendingRedeemChoice: undefined });
+  await closePublishedRedeem(fresh ?? deal, pinnedSunday);
   invalidateDashboardCache(parentId);
+}
+
+/** Ops publish leaves status pending. Parent settlement closes redeem. */
+async function closePublishedRedeem(
+  deal: { id: string; weeklyUpload?: FirestoreChallenge['weeklyUpload']; opsWeeks?: FirestoreChallenge['opsWeeks'] },
+  pinnedSunday?: string
+): Promise<void> {
+  const upload = deal.weeklyUpload;
+  const opsWeeks = { ...(deal.opsWeeks ?? {}) };
+  const pinnedWeek = pinnedSunday ? opsWeeks[pinnedSunday] : undefined;
+  const pinnedUpload = pinnedWeek?.weeklyUpload;
+  if (pinnedSunday && pinnedWeek && pinnedUpload) {
+    opsWeeks[pinnedSunday] = {
+      ...pinnedWeek,
+      weeklyUpload: { ...pinnedUpload, status: 'approved' },
+    };
+  }
+  const { deleteField } = await import('firebase/firestore');
+  await updateChallenge(deal.id, {
+    pendingRedeemChoice: deleteField() as unknown as undefined,
+    ...(upload ? { weeklyUpload: { ...upload, status: 'approved' } } : {}),
+    ...(Object.keys(opsWeeks).length > 0 ? { opsWeeks } : {}),
+  });
 }

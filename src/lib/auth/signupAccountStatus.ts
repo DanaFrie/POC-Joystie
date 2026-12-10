@@ -1,11 +1,7 @@
 import type { User } from 'firebase/auth';
 import { authEmailHasSignInMethods } from '@/lib/api/auth';
-import { getUser, getUserByEmail } from '@/lib/api/users';
-import { isUserOnboardingComplete } from '@/lib/auth/postLoginNavigation';
-import {
-  classifyUserOnboarding,
-  type UserOnboardingRouteKind,
-} from '@/lib/auth/userOnboardingStatus';
+import { fetchEmailTwinProfile, fetchSignupAccountStatus } from '@/lib/api/userAccess';
+import { getUser } from '@/lib/api/users';
 import type { FirestoreUser } from '@/types/firestore';
 import { getOAuthUserEmail } from '@/utils/auth-oauth';
 
@@ -16,12 +12,12 @@ export type SignupEmailAccountStatus = 'new' | 'incomplete' | 'complete' | 'lega
  * succeed after a real Joystie onboarding signup (terms / kids / finished).
  * OAuth on `/login` must not create or admit a new account.
  */
-export function hasJoystieSignupEvidence(
-  user: Pick<
-    FirestoreUser,
-    'termsAccepted' | 'onboarding' | 'kidsAges' | 'primaryChildId'
-  >
-): boolean {
+export function hasJoystieSignupEvidence(user: {
+  termsAccepted?: boolean;
+  onboarding?: boolean;
+  kidsAges?: FirestoreUser['kidsAges'];
+  primaryChildId?: string;
+}): boolean {
   if (user.termsAccepted === true) return true;
   if (user.onboarding === true) return true;
   if (Boolean(user.primaryChildId?.trim())) return true;
@@ -43,12 +39,8 @@ export async function isRegisteredJoystieAccount(
     const normalized = (email ?? '').trim().toLowerCase() || null;
     if (!normalized) return false;
 
-    const byEmail = await getUserByEmail(normalized);
-    if (
-      byEmail &&
-      byEmail.id !== uid &&
-      hasJoystieSignupEvidence(byEmail)
-    ) {
+    const byEmail = await fetchEmailTwinProfile();
+    if (byEmail.found && byEmail.id && byEmail.id !== uid && hasJoystieSignupEvidence(byEmail)) {
       return true;
     }
 
@@ -58,27 +50,19 @@ export async function isRegisteredJoystieAccount(
   }
 }
 
-function statusFromRouteKind(kind: UserOnboardingRouteKind): SignupEmailAccountStatus {
-  if (kind === 'complete') return 'complete';
-  if (kind === 'v02_legacy') return 'legacy';
-  if (kind === 'v03_resume') return 'incomplete';
-  return 'incomplete';
-}
-
 export async function resolveSignupEmailAccountStatus(
   email: string
 ): Promise<SignupEmailAccountStatus> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return 'new';
 
-  const profile = await getUserByEmail(normalized);
-  if (profile) {
-    if (isUserOnboardingComplete(profile)) return 'complete';
-    return statusFromRouteKind(classifyUserOnboarding(profile));
+  try {
+    const { status } = await fetchSignupAccountStatus(normalized);
+    return status;
+  } catch {
+    const exists = await authEmailHasSignInMethods(normalized);
+    return exists ? 'incomplete' : 'new';
   }
-
-  const exists = await authEmailHasSignInMethods(normalized);
-  return exists ? 'incomplete' : 'new';
 }
 
 export function getOAuthAccountEmail(user: Pick<User, 'email' | 'providerData'>): string {

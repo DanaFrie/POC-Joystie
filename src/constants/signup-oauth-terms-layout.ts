@@ -9,7 +9,7 @@ export const SIGNUP_OAUTH_TERMS_SECTION_GAP_PX = 30;
 export const SIGNUP_OAUTH_TERMS_COPY_GAP_PX = 15;
 export const SIGNUP_OAUTH_TERMS_TOGGLE_W_PX = 327;
 /** Reserve lower safe/home-indicator band — no decorative bar */
-export const SIGNUP_OAUTH_TERMS_HOME_INDICATOR_H_PX = 32;
+export const SIGNUP_OAUTH_TERMS_HOME_INDICATOR_H_PX = 20;
 
 export const SIGNUP_OAUTH_TERMS_TOGGLE_LEFT_PX =
   (V03_SCREEN_WIDTH - SIGNUP_OAUTH_TERMS_TOGGLE_W_PX) / 2;

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -36,8 +37,9 @@ import {
   CHILD_DEAL_REDEEM_SCREEN_HOURS_ZERO,
   CHILD_DEAL_REDEEM_STEPS,
 } from '@/constants/child-deal-redeem';
+import { CHILD_ONBOARDING_ASSETS } from '@/constants/child-onboarding-assets';
 import { DEAL_REDEEM_ASSETS } from '@/constants/deal-redeem';
-import { formatGoalAmount } from '@/lib/challenge/v03ChallengeFirestore';
+import { formatGoalAmount, hebrewDealOrdinal } from '@/lib/challenge/v03ChallengeFirestore';
 import {
   FUNNEL_CTA_HEIGHT_PX,
   V03_CTA_LABEL_CLASS,
@@ -142,7 +144,7 @@ function CtaBar({ children }: { children: ReactNode }) {
 /**
  * Route: `/child/deal-redeem` — Figma 15282:76707 → 15282:76725.
  * Child joins the snake room of the signed-in parent.
- * Savings path skips ריבית (76721→76725). Goal slot shows בחירת מטרה.
+ * Savings path skips ריבית (76721→76725). Goal slot shows the stored goal when one exists.
  */
 export function ChildDealRedeemFunnel({
   startAtGame = false,
@@ -150,11 +152,15 @@ export function ChildDealRedeemFunnel({
   skipGame = false,
   onPayoutChoice,
   parentId = null,
+  preview = false,
   zeroSavings = false,
   sameAccountChild = false,
   childName = '',
   savingsGoal = '',
   savingsGoalAmount = null,
+  savedTotal,
+  redeemedDealNumber = 1,
+  weekHours = null,
 }: {
   startAtGame?: boolean;
   /** Preview close: open on the snake invite. */
@@ -164,6 +170,8 @@ export function ChildDealRedeemFunnel({
   onPayoutChoice?: (choice: 'cash' | 'save') => void | Promise<void>;
   /** Parent uid from the child dashboard token. */
   parentId?: string | null;
+  /** Admin review. No Firestore choice and no game-room writes. */
+  preview?: boolean;
   /** Zero-ILS jar and final. Also on when the page URL has `zero=1`. */
   zeroSavings?: boolean;
   /** Admin review: the same account sits in the child seat of the parent's snake room. */
@@ -173,11 +181,22 @@ export function ChildDealRedeemFunnel({
   /** First goal saved in /ops, and its evaluated cost. */
   savingsGoal?: string;
   savingsGoalAmount?: number | null;
+  /**
+   * Aggregated goal savings. `null` while the page is still loading.
+   * Omitted: the demo amount.
+   */
+  savedTotal?: number | null;
+  /** Which close this is: 1 = ראשון, 2 = שני, and so on. */
+  redeemedDealNumber?: number;
+  /** Screen hours ops entered for this week. Preview ignores this and uses the mock. */
+  weekHours?: number | null;
 }) {
   const CHILD = childName.trim() || 'הילד';
+  const dealOrdinal = hebrewDealOrdinal(redeemedDealNumber, true);
+  const nextDealOrdinal = hebrewDealOrdinal(redeemedDealNumber + 1, true);
   const storedGoal = savingsGoal.trim();
   const goalName = storedGoal || CHILD_DEAL_REDEEM_GOAL_LABEL;
-  const goalOf = storedGoal && savingsGoalAmount != null ? savingsGoalAmount : 200;
+  const goalOf = typeof savingsGoalAmount === 'number' ? savingsGoalAmount : null;
   const [step, setStep] = useState(startAtGame ? 4 : startAtInvite ? 2 : 0);
   const childArmed = useRef(false);
   const skipStepPersist = useRef(true);
@@ -188,13 +207,44 @@ export function ChildDealRedeemFunnel({
   const [jarPhase, setJarPhase] = useState(0);
   const [jarCardsIn, setJarCardsIn] = useState(false);
   const [payoutChoice, setPayoutChoice] = useState<'save' | 'cash' | null>(null);
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [payoutError, setPayoutError] = useState<string | null>(null);
   const [invitePhase, setInvitePhase] = useState<'enter' | 'exit'>('enter');
   /** Zero jar only when the admin preview page passes it. */
   const [isZeroSavings, setIsZeroSavings] = useState(zeroSavings);
+  /** Positive final fades the bucket still in when the clip ends. */
+  const [finalHero, setFinalHero] = useState<'video' | 'still'>('video');
+  const finalVideoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     setIsZeroSavings(zeroSavings);
   }, [zeroSavings]);
+
+  useLayoutEffect(() => {
+    if (step !== FINAL_STEP) return;
+    const video = finalVideoRef.current;
+    if (prefersReducedMotion() || !video) {
+      setFinalHero('still');
+      return;
+    }
+    setFinalHero('video');
+    try {
+      video.currentTime = 0;
+    } catch {
+      /* metadata not ready yet — play() starts at 0 */
+    }
+    const showStill = () => setFinalHero('still');
+    const onEnded = () => {
+      if (!isZeroSavings) showStill();
+    };
+    video.addEventListener('ended', onEnded);
+    video.addEventListener('error', showStill);
+    void video.play().catch(showStill);
+    return () => {
+      video.removeEventListener('ended', onEnded);
+      video.removeEventListener('error', showStill);
+    };
+  }, [step, isZeroSavings]);
 
   const go = (
     n: number,
@@ -247,7 +297,7 @@ export function ChildDealRedeemFunnel({
   };
 
   useEffect(() => {
-    if (startAtGame || startAtInvite) return;
+    if (startAtGame || startAtInvite || sameAccountChild || preview) return;
     try {
       const raw = sessionStorage.getItem(CHILD_STEP_KEY);
       if (!raw) return;
@@ -260,10 +310,10 @@ export function ChildDealRedeemFunnel({
     } catch {
       /* ignore a broken snapshot */
     }
-  }, [startAtGame, startAtInvite]);
+  }, [startAtGame, startAtInvite, sameAccountChild, preview]);
 
   useEffect(() => {
-    if (startAtInvite || skipStepPersist.current) {
+    if (startAtInvite || sameAccountChild || preview || skipStepPersist.current) {
       skipStepPersist.current = false;
       return;
     }
@@ -272,7 +322,7 @@ export function ChildDealRedeemFunnel({
     } catch {
       /* private mode */
     }
-  }, [step, startAtInvite]);
+  }, [step, startAtInvite, sameAccountChild, preview]);
 
   useEffect(() => {
     if (exitStep === null) return undefined;
@@ -284,18 +334,19 @@ export function ChildDealRedeemFunnel({
   const motionClass = 'm-screen-enter';
   const exitMotionClass = 'm-screen-exit';
 
+  const roomId = preview ? null : parentId;
   const snake = useRedeemSnakeSession(
     'child',
     step === 3 || step === 4,
-    parentId,
+    roomId,
     sameAccountChild
   );
 
   useEffect(() => {
-    if (!parentId || snake.room?.childArrived) return undefined;
+    if (!roomId || snake.room?.childArrived) return undefined;
     let cancelled = false;
     const announce = () => {
-      void markChildArrived(parentId, { allowSameAccount: sameAccountChild }).catch(() => {
+      void markChildArrived(roomId, { allowSameAccount: sameAccountChild }).catch(() => {
         if (cancelled) return;
       });
     };
@@ -305,12 +356,12 @@ export function ChildDealRedeemFunnel({
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [parentId, sameAccountChild, snake.room?.childArrived]);
+  }, [roomId, sameAccountChild, snake.room?.childArrived]);
 
   useEffect(() => {
-    if (!parentId || jarPhase < 2) return;
-    void markChildJarSeen(parentId).catch(() => {});
-  }, [parentId, jarPhase]);
+    if (!roomId || jarPhase < 2) return;
+    void markChildJarSeen(roomId).catch(() => {});
+  }, [roomId, jarPhase]);
   const liveMatch = snake.room?.match ?? null;
   const liveTurn = liveMatch?.turn ?? 'child';
   const countingDown = snake.room?.status === 'countdown';
@@ -377,6 +428,13 @@ export function ChildDealRedeemFunnel({
   }, [step]);
 
   const amountLabel = isZeroSavings ? '0' : formatNumber(CHILD_DEAL_REDEEM_AMOUNT, 1);
+  const ringAmountLabel = isZeroSavings
+    ? '0'
+    : typeof savedTotal === 'number'
+      ? formatNumber(savedTotal, 1)
+      : savedTotal === null
+        ? ''
+        : amountLabel;
   const screenHours = isZeroSavings
     ? CHILD_DEAL_REDEEM_SCREEN_HOURS_ZERO
     : CHILD_DEAL_REDEEM_SCREEN_HOURS;
@@ -389,23 +447,36 @@ export function ChildDealRedeemFunnel({
     if (jarPhase !== 1) return;
     setJarPhase(2);
   };
-  const publishPayout = (choice: 'cash' | 'save') => {
-    // TODO(bugbot): RTDB payout is written before Firestore pendingRedeemChoice — parent can
-    // settle savings as cash if approval runs before onPayoutChoice finishes. Prefer Firestore first.
-    void Promise.resolve(parentId ? markChildPayout(parentId, choice) : undefined)
-      .catch(() => {})
-      .then(() => onPayoutChoice?.(choice));
+  const publishPayout = async (choice: 'cash' | 'save'): Promise<boolean> => {
+    if (payoutBusy) return false;
+    setPayoutError(null);
+    setPayoutBusy(true);
+    try {
+      if (preview) return true;
+      if (onPayoutChoice) await onPayoutChoice(choice);
+      if (roomId) await markChildPayout(roomId, choice);
+      return true;
+    } catch {
+      setPayoutError('לא הצלחנו לשמור את הבחירה. נסו שוב.');
+      return false;
+    } finally {
+      setPayoutBusy(false);
+    }
   };
 
   const continueAfterJar = () => {
-    if (parentId && isZeroSavings) {
-      void markChildPayout(parentId, 'save').catch(() => {});
-    }
-    if (isZeroSavings && FINAL_STEP >= 0) {
-      go(FINAL_STEP, 'enter');
+    if (!isZeroSavings) {
+      next();
       return;
     }
-    next();
+    void publishPayout('save').then((ok) => {
+      if (!ok) return;
+      if (FINAL_STEP >= 0) {
+        go(FINAL_STEP, 'enter');
+        return;
+      }
+      next();
+    });
   };
 
   const leaveInvite = (to: number, kind: 'enter' | 'back') => {
@@ -433,15 +504,15 @@ export function ChildDealRedeemFunnel({
               draggable={false}
             />
             <BackChevron onClick={reset} />
-            <div className="relative z-[1] mx-auto mt-[clamp(40px,8dvh,91px)] flex w-v03-content shrink-0 flex-col items-center">
+            <div className="relative z-[1] mx-auto mt-[clamp(36px,6dvh,64px)] flex w-v03-content shrink-0 flex-col items-center">
               <h1 className="w-full text-center font-rubik text-[clamp(32px,5.5dvh,40px)] font-bold leading-[1.1] tracking-[-1.2px] text-white">
-                סוגרים דיל ראשון!
+                {`סוגרים דיל ${hebrewDealOrdinal(redeemedDealNumber)}!`}
               </h1>
             </div>
-            <div className="relative z-[1] mx-auto flex min-h-0 w-[min(311px,100%)] flex-1 flex-col items-center justify-center gap-[clamp(2px,0.6dvh,4px)] px-v03-gutter py-[clamp(4px,1dvh,8px)]">
+            <div className="relative z-[1] mx-auto flex min-h-0 w-[min(311px,100%)] flex-1 flex-col items-center px-v03-gutter pb-[clamp(4px,1dvh,8px)] pt-[clamp(12px,2.2dvh,22px)]">
               {ROADMAP.map((item, i) => (
-                <div key={item.title} className="flex w-full flex-col items-center">
-                  <div className="flex h-[clamp(72px,12dvh,94px)] w-full flex-col items-center justify-center rounded-[30px] bg-white/10">
+                <div key={item.title} className="flex w-full shrink-0 flex-col items-center">
+                  <div className="flex h-[clamp(72px,11dvh,94px)] w-full flex-col items-center justify-center rounded-[30px] bg-white/10">
                     <div className="flex w-full flex-col items-center justify-center gap-1.5">
                       <StageBadge>{item.badge}</StageBadge>
                       <p className="w-full text-center font-rubik text-[clamp(18px,3.2dvh,24px)] font-bold leading-[1.1] tracking-[-0.72px] text-white">
@@ -456,7 +527,7 @@ export function ChildDealRedeemFunnel({
                       alt=""
                       width={26}
                       height={58}
-                      className="h-[clamp(28px,6dvh,58px)] w-[clamp(14px,3dvh,26px)] shrink-0"
+                      className="h-[clamp(18px,3.2dvh,36px)] w-auto shrink-0"
                       draggable={false}
                     />
                   ) : null}
@@ -626,6 +697,14 @@ export function ChildDealRedeemFunnel({
         {/* 3 — Waiting */}
         {s === 3 && (
           <div className="deal-setup-loading-enter relative h-full min-h-0 flex-1">
+            {preview ? (
+              <button
+                type="button"
+                className="absolute inset-0 z-[11]"
+                aria-label="המשך"
+                onClick={() => go(4, 'enter')}
+              />
+            ) : null}
             <FunnelRouteLoading
               headline={snake.error ?? `מחכים ש${CHILD_DEAL_REDEEM_PARENT_LABEL} יאשר שהוא מוכן`}
               surface="dark"
@@ -656,6 +735,15 @@ export function ChildDealRedeemFunnel({
                 </p>
               </div>
               <SnakeGameDPad dimmed={controlTurn !== 'child'} onDir={snake.sendDir} />
+              {preview ? (
+                <button
+                  type="button"
+                  className="font-simpler text-[16px] text-white/80"
+                  onClick={() => go(5, 'enter')}
+                >
+                  המשך
+                </button>
+              ) : null}
             </div>
             {countingDown && snake.room?.countdownAt ? (
               <BallGameCountdownOverlay countdownAt={snake.room.countdownAt} blur />
@@ -968,7 +1056,7 @@ export function ChildDealRedeemFunnel({
                         <>
                           {`כל הכבוד ${CHILD}!`}
                           <br />
-                          {`חסכת ${CHILD_DEAL_REDEEM_SAVED_HOURS} שעות במסך השבוע. זה מדהים!`}
+                          {`חסכת ${preview || weekHours == null ? CHILD_DEAL_REDEEM_SAVED_HOURS : formatNumber(weekHours, 1)} שעות במסך השבוע. זה מדהים!`}
                         </>
                       )}
                     </p>
@@ -999,14 +1087,17 @@ export function ChildDealRedeemFunnel({
             </div>
 
             <CtaBar>
+              {payoutError && isZeroSavings ? (
+                <p className="w-v03-content text-center font-simpler text-sm text-red-300">{payoutError}</p>
+              ) : null}
               <button
                 type="button"
                 className={`${CTA_WHITE} w-v03-content max-w-none ${
                   jarReady ? 'm-cta-in' : 'pointer-events-none opacity-0'
-                }`}
+                } disabled:opacity-50`}
                 style={{ minHeight: FUNNEL_CTA_HEIGHT_PX }}
                 onClick={continueAfterJar}
-                disabled={!jarReady}
+                disabled={!jarReady || payoutBusy}
                 aria-hidden={!jarReady}
               >
                 המשך
@@ -1112,11 +1203,14 @@ export function ChildDealRedeemFunnel({
             </div>
 
             <CtaBar>
+              {payoutError ? (
+                <p className="w-v03-content text-center font-simpler text-sm text-red-300">{payoutError}</p>
+              ) : null}
               <button
                 type="button"
-                disabled={!payoutChoice}
+                disabled={!payoutChoice || payoutBusy}
                 className={`${
-                  !payoutChoice
+                  !payoutChoice || payoutBusy
                     ? CTA_DISABLED
                     : payoutChoice === 'save'
                       ? CTA_MINT
@@ -1124,10 +1218,12 @@ export function ChildDealRedeemFunnel({
                 } w-v03-content max-w-none`}
                 style={{ minHeight: FUNNEL_CTA_HEIGHT_PX }}
                 onClick={() => {
-                  if (!payoutChoice) return;
+                  if (!payoutChoice || payoutBusy) return;
+                  setPayoutError(null);
                   if (payoutChoice === 'cash') {
-                    publishPayout('cash');
-                    go(10, 'enter');
+                    void publishPayout('cash').then((ok) => {
+                      if (ok) go(10, 'enter');
+                    });
                     return;
                   }
                   go(11, 'enter');
@@ -1142,6 +1238,14 @@ export function ChildDealRedeemFunnel({
         {/* 10 — Cash payout waiting */}
         {s === 10 && (
           <div className="deal-setup-loading-enter relative h-full min-h-0 flex-1">
+            {preview ? (
+              <button
+                type="button"
+                className="absolute inset-0 z-[11]"
+                aria-label="המשך"
+                onClick={() => go(FINAL_STEP, 'dissolve')}
+              />
+            ) : null}
             <FunnelRouteLoading
               headline={`מחכים ש${CHILD_DEAL_REDEEM_PARENT_LABEL} יאשר תשלום במזומן`}
               surface="dark"
@@ -1158,7 +1262,7 @@ export function ChildDealRedeemFunnel({
             <SoftGlow />
             <BackChevron
               onClick={() => {
-                if (parentId) void clearChildPayout(parentId).catch(() => {});
+                if (roomId) void clearChildPayout(roomId).catch(() => {});
                 go(9, 'back');
               }}
             />
@@ -1182,7 +1286,7 @@ export function ChildDealRedeemFunnel({
               </div>
 
               <div className="mt-3 flex w-full shrink-0 items-center justify-center gap-5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={DEAL_REDEEM_ASSETS.edit}
@@ -1226,11 +1330,13 @@ export function ChildDealRedeemFunnel({
                     <div className="redeem-savings-amount-enter flex flex-col items-center text-center">
                       <p className="whitespace-nowrap font-rubik font-extrabold leading-[1.1] text-white">
                         <span className="text-[clamp(16px,2.8dvh,21px)] font-normal tracking-[-0.62px]">₪</span>
-                        <span className="text-[clamp(28px,5.5dvh,42px)] tracking-[-0.85px]">{amountLabel}</span>
+                        <span className="text-[clamp(28px,5.5dvh,42px)] tracking-[-0.85px]">{ringAmountLabel}</span>
                       </p>
-                      <p className="whitespace-nowrap font-rubik text-[clamp(13px,2.2dvh,17px)] font-normal leading-[1.2] tracking-[-0.34px] text-[#97ABB1]">
-                        {`מתוך ₪${formatGoalAmount(goalOf)}`}
-                      </p>
+                      {goalOf != null ? (
+                        <p className="whitespace-nowrap font-rubik text-[clamp(13px,2.2dvh,17px)] font-normal leading-[1.2] tracking-[-0.34px] text-[#97ABB1]">
+                          {`מתוך ₪${formatGoalAmount(goalOf)}`}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -1238,13 +1344,19 @@ export function ChildDealRedeemFunnel({
             </div>
 
             <CtaBar>
+              {payoutError ? (
+                <p className="w-v03-content text-center font-simpler text-sm text-red-300">{payoutError}</p>
+              ) : null}
               <button
                 type="button"
-                className={`${CTA_WHITE} w-v03-content max-w-none`}
+                disabled={payoutBusy}
+                className={`${CTA_WHITE} w-v03-content max-w-none disabled:opacity-50`}
                 style={{ minHeight: FUNNEL_CTA_HEIGHT_PX }}
                 onClick={() => {
-                  publishPayout('save');
-                  go(FINAL_STEP, 'enter');
+                  if (payoutBusy) return;
+                  void publishPayout('save').then((ok) => {
+                    if (ok) go(FINAL_STEP, 'enter');
+                  });
                 }}
               >
                 המשך
@@ -1266,7 +1378,7 @@ export function ChildDealRedeemFunnel({
               }}
               aria-hidden
             />
-            <div className="relative z-[1] mx-auto flex min-h-0 w-full max-w-[327px] flex-1 flex-col items-center px-v03-gutter pt-[clamp(48px,9dvh,77px)]">
+            <div className="relative z-[1] mx-auto flex min-h-0 w-full flex-1 flex-col items-center px-v03-gutter pt-[clamp(48px,9dvh,77px)]">
               <div className="flex w-full shrink-0 flex-col items-center gap-6">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -1284,25 +1396,42 @@ export function ChildDealRedeemFunnel({
                     מוכן לעוד דיל?
                   </h1>
                   <p className="w-full font-rubik text-[clamp(18px,3dvh,24px)] font-normal leading-[1.2] tracking-[-0.72px] text-[#ABBEC3]">
-                    {`סגרנו את הדיל הראשון, עכשיו נחכה ש${CHILD_DEAL_REDEEM_PARENT_LABEL} יפתח את הדיל השני`}
+                    {isZeroSavings
+                      ? `סגרנו את הדיל ${dealOrdinal}, עכשיו נחכה ש${CHILD_DEAL_REDEEM_PARENT_LABEL} יפתח את הדיל ${nextDealOrdinal}`
+                      : `סגרנו את הדיל ${dealOrdinal} בהצלחה! ניפגש בוואטסאפ :)`}
                   </p>
                 </div>
               </div>
 
               <div className="relative mt-[clamp(12px,3dvh,28px)] flex min-h-0 w-full flex-1 items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    isZeroSavings
-                      ? CHILD_DEAL_REDEEM_ASSETS.doriFinalZero
-                      : CHILD_DEAL_REDEEM_ASSETS.doriFinalPositive
-                  }
-                  alt=""
-                  width={324}
-                  height={324}
-                  className="h-[clamp(200px,42dvh,324px)] w-[clamp(200px,42dvh,324px)] max-w-none object-contain"
-                  draggable={false}
-                />
+                <div className="relative h-[clamp(200px,42dvh,324px)] w-[clamp(200px,42dvh,324px)]">
+                  <video
+                    ref={finalVideoRef}
+                    src={CHILD_ONBOARDING_ASSETS.doriPhone}
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-hidden
+                    className="redeem-final-hero absolute inset-0 h-full w-full object-contain"
+                    style={{ opacity: finalHero === 'video' ? 1 : 0 }}
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={
+                      isZeroSavings
+                        ? CHILD_DEAL_REDEEM_ASSETS.doriFinalZero
+                        : CHILD_DEAL_REDEEM_ASSETS.doriFinalPositive
+                    }
+                    alt=""
+                    width={324}
+                    height={324}
+                    draggable={false}
+                    className={`redeem-final-hero absolute inset-0 h-full w-full object-contain${
+                      isZeroSavings ? '' : ' redeem-final-still'
+                    }`}
+                    style={{ opacity: finalHero === 'still' ? 1 : 0 }}
+                  />
+                </div>
               </div>
             </div>
 
@@ -1322,7 +1451,7 @@ export function ChildDealRedeemFunnel({
   );
 
   return (
-    <FunnelStepRoot fitViewport className="h-full bg-[#05161A]" aria-label="סגירת דיל - ילד">
+    <FunnelStepRoot fillViewport className="h-full bg-[#05161A]" aria-label="סגירת דיל - ילד">
       <div
         className="child-deal-redeem relative flex h-full min-h-0 w-full flex-col bg-[#05161A] text-white"
         dir="rtl"

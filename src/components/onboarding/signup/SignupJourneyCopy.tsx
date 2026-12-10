@@ -24,7 +24,6 @@ export function SignupJourneyCopy({
 }: SignupJourneyCopyProps) {
   const titleSizePx = Math.round(40 * compactScale);
   const subtitleSizePx = Math.round(20 * compactScale);
-  const eyebrowSizePx = Math.round(18 * compactScale);
   const frameRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
 
@@ -67,7 +66,7 @@ export function SignupJourneyCopy({
                 <p
                   className="font-simpler font-normal text-v03-green-200"
                   style={{
-                    fontSize: eyebrowSizePx,
+                    fontSize: 'clamp(13px, 2.3dvh, 18px)',
                     lineHeight: `${Math.round(30 * compactScale)}px`,
                     letterSpacing: `${(3.78 * compactScale).toFixed(2)}px`,
                   }}

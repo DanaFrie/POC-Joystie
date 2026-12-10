@@ -1,6 +1,6 @@
 import { decodeParentToken, isDraftChildId } from '@/utils/url-encoding';
 import { getChild, getChildrenByParent } from '@/lib/api/children';
-import { getUser } from '@/lib/api/users';
+import { fetchChildLinkParent } from '@/lib/api/userAccess';
 import { createContextLogger } from '@/utils/logger';
 
 const logger = createContextLogger('ChildDashboardToken');
@@ -42,20 +42,15 @@ export async function validateChildDashboardToken(
   const tokenChildId = isDraftChildId(childId) ? null : childId?.trim() || null;
 
   try {
-    const [parent, tokenChild] = await Promise.all([
-      getUser(parentId, true),
-      tokenChildId ? getChild(tokenChildId, true) : Promise.resolve(null),
-    ]);
-    if (!parent) {
-      return { isValid: false, error: 'לא נמצא חשבון הורה לקישור זה.' };
-    }
+    const parent = await fetchChildLinkParent(token.trim());
+    const tokenChild = tokenChildId ? await getChild(tokenChildId, true) : null;
 
     const challengeEnabled =
-      Boolean(parent.challengeUnlocked) ||
-      parent.subscription?.status === 'trialing' ||
-      parent.subscription?.status === 'active' ||
-      parent.subscription?.status === 'past_due' ||
-      parent.subscription?.status === 'promoted';
+      parent.challengeUnlocked ||
+      parent.subscriptionStatus === 'trialing' ||
+      parent.subscriptionStatus === 'active' ||
+      parent.subscriptionStatus === 'past_due' ||
+      parent.subscriptionStatus === 'promoted';
 
     // Prefer real Firestore child — ignore onboarding draft-* ids in old tokens.
     let resolvedChildId: string | null = null;
@@ -115,6 +110,10 @@ export async function validateChildDashboardToken(
     };
   } catch (error) {
     logger.error('validateChildDashboardToken failed:', error);
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('קישור') || message.includes('הורה')) {
+      return { isValid: false, error: message };
+    }
     return { isValid: false, error: 'שגיאה באימות הקישור. נסו שוב.' };
   }
 }

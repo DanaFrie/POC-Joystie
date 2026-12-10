@@ -9,7 +9,6 @@ const FILE =
 export const CHILD_DASHBOARD_FIGMA = `${FILE}?node-id=14396-20486&m=dev` as const;
 
 export const CHILD_DASHBOARD_ASSETS = {
-  companion: '/dashboard/dori/pocket-phone.webp',
   greetingDori: '/dashboard/dori/coins.webp',
   greetingDoriNotebook: '/dashboard/dori/notebook-close.webp',
   savingsCardBg: '/onboarding/landing/kingdom.webp',
@@ -17,7 +16,6 @@ export const CHILD_DASHBOARD_ASSETS = {
   conversionCoins: '/dashboard/icons/conversion-coins.svg',
   conversionChevron: '/dashboard/icons/conversion-chevron.svg',
   conversionClock: '/dashboard/icons/conversion-clock.svg',
-  conversionFlame: '/dashboard/icons/conversion-flame.svg',
   timeCircle: '/dashboard/icons/time-circle.svg',
   currentDayDot: '/dashboard/icons/current-day.svg',
   quickHome: '/dashboard/quick-actions/home.svg',
@@ -28,11 +26,4 @@ export const CHILD_DASHBOARD_LAYOUT = {
   contentGap: 45,
   contentTop: 92,
   frame2Gap: 28,
-  companion: {
-    width: 151.608,
-    height: 151.608,
-    top: 246,
-    right: 251,
-    rotateDeg: -9.14,
-  },
 } as const;

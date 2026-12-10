@@ -4,9 +4,13 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChildDealRedeemFunnel } from '@/components/deals/ChildDealRedeemFunnel';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
-import { persistChildRedeemChoice, storedSavingsGoal } from '@/lib/challenge/v03ChallengeFirestore';
-import { getChildrenByParent } from '@/lib/api/children';
-import { getActiveChallenge } from '@/lib/api/challenges';
+import { loadChildRedeemSavings, persistChildRedeemChoice } from '@/lib/challenge/v03ChallengeFirestore';
+import {
+  CHILD_DEAL_REDEEM_AMOUNT,
+  CHILD_DEAL_REDEEM_CHILD_NAME,
+  REDEEM_PREVIEW_GOAL_AMOUNT,
+  REDEEM_PREVIEW_GOAL_NAME,
+} from '@/constants/child-deal-redeem';
 import { ensureAdminPreview, normalizeAdminPreviewPath } from '@/lib/auth/adminPreview';
 import { clearStalePreviewState } from '@/lib/onboarding/finishParentOnboarding';
 import { validateChildDashboardToken } from '@/lib/auth/childDashboardToken';
@@ -27,6 +31,9 @@ function ChildDealRedeemPageContent() {
   const [childName, setChildName] = useState('');
   const [savingsGoal, setSavingsGoal] = useState('');
   const [savingsGoalAmount, setSavingsGoalAmount] = useState<number | null>(null);
+  const [savedTotal, setSavedTotal] = useState<number | null>(null);
+  const [redeemedDealNumber, setRedeemedDealNumber] = useState(1);
+  const [weekHours, setWeekHours] = useState<number | null>(null);
 
   useEffect(() => {
     if (!preview) clearStalePreviewState();
@@ -44,7 +51,11 @@ function ChildDealRedeemPageContent() {
         const uid = await getCurrentUserId();
         if (cancelled || !uid) return;
         setPreviewUnlocked(true);
-        setParentId(uid);
+        setChildName(CHILD_DEAL_REDEEM_CHILD_NAME);
+        setSavingsGoal(REDEEM_PREVIEW_GOAL_NAME);
+        setSavingsGoalAmount(REDEEM_PREVIEW_GOAL_AMOUNT);
+        setSavedTotal(zero ? 0 : CHILD_DEAL_REDEEM_AMOUNT);
+        setRedeemedDealNumber(1);
         return;
       }
       setPreviewUnlocked(false);
@@ -76,43 +87,43 @@ function ChildDealRedeemPageContent() {
   }, [preview, router, searchParams, token, zero]);
 
   useEffect(() => {
-    if (!parentId) return;
+    if (!parentId || preview) return;
     let cancelled = false;
-    void getChildrenByParent(parentId)
-      .then((kids) => {
+    void loadChildRedeemSavings(parentId)
+      .then((savings) => {
         if (cancelled) return;
-        setChildName(kids.find((kid) => kid.name.trim())?.name.trim() ?? '');
-      })
-      .catch(() => {});
-    void getActiveChallenge(parentId, false)
-      .then((challenge) => {
-        if (cancelled) return;
-        const goal = storedSavingsGoal(challenge);
-        setSavingsGoal(goal.name);
-        setSavingsGoalAmount(goal.amount);
+        setChildName(savings.childName);
+        setSavingsGoal(savings.goalName);
+        setSavingsGoalAmount(savings.goalAmount);
+        setSavedTotal(savings.savedTotal);
+        setRedeemedDealNumber(savings.redeemedDealNumber);
+        setWeekHours(savings.weekHours);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [parentId]);
+  }, [parentId, preview]);
 
-  if (!parentId) {
+  if (!parentId && !previewUnlocked) {
     return <FunnelRouteLoading headline="מתחברים" surface="dark" cover="funnel" />;
   }
 
   return (
     <ChildDealRedeemFunnel
-      parentId={parentId}
+      parentId={previewUnlocked ? null : parentId}
+      preview={previewUnlocked}
       childName={childName}
       savingsGoal={savingsGoal}
       savingsGoalAmount={savingsGoalAmount}
+      savedTotal={savedTotal}
+      redeemedDealNumber={redeemedDealNumber}
+      weekHours={weekHours}
       zeroSavings={previewUnlocked && zero}
-      sameAccountChild={previewUnlocked}
-      startAtInvite={previewUnlocked}
+      sameAccountChild={false}
       skipGame={previewUnlocked && skipGame}
       onPayoutChoice={
-        previewUnlocked
+        previewUnlocked || !parentId
           ? undefined
           : async (choice) => {
               await persistChildRedeemChoice(parentId, choice === 'cash' ? 'cash' : 'earn');

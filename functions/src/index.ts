@@ -3,6 +3,7 @@ import { defineSecret } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
 import { authOnUserCreated } from './auth/onUserCreate';
 import { checkAuthEmailExists } from './auth/checkEmailExists';
+import { childLinkParent, emailTwinProfile, signupAccountStatus } from './auth/userAccess';
 import {
   recordBondingInvite,
   markBondingWhatsAppShared,
@@ -44,6 +45,7 @@ import {
   requestDevicePairingEmail,
 } from './deviceUsage/pairing';
 import { ingestDeviceUsage } from './deviceUsage/ingest';
+import { scheduledDealTerms } from './deals/promoteScheduledDeals';
 import {
   onEnglishWaitlistCreated,
   onUserLifecycleMail,
@@ -60,6 +62,9 @@ if (!admin.apps.length) {
 export {
   authOnUserCreated,
   checkAuthEmailExists,
+  signupAccountStatus,
+  emailTwinProfile,
+  childLinkParent,
   recordBondingInvite,
   markBondingWhatsAppShared,
   markBondingChildLinkOpened,
@@ -94,6 +99,7 @@ export {
   onUserLifecycleMail,
   onEnglishWaitlistCreated,
   scheduledLifecycleMails,
+  scheduledDealTerms,
 };
 
 // Define secret for Cloud Run service URL

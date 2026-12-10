@@ -16,11 +16,6 @@ export const DEAL_REDEEM_ASSETS = {
   celebrateCheck: '/deals/check.svg',
 } as const;
 
-/** Weekly amount on the savings reveal (Figma 15282:76694). The goal cost comes from /ops. */
-export const DEAL_REDEEM_SAVED_LABEL = '39.2';
-/** Screen-time win copy (Figma 15282:76696). */
-export const DEAL_REDEEM_HOURS_SAVED = '7.2';
-
 /**
  * Parent closing-deal sequence.
  * After savings (76694): cash confirm → glow → hours → running deal.

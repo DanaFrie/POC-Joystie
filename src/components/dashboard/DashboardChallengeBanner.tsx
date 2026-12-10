@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   PARENT_DASHBOARD_ASSETS,
   PARENT_DASHBOARD_COLORS,
 } from '@/constants/parent-dashboard-layout';
 import { formatCountdown } from '@/components/dashboard/DashboardScreenTimeRing';
-import { DashboardConversionBar } from '@/components/dashboard/DashboardChildSections';
-import { formatNumber } from '@/utils/formatting';
 
 type DashboardChallengeBannerProps = {
   childName: string;
   reductionPercent?: number | null;
   headline?: string;
+  /** Replaces the reduction chip. Freemium uses "מוכנים להתחיל?". */
+  chip?: string;
   onClick?: () => void;
   /** Active deal — show countdown until redemption, disable tap. */
   dealActive?: boolean;
@@ -33,6 +33,7 @@ export function DashboardChallengeBanner({
   childName,
   reductionPercent = 55,
   headline,
+  chip,
   onClick,
   dealActive = false,
   countdownTarget = null,
@@ -66,7 +67,9 @@ export function DashboardChallengeBanner({
   /** Pre-deal CTA — Figma default chip includes 55%. */
   const showingTeaserLabel = !showingTimer && !countdownDone;
 
-  const tagText = showingTeaserLabel
+  const tagText = chip
+    ? chip
+    : showingTeaserLabel
     ? 'לצמצום זמן מסך ב-55%'
     : reductionPercent != null && reductionPercent > 0
       ? `לצמצום זמן מסך ב-${reductionPercent}%`
@@ -145,37 +148,11 @@ export function DashboardChallengeBanner({
             {pad2(countdown.seconds)}
           </p>
         ) : (
-          <p className="w-full max-w-full break-words text-right font-simpler text-[clamp(15px,4.6vw,19px)] font-black leading-[1.2] tracking-[-0.3px] text-white [text-shadow:0px_4px_4px_rgba(0,0,0,0.25)]">
+          <p className="w-full max-w-full whitespace-pre-line break-words text-right font-simpler text-[clamp(15px,4.6vw,19px)] font-black leading-[1.2] tracking-[-0.3px] text-white [text-shadow:0px_4px_4px_rgba(0,0,0,0.25)]">
             {resolvedHeadline}
           </p>
         )}
       </div>
     </button>
-  );
-}
-
-type ParentDealExtrasProps = {
-  hourlyRate: number;
-  visible: boolean;
-};
-
-/** TODO: Unused. Nothing renders this conversion bar. */
-/** Conversion under the challenge CTA when a deal is running. */
-export function ParentDealExtras({ hourlyRate, visible }: ParentDealExtrasProps) {
-  const moneyLabel = useMemo(
-    () => `${formatNumber(hourlyRate, 1)} ש"ח לשעה`,
-    [hourlyRate]
-  );
-
-  if (!visible) return null;
-
-  return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <DashboardConversionBar
-        savedMinutes={60}
-        balance={hourlyRate}
-        moneyLabel={moneyLabel}
-      />
-    </div>
   );
 }

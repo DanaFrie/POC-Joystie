@@ -3,13 +3,15 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { BadgeCheck, FileCheck2, Home, RefreshCw, Share2, Smartphone } from 'lucide-react';
+import { FileCheck2, RefreshCw } from 'lucide-react';
 import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
 import { CHILD_DASHBOARD_ASSETS } from '@/constants/child-dashboard-layout';
 
 type DashboardQuickActionsProps = {
   childName: string;
   showCreateDeal?: boolean;
+  /** Parent tile label. Pre-deal is "יצירת דיל ראשון". */
+  createLabel?: string;
   onCreateDeal?: () => void;
   /** Return true to mark DSM tick on the tile. */
   onCopyWalletLink?: () => Promise<boolean> | boolean;
@@ -17,6 +19,9 @@ type DashboardQuickActionsProps = {
   onViewContract?: () => void;
   /** Opens the stored deal badge. Omitted when there is no active deal badge. */
   onViewDealBadge?: () => void;
+  /** Paid parent strip — "חיבור הוואטסאפ עם דורי". */
+  showWhatsApp?: boolean;
+  onWhatsApp?: () => void;
   /** Return true to mark DSM tick on the tile. */
   onAddToHome?: () => Promise<boolean> | boolean;
   /** Android app only — replaces «add to home» on the child strip. */
@@ -77,11 +82,12 @@ function QuickActionCard({
 export function DashboardQuickActions({
   childName,
   showCreateDeal = false,
+  createLabel = 'יצירת דיל ראשון',
   onCreateDeal,
   onCopyWalletLink,
-  onShareContract,
   onViewContract,
-  onViewDealBadge,
+  showWhatsApp = false,
+  onWhatsApp,
   onAddToHome,
   onSyncScreenTime,
   variant = 'parent',
@@ -167,8 +173,24 @@ export function DashboardQuickActions({
       </div>
 
       <div className="v03-scroll-hidden flex w-full gap-3 overflow-x-auto pb-1 pe-0 ps-0">
+        {showWhatsApp ? (
+          <QuickActionCard
+            label="חיבור הוואטסאפ עם דורי"
+            onClick={onWhatsApp}
+            icon={
+              <Image
+                src={PARENT_DASHBOARD_ASSETS.quickWhatsapp}
+                alt=""
+                width={24}
+                height={24}
+                className="size-6"
+                unoptimized
+              />
+            }
+          />
+        ) : null}
         <QuickActionCard
-          label={`העתקת לינק לארנק של ${name}`}
+          label={`העתקת לינק\nלארנק של ${name}`}
           onClick={() => void handleCopy()}
           done={linkCopied}
           icon={
@@ -183,33 +205,48 @@ export function DashboardQuickActions({
           }
         />
         <QuickActionCard
-          label={`שיתוף החוזה עם ${name}`}
-          onClick={onShareContract}
-          icon={<Share2 size={24} strokeWidth={1.5} aria-hidden />}
-        />
-        <QuickActionCard
-          label={`צפייה בחוזה עם ${name}`}
+          label={`צפייה בחוזה\nעם ${name}`}
           onClick={onViewContract}
-          icon={<FileCheck2 size={24} strokeWidth={1.5} aria-hidden />}
+          icon={
+            <Image
+              src={PARENT_DASHBOARD_ASSETS.quickDocument}
+              alt=""
+              width={24}
+              height={24}
+              className="size-6"
+              unoptimized
+            />
+          }
         />
-        {onViewDealBadge ? (
-          <QuickActionCard
-            label={`צפייה בתג הדיל עם ${name}`}
-            onClick={onViewDealBadge}
-            icon={<BadgeCheck size={24} strokeWidth={1.5} aria-hidden />}
-          />
-        ) : null}
         <QuickActionCard
-          label="הוספת ג׳ויסטי למסך הבית"
+          label="הוספת ג׳ויסטי לדף הבית"
           onClick={() => void handleHome()}
           done={homeAdded}
-          icon={<Home size={24} strokeWidth={1.5} aria-hidden />}
+          icon={
+            <Image
+              src={PARENT_DASHBOARD_ASSETS.quickHome}
+              alt=""
+              width={24}
+              height={24}
+              className="size-6"
+              unoptimized
+            />
+          }
         />
         {showCreateDeal ? (
           <QuickActionCard
-            label="יצירת דיל מסך חדש"
+            label={createLabel}
             onClick={onCreateDeal}
-            icon={<Smartphone size={24} strokeWidth={1.5} aria-hidden />}
+            icon={
+              <Image
+                src={PARENT_DASHBOARD_ASSETS.quickPhone}
+                alt=""
+                width={24}
+                height={24}
+                className="size-6"
+                unoptimized
+              />
+            }
           />
         ) : null}
       </div>

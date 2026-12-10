@@ -1,4 +1,5 @@
 import { getAuthInstance } from '@/lib/firebase';
+import { PARENT_DASHBOARD_STATE_PREVIEWS } from '@/lib/dashboard/parentDashboardPreview';
 import { getCurrentUserId } from '@/utils/auth';
 
 /** The only account that may open the review routes. */
@@ -14,10 +15,15 @@ const ALLOWED = new Set([
   '/dashboard?preview=deal-setup',
   '/dashboard?preview=deal-close',
   '/dashboard?preview=deal-close&skipGame=1',
+  ...PARENT_DASHBOARD_STATE_PREVIEWS.map((kind) => `/dashboard?preview=${kind}`),
   '/child/deal-redeem?preview=1',
   '/child/deal-redeem?preview=1&skipGame=1',
   '/child/deal-redeem?preview=1&zero=1',
   '/child/deal-redeem?preview=1&zero=1&skipGame=1',
+  '/deal-redeem?preview=1',
+  '/deal-redeem?preview=1&skipGame=1',
+  '/deal-redeem?preview=1&cash=1',
+  '/deal-redeem?preview=1&skipGame=1&cash=1',
   '/ops',
 ]);
 
@@ -42,6 +48,12 @@ export function normalizeAdminPreviewPath(path: string): string | null {
   if (pathname === '/game/child' && preview === '1') return '/game/child?preview=1';
   if (pathname === '/game' && preview === '1') return '/game?preview=1';
   if (pathname === '/dashboard' && preview === 'deal-setup') return '/dashboard?preview=deal-setup';
+  if (
+    pathname === '/dashboard' &&
+    (PARENT_DASHBOARD_STATE_PREVIEWS as readonly string[]).includes(preview ?? '')
+  ) {
+    return `/dashboard?preview=${preview}`;
+  }
   if (pathname === '/dashboard' && preview === 'deal-close') {
     return `/dashboard?preview=deal-close${skip}`;
   }
@@ -55,6 +67,10 @@ export function normalizeAdminPreviewPath(path: string): string | null {
     return zero === '1'
       ? `/child/deal-redeem?preview=1&zero=1${skip}`
       : `/child/deal-redeem?preview=1${skip}`;
+  }
+  if (pathname === '/deal-redeem' && preview === '1') {
+    const cash = url.searchParams.get('cash') === '1' ? '&cash=1' : '';
+    return `/deal-redeem?preview=1${skip}${cash}`;
   }
   if (pathname === '/ops') return '/ops';
   return null;

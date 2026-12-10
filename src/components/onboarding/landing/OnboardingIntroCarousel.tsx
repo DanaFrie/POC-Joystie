@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { JoystieWordmarkLogo } from '@/components/brand/JoystieWordmarkLogo';
 import { OnboardingKingdomEllipsesBackdrop } from '@/components/onboarding/OnboardingKingdomEllipsesBackdrop';
 import { OnboardingLazyImage } from '@/components/onboarding/OnboardingLazyImage';
@@ -11,15 +11,43 @@ import {
   FunnelStepRoot,
 } from '@/components/ui/funnel-layout';
 import { GreenBlurEllipse } from '@/components/ui/GreenBlurEllipses387388';
-import { useFunnelViewportMetrics } from '@/components/ui/FunnelViewportContext';
 import { ONBOARDING_INTRO_PHONE_IMAGES } from '@/constants/onboarding-figma';
 
 const INTRO_SUBTITLE = 'הילדים שלכם לומדים לבחור, לחסוך ולהוביל';
 
-/** Phone + fade, shifted up by the preview status bar (44px) that we do not render. */
-const INTRO_PHONE = { top: 65, width: 213, height: 434 } as const;
+/** Glass phone — Figma 208×370; sizes from the available height, never above 1:1. */
+const INTRO_PHONE = {
+  top: 55,
+  width: 208,
+  height: 370,
+  radius: 35.321,
+  blurPx: 7.954,
+  border: 0.795,
+} as const;
+/** Inner screen inside the glass frame (Figma 190 wide, 9/10 from the frame edge). */
+const INTRO_SCREEN = { left: 9, top: 10, width: 190, radius: 31 } as const;
+/** The frame's bottom runs under the dots row, as in Figma (frame 479 vs text 462). */
+const INTRO_PHONE_DOTS_OVERLAP_PX = 17;
+
+/** Phone fades out from here to the dots row (Figma frame px, from the frame top). */
+const INTRO_PHONE_FADE = { from: 285, to: 362 } as const;
+
+const pct = (part: number, whole: number) => `${(part / whole) * 100}%`;
+
+/** Mask for a layer that starts `offset` px below the frame top and is `height` px tall. */
+const phoneFadeMask = (offset: number, height: number): CSSProperties => {
+  const image = `linear-gradient(to bottom, #000 ${pct(INTRO_PHONE_FADE.from - offset, height)}, transparent ${pct(
+    INTRO_PHONE_FADE.to - offset,
+    height
+  )})`;
+  return { maskImage: image, WebkitMaskImage: image };
+};
+
+/** Percentage radius keeps the corner round at any phone size (fixed aspect ratio). */
+const roundCorners = (radius: number, width: number, height: number) =>
+  `${pct(radius, width)} / ${pct(radius, height)}`;
+/** Fade ellipses are centered on the phone's bottom edge. */
 const INTRO_FADE_ELLIPSE = {
-  top: 307,
   width: 371,
   height: 236,
   blurPx: 90,
@@ -61,11 +89,13 @@ function SlideLayers({
   dir,
   render,
   className = '',
+  style,
 }: {
   active: number;
   dir: 'forward' | 'back';
   render: (index: number) => ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   const [slots, setSlots] = useState<number[]>([active]);
 
@@ -82,7 +112,7 @@ function SlideLayers({
   }, [slots]);
 
   return (
-    <div className={`grid ${className}`} data-slide-dir={dir}>
+    <div className={`grid ${className}`} style={style} data-slide-dir={dir}>
       {slots.map((slot, index) => {
         const live = index === slots.length - 1;
         return (
@@ -104,35 +134,8 @@ function SlideLayers({
 export function OnboardingIntroCarousel({ onStart }: OnboardingIntroCarouselProps) {
   const [index, setIndex] = useState(0);
   const [slideDir, setSlideDir] = useState<'forward' | 'back'>('forward');
-  const [heroHeight, setHeroHeight] = useState<number>(INTRO_PHONE.height);
   const dragStartX = useRef<number | null>(null);
-  const heroRef = useRef<HTMLDivElement>(null);
-  const dotsRef = useRef<HTMLDivElement>(null);
-  const { scale } = useFunnelViewportMetrics();
   const slide = INTRO_SLIDES[index];
-
-  useLayoutEffect(() => {
-    const hero = heroRef.current;
-    const dots = dotsRef.current;
-    if (!hero || !dots) return undefined;
-
-    const measure = () => {
-      const canvasScale = Math.max(scale, 0.0001);
-      const distance = (dots.getBoundingClientRect().top - hero.getBoundingClientRect().top) / canvasScale;
-      if (distance <= 0) return;
-      const next = Math.min(INTRO_PHONE.height, distance / 0.5);
-      const settled = next >= INTRO_PHONE.height - 1 ? INTRO_PHONE.height : next;
-      setHeroHeight((current) => (Math.abs(current - settled) < 0.5 ? current : settled));
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    const screen = hero.closest('.v03-funnel-screen');
-    if (screen) observer.observe(screen);
-    return () => observer.disconnect();
-  }, [scale, index]);
-
-  const heroWidth = INTRO_PHONE.width * (heroHeight / INTRO_PHONE.height);
 
   const goTo = (next: number) => {
     if (next === index) return;
@@ -158,48 +161,10 @@ export function OnboardingIntroCarousel({ onStart }: OnboardingIntroCarouselProp
       <div className="pointer-events-none absolute left-[13px] top-3 z-20">
         <JoystieWordmarkLogo className="h-[31px] w-16" role="img" aria-label="Joystie" />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[5]" aria-hidden>
-        <div
-          ref={heroRef}
-          className="absolute left-1/2 overflow-hidden"
-          style={{
-            top: INTRO_PHONE.top,
-            width: heroWidth,
-            height: heroHeight,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          <SlideLayers
-            active={index}
-            dir={slideDir}
-            className="h-full w-full"
-            render={(slot) => (
-              <OnboardingLazyImage
-                src={INTRO_SLIDES[slot].phone}
-                alt=""
-                priority={slot === index}
-                draggable={false}
-                className="h-full w-full max-w-none object-cover object-top [mask-image:linear-gradient(to_bottom,black_50%,transparent_74%)]"
-              />
-            )}
-          />
-        </div>
-        {INTRO_FADE_LEFTS.map((left) => (
-          <GreenBlurEllipse
-            key={left}
-            width={INTRO_FADE_ELLIPSE.width}
-            height={INTRO_FADE_ELLIPSE.height}
-            blurPx={INTRO_FADE_ELLIPSE.blurPx}
-            fill={INTRO_FADE_ELLIPSE.fill}
-            className="absolute"
-            style={{ top: INTRO_FADE_ELLIPSE.top, left }}
-          />
-        ))}
-      </div>
       <FunnelStepForeground distribution="start" padTopPx={0} padBottomPx={0} fitViewport>
-        <FunnelStepMain className="relative overflow-hidden">
+        <FunnelStepMain className="relative -mx-v03-gutter !w-auto overflow-hidden px-v03-gutter">
           <div
-            className="flex min-h-full flex-col"
+            className="flex h-full min-h-0 flex-col"
             onPointerDown={(event) => {
               if (event.pointerType === 'mouse' && event.button !== 0) return;
               dragStartX.current = event.clientX;
@@ -215,9 +180,71 @@ export function OnboardingIntroCarousel({ onStart }: OnboardingIntroCarouselProp
               dragStartX.current = null;
             }}
           >
-            <div className="relative z-[2] mt-auto flex w-full flex-col items-center gap-[18px] pb-2 pt-2">
+            <div
+              className="pointer-events-none relative z-[1] -mx-v03-gutter flex min-h-0 flex-1 items-end justify-center"
+              style={{ paddingTop: INTRO_PHONE.top, marginBottom: -INTRO_PHONE_DOTS_OVERLAP_PX }}
+              aria-hidden
+            >
               <div
-                ref={dotsRef}
+                className="relative h-full min-h-0"
+                style={{
+                  maxHeight: INTRO_PHONE.height,
+                  aspectRatio: `${INTRO_PHONE.width} / ${INTRO_PHONE.height}`,
+                }}
+              >
+                <div
+                  className="absolute inset-0 bg-black/10"
+                  style={{
+                    borderRadius: roundCorners(INTRO_PHONE.radius, INTRO_PHONE.width, INTRO_PHONE.height),
+                    border: `${INTRO_PHONE.border}px solid rgba(255,255,255,0.6)`,
+                    backdropFilter: `blur(${INTRO_PHONE.blurPx}px)`,
+                    WebkitBackdropFilter: `blur(${INTRO_PHONE.blurPx}px)`,
+                    ...phoneFadeMask(0, INTRO_PHONE.height),
+                  }}
+                />
+                <SlideLayers
+                  active={index}
+                  dir={slideDir}
+                  className="absolute"
+                  style={{
+                    left: pct(INTRO_SCREEN.left, INTRO_PHONE.width),
+                    top: pct(INTRO_SCREEN.top, INTRO_PHONE.height),
+                    width: pct(INTRO_SCREEN.width, INTRO_PHONE.width),
+                  }}
+                  render={(slot) => {
+                    const screen = INTRO_SLIDES[slot].phone;
+                    return (
+                      <OnboardingLazyImage
+                        src={screen.src}
+                        alt=""
+                        priority={slot === index}
+                        draggable={false}
+                        className="block h-auto w-full max-w-none"
+                        style={{
+                          aspectRatio: `${INTRO_SCREEN.width} / ${screen.height}`,
+                          borderRadius: roundCorners(INTRO_SCREEN.radius, INTRO_SCREEN.width, screen.height),
+                          ...phoneFadeMask(INTRO_SCREEN.top, screen.height),
+                        }}
+                      />
+                    );
+                  }}
+                />
+              </div>
+              {INTRO_FADE_LEFTS.map((left) => (
+                <GreenBlurEllipse
+                  key={left}
+                  width={INTRO_FADE_ELLIPSE.width}
+                  height={INTRO_FADE_ELLIPSE.height}
+                  blurPx={INTRO_FADE_ELLIPSE.blurPx}
+                  fill={INTRO_FADE_ELLIPSE.fill}
+                  className="absolute"
+                  style={{ top: `calc(100% - ${INTRO_FADE_ELLIPSE.height / 2}px)`, left }}
+                />
+              ))}
+            </div>
+
+            <div className="relative z-[2] flex w-full shrink-0 flex-col items-center gap-[18px] pb-2 pt-2">
+              <div
                 className="flex h-6 w-[75px] items-center justify-center gap-[13px] rounded-full bg-white/10"
                 dir="rtl"
                 role="tablist"

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { FunnelBleedFooterBackdrop } from '@/components/ui/FunnelBleedFooterBackdrop';
 import { useFunnelViewportMetrics } from '@/components/ui/FunnelViewportContext';
 import {
-  FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX,
+  FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT,
   FUNNEL_FOOTER_SHELL_PAD_TOP_PX,
   getFunnelStackedFooterShellHeightPx,
 } from '@/constants/funnel-vertical-layout';
@@ -40,9 +40,7 @@ export function ParentPostGameBlurFooter({ children }: ParentPostGameBlurFooterP
         <div className="relative w-full max-w-[375px] px-v03-gutter">{children}</div>
         <div
           className="w-full shrink-0"
-          style={{
-            height: `max(${FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX}px, env(safe-area-inset-bottom, 0px))`,
-          }}
+          style={{ height: FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT }}
           aria-hidden
         />
       </div>

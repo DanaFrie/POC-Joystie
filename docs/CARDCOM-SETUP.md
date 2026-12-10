@@ -10,7 +10,7 @@ Do this yourself. The app does not deploy these.
 
 1. Ask CardCom to enable the Tokens model and a terminal that can charge a token without CVV.
 2. Ask whether the terminal type is הוראת קבע. Only then set the secret below to `true`. Otherwise set it to `false`. `IsAutoRecurringPayment` does not create a standing order.
-3. Keep Low Profile. Leave Documents off until the accountant confirms the receipt type.
+3. Keep Low Profile. Enable the documents module (מודול מסמכים) as described in [Receipts](#receipts-קבלה). Until the code below ships, no document is created.
 4. Do not create הוראת קבע products in the console.
 5. Webhook URL Cardcom stores is `{SERVICE_FUNCTION_BASE_URL}/api/cardcom/webhook` (`https://joystie.com/api/cardcom/webhook` on prod, `https://intgr.joystie.com/api/cardcom/webhook` on intgr). The app forwards that POST to the Cloud Function. Do not register the `cloudfunctions.net` host with Cardcom.
 6. Redirects stay `/dashboard/subscription/pay/success` and `/dashboard/subscription/pay/failed`.
@@ -27,10 +27,10 @@ firebase deploy --only functions:createCardcomSubscriptionCheckout,functions:car
 
 Promotion codes are added in `functions/src/billing/cardcom/promoCodes.ts`, then the `redeemPromoCode` function is deployed again. The list starts empty.
 
-TODO(code-review): after one successful intgr checkout, delete the old trial function. Prod stays until intgr is correct.
+Intgr `createCardcomTrialCheckout` was deleted after a successful checkout. Prod still has it. Delete that one only after intgr is correct:
 
 ```bash
-firebase functions:delete createCardcomTrialCheckout
+firebase functions:delete createCardcomTrialCheckout --project joystie-poc-prod --region us-central1
 ```
 
 Firestore indexes required before the daily job can query due charges:
@@ -39,6 +39,58 @@ Firestore indexes required before the daily job can query due charges:
 - `users`: `subscription.status` + `subscription.promoExpiresOn`
 
 Archive collections are server-only. `npm run archive-user -- <userId>` moves the parent and related documents. It stops if `users_archive/<userId>` already exists.
+
+## Prices
+
+All prices include VAT where VAT applies.
+
+| Charge | Amount | Flow |
+|--------|--------|------|
+| ליווי בוואטסאפ, months 1-3 | ₪45 / month | Month 1 hosted `ChargeAndCreateToken`, then token charge |
+| ליווי אישי, months 1-3 (1 session / month included) | ₪270 / month | Same |
+| App, months 4-12 | ₪20 / month | Token charge (`scheduledBillingRenewals`) |
+| Dori add-on, months 4-12 | +₪40 / month | Added to the token charge |
+| Month 13 onward | No charge, status `expired` | — |
+| Extra personal session | ₪260 | Hosted `ChargeOnly` (`buyPersonalSession`) |
+| Consultant private session / group workshop | ₪260 / ₪100 | Hosted `ChargeOnly` (`createCardcomConsultantCheckout`) |
+| Card update | ₪0 | Hosted `CreateTokenOnly`, no document |
+
+Prices live in `functions/src/billing/cardcom/pricing.ts` and `handlers.ts` (`CONSULTANT_OFFERS`).
+
+## Receipts (קבלה)
+
+Every paid charge gets a document. There is no ₪0 checkout except a card update.
+
+### Decisions (accountant)
+
+| Question | Answer |
+|----------|--------|
+| Document type | **קבלה** (עוסק פטור) |
+| Prices include VAT | Yes. As עוסק פטור no VAT line is printed |
+| Refund document | Yes. Every refund needs a refund document (receipt refund) |
+| Customer on the document | **Full name + email** |
+
+### Cardcom console (you, not the app)
+
+1. Enable **מודול מסמכים** on the production terminal. Ask CardCom to enable it on the test terminal too, so intgr can be tested.
+2. Business details: name, עוסק פטור number, address, logo. Business type עוסק פטור, so no VAT.
+3. Receipt numbering: set the starting number the accountant gives you.
+4. Email: sender name and template for the receipt sent to the customer.
+5. **Turn off automatic document creation for every transaction.** The code creates the receipt in the same call as the charge. If both create one, every charge gets two receipts.
+6. Low Profile custom page: keep the invoice fields hidden (`docs/cardcom-lowprofile/`). The code sends name and email.
+
+### Code (TODO — not built yet)
+
+Search the code for `TODO(receipts)`.
+
+1. `client.ts` / `types.ts`: add an optional `Document` block to `LowProfile/Create` and `Transactions/Transaction` (type קבלה, customer full name, email, send by email, one product line with the gross amount). Check field names against the CardCom v11 docs.
+2. Secret `CARDCOM_DOCUMENT_TYPE` (`off` or `Receipt`), read like `CARDCOM_RECURRING_TERMINAL`. intgr stays `off` until its terminal has the module.
+3. Full name: `users/{uid}` has only `firstName`. Use the card owner name from the Low Profile page (`GetLpResult`) on the first charge, save it as `billingName`, and reuse it for renewals. Fall back to `firstName` only if it is empty.
+4. Attach the document on every paid path: first month (`createCardcomSubscriptionCheckout`), renewals (`renewals.ts`), extra session (`buyPersonalSession`), consultant (`createCardcomConsultantCheckout`, already has `payerName` / `payerEmail`). Never on `CreateTokenOnly`.
+5. Save `DocumentInfo` (number, type, link) to a server-only `billing_documents/{uid}/items` from the webhook and the renewal job. Add a firestore rule that blocks client reads.
+6. Manage subscription UI: a "my receipts" list that reads through a callable.
+7. Refunds: a server refund action (CardCom refund by transaction id) that also creates the refund document. Today `cancelSubscription` only stops future charges and refunds nothing.
+8. Copy: the Low Profile page still shows the old trial text (`docs/cardcom-lowprofile/payment.html`).
 
 ## Previous trial gate
 
@@ -119,12 +171,12 @@ Requires a logged-in parent. Open the subscription gate on the real dashboard:
 
 `/dashboard?subscription=1`
 
-1. Pick annual / monthly plan  
-2. Tap **התחלת 30 ימים ניסיון בחינם**  
+1. Pick ליווי בוואטסאפ (₪45) or ליווי אישי (₪270)  
+2. Confirm. Month 1 is charged now  
 3. Redirect to Cardcom hosted card form  
 4. Return to success or failure routes above  
 
-## Firestore (`users/{uid}.subscription`)
+## Firestore (`users/{uid}.subscription`) — legacy trial fields
 
 | Field | Meaning |
 |-------|---------|

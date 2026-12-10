@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FunnelRouteLoading } from '@/components/onboarding/FunnelRouteLoading';
 import { OnboardingLanding } from '@/components/onboarding/OnboardingLanding';
+import { FlowScreenStage } from '@/components/onboarding/OnboardingFunnelStepSlot';
 import { OnboardingParentFlow } from '@/components/onboarding/OnboardingParentFlow';
 import {
   consumeLoggedInDestination,
@@ -33,6 +34,9 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [phase, setPhase] = useState<'loading' | 'landing' | 'parent'>('loading');
   const [preview, setPreview] = useState(false);
+  const [signedIn, setSignedIn] = useState(true);
+  /** Landing re-entered from the parent flow — runs the screen enter (first load does not). */
+  const [landingReturn, setLandingReturn] = useState(false);
 
   useLayoutEffect(() => {
     showSessionWaiter();
@@ -61,6 +65,7 @@ export default function OnboardingPage() {
         }
 
         if (!uid) {
+          setSignedIn(false);
           setFunnelPreview(false);
           hideSessionWaiter();
           setPhase(hasParentFlowStarted() ? 'parent' : 'landing');
@@ -113,6 +118,7 @@ export default function OnboardingPage() {
 
   const handleBackToLanding = useCallback(() => {
     clearParentFlowSession();
+    setLandingReturn(true);
     setPhase('landing');
   }, []);
 
@@ -120,15 +126,23 @@ export default function OnboardingPage() {
     return <FunnelRouteLoading />;
   }
 
-  if (phase === 'parent') {
-    return (
-      <OnboardingParentFlow
-        key="parent-flow"
-        preview={preview}
-        onBackToLanding={handleBackToLanding}
-      />
-    );
-  }
-
-  return <OnboardingLanding key="landing" onStart={handleStart} />;
+  return (
+    <FlowScreenStage
+      stepKey={phase}
+      exitClassName="v03-phase-exit"
+      enterClassName="v03-phase-enter"
+      exitAfterEnterStarts
+    >
+      {phase === 'parent' ? (
+        <OnboardingParentFlow
+          key="parent-flow"
+          preview={preview}
+          signedIn={signedIn}
+          onBackToLanding={handleBackToLanding}
+        />
+      ) : (
+        <OnboardingLanding key="landing" onStart={handleStart} enter={landingReturn} />
+      )}
+    </FlowScreenStage>
+  );
 }

@@ -13,6 +13,7 @@ import { flushSync } from 'react-dom';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -192,10 +193,7 @@ import {
   FunnelStepRoot,
   FunnelStepSection,
 } from '@/components/ui/funnel-layout';
-import {
-  FUNNEL_FOREGROUND_PAD_BOTTOM_PX,
-  FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX,
-} from '@/constants/funnel-vertical-layout';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 const logger = createContextLogger('OnboardingParentFlow');
 
@@ -355,9 +353,12 @@ function isRevealStep(step: ParentFlowStep) {
 export function OnboardingParentFlow({
   onBackToLanding,
   preview = false,
+  signedIn = true,
 }: {
   onBackToLanding?: () => void;
   preview?: boolean;
+  /** Signed-out visitors have no pairing to resume, so they skip the resume loader. */
+  signedIn?: boolean;
 } = {}) {
   const router = useRouter();
   const exitingToLandingRef = useRef(false);
@@ -396,7 +397,7 @@ export function OnboardingParentFlow({
     apply();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const rootEl = document.documentElement;
     rootEl.dataset.parentFlow = '1';
     const root = document.querySelector('.v03-funnel-root');
@@ -474,7 +475,7 @@ export function OnboardingParentFlow({
   const [waitingSessionStartedAt, setWaitingSessionStartedAt] = useState<string | null>(
     null
   );
-  const [syncReady, setSyncReady] = useState(preview);
+  const [syncReady, setSyncReady] = useState(preview || !signedIn);
   const [parentPostGamePhase, setParentPostGamePhase] =
     useState<ParentPostGamePhase>('postWinCoop');
   const [parentPostGameParentId, setParentPostGameParentId] = useState<string | null>(null);
@@ -1851,11 +1852,11 @@ export function OnboardingParentFlow({
             >
               <FunnelStepMain
                 scroll
+                hideScrollbar={false}
                 scrollRef={signupScrollRef}
                 className="relative min-h-0 w-full flex-1"
-                footerOverlayReservePx={FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX}
               >
-                <div className="relative z-[20] mx-auto flex w-v03-content flex-col items-stretch gap-5">
+                <div className="relative z-[20] mx-auto flex w-v03-content flex-col items-stretch gap-5 pb-5">
                   <OnboardingSignupForm
                     values={values}
                     errors={errors}
@@ -1865,16 +1866,23 @@ export function OnboardingParentFlow({
                     onOAuthApple={() => handleOAuth('apple')}
                     oauthDisabled={isRegistering}
                     oauthPickerOpen={oauthDialogOpen}
-                    isRegistering={isRegistering}
-                    onRegister={handleRegister}
-                    ctaDisabled={
-                      isRegistering ||
-                      oauthDialogOpen !== null ||
-                      oauthTermsGateProvider !== null
-                    }
                   />
                 </div>
               </FunnelStepMain>
+              <FunnelStepFooter
+                className="v03-funnel-enter-3 mt-auto"
+                variant="accent"
+                showLoginLink
+                disabled={
+                  isRegistering ||
+                  oauthDialogOpen !== null ||
+                  oauthTermsGateProvider !== null
+                }
+                onClick={handleRegister}
+                errorMessage={errors._general}
+              >
+                {isRegistering ? 'נרשמים...' : 'הרשמה'}
+              </FunnelStepFooter>
             </FunnelStepForeground>
             {oauthTermsGateProvider ? (
               <SignupOAuthTermsSheet
@@ -2008,6 +2016,7 @@ export function OnboardingParentFlow({
               <FunnelStepFooter
                 variant="secondary"
                 blur={false}
+                className="v03-reveal-seq-4"
                 onClick={() => {
                   setJourneyStage(0);
                   setStep('signupIntro');

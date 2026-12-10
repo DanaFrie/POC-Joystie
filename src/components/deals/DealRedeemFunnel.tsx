@@ -2,8 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRedeemSnakeSession } from '@/hooks/useRedeemSnakeSession';
-import { CHILD_DEAL_REDEEM_ASSETS } from '@/constants/child-deal-redeem';
+import {
+  CHILD_DEAL_REDEEM_AMOUNT,
+  CHILD_DEAL_REDEEM_ASSETS,
+  CHILD_DEAL_REDEEM_SAVED_HOURS,
+} from '@/constants/child-deal-redeem';
 import { formatGoalAmount } from '@/lib/challenge/v03ChallengeFirestore';
+import { formatNumber } from '@/utils/formatting';
 import { markParentCashApproved, resetRedeemLobby } from '@/lib/game/snake/room';
 import { OnboardingMintGlow } from '@/components/onboarding/OnboardingMintGlow';
 import { OnboardingWaitingScreenShell } from '@/components/onboarding/OnboardingWaitingScreenShell';
@@ -15,6 +20,7 @@ import {
   BallGameSliderCard,
 } from '@/components/onboarding/game/BallGameSliderCard';
 import { DealBadgeCard } from '@/components/deals/DealBadgeCard';
+import { DealBadgeFullscreen } from '@/components/deals/DealBadgeFullscreen';
 import {
   SnakeGameCourt,
   SnakeGameDPad,
@@ -34,13 +40,7 @@ import {
   FunnelStepRoot,
   FunnelStepSection,
 } from '@/components/ui/funnel-layout';
-import {
-  DEAL_REDEEM_ASSETS,
-  DEAL_REDEEM_HOURS_SAVED,
-  DEAL_REDEEM_SAVED_LABEL,
-  DEAL_REDEEM_STEPS,
-  type DealRedeemStepId,
-} from '@/constants/deal-redeem';
+import { DEAL_REDEEM_ASSETS, DEAL_REDEEM_STEPS, type DealRedeemStepId } from '@/constants/deal-redeem';
 import { getFunnelStackedFooterShellHeightPx } from '@/constants/funnel-vertical-layout';
 import {
   V03_CHALLENGE_BUDGET,
@@ -130,9 +130,11 @@ function RedeemWaiting({
 function SavingsRing({
   childName,
   goalAmount,
+  savedShekels,
 }: {
   childName: string;
   goalAmount: number | null;
+  savedShekels: number;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [s, setS] = useState(1);
@@ -182,7 +184,7 @@ function SavingsRing({
         <div className="flex flex-col items-center">
           <p className="font-simpler font-extrabold leading-[1.1] tracking-[-1px] text-white">
             <span className="text-[clamp(16px,3dvh,24px)] font-normal leading-[1.2] tracking-[-0.72px]">₪</span>
-            <span className="text-[clamp(32px,7dvh,50px)]">{DEAL_REDEEM_SAVED_LABEL}</span>
+            <span className="text-[clamp(32px,7dvh,50px)]">{formatNumber(savedShekels, 1)}</span>
           </p>
           <p className="font-simpler text-[clamp(14px,2.6dvh,20px)] font-normal leading-[1.28] tracking-[-0.4px] text-[#97ABB1]">
             {`מתוך ₪${formatGoalAmount(goalAmount ?? 200)}`}
@@ -242,18 +244,26 @@ export function DealRedeemFunnel({
   startAtGame = false,
   startAtInvite = false,
   skipGame = false,
+  preview = false,
+  cashPath = false,
   onApprove,
   onDismiss,
   parentId = null,
   childName = '',
   savingsGoal = '',
   savingsGoalAmount = null,
+  weekPocket = 0,
+  weekHours = 0,
 }: {
   startAtGame?: boolean;
   /** Preview close: invite, then wait, then the snake. */
   startAtInvite?: boolean;
   /** `skipGame=1`: יאללה, אני מוכן opens the screens after the game. */
   skipGame?: boolean;
+  /** Admin review. No Firestore settlement and no game-room writes. */
+  preview?: boolean;
+  /** Preview only: `?cash=1` opens the cash tail instead of savings. */
+  cashPath?: boolean;
   onApprove?: () => void | Promise<void>;
   /** Leave the running-deal screen back to the dashboard that opened it. */
   onDismiss?: () => void;
@@ -265,8 +275,14 @@ export function DealRedeemFunnel({
   savingsGoal?: string;
   /** Evaluated cost of the first goal saved in /ops. */
   savingsGoalAmount?: number | null;
+  /** Pocket ops saved for this week. Preview ignores this and uses the mock. */
+  weekPocket?: number;
+  /** Screen hours ops entered for this week. Preview ignores this and uses the mock. */
+  weekHours?: number;
 }) {
   const CHILD = childName.trim() || 'הילד';
+  const weekSavedShekels = preview ? CHILD_DEAL_REDEEM_AMOUNT : weekPocket;
+  const weekSavedHours = preview ? CHILD_DEAL_REDEEM_SAVED_HOURS : weekHours;
   const storedGoal = savingsGoal.trim();
   const savingsHeadline = storedGoal
     ? `${CHILD} בחר לחסוך את דמי הכיס לטובת ${storedGoal}!`
@@ -280,29 +296,33 @@ export function DealRedeemFunnel({
   const stepRef = useRef(0);
   const editRef = useRef<HTMLButtonElement>(null);
   const [dealScale, setDealScale] = useState(1);
-  const [isCashPath, setIsCashPath] = useState(false);
+  const [isCashPath, setIsCashPath] = useState(cashPath);
   const [targetHours, setTargetHours] = useState(1.5);
   const [weeklyBudget, setWeeklyBudget] = useState<number>(40);
   const [hourlyRate, setHourlyRate] = useState(3);
   const [exampleHours, setExampleHours] = useState(2.5);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [badgeFullOpen, setBadgeFullOpen] = useState(false);
   const [calcSheetCovered, setCalcSheetCovered] = useState(false);
   const [calcOpenBaseline, setCalcOpenBaseline] = useState<CalculatorSnapshot | null>(null);
   const [hoursEditOpen, setHoursEditOpen] = useState(false);
   const [hoursEditMode, setHoursEditMode] = useState<'average' | 'target'>('average');
   const [budgetEditOpen, setBudgetEditOpen] = useState(false);
   const [rateEditOpen, setRateEditOpen] = useState(false);
+  const [approveBusy, setApproveBusy] = useState(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
 
   const id = DEAL_REDEEM_STEPS[step]?.id;
   stepRef.current = step;
-  const snake = useRedeemSnakeSession('parent', id === 'wait-ready' || id === 'game', parentId);
+  const roomId = preview ? null : parentId;
+  const snake = useRedeemSnakeSession('parent', id === 'wait-ready' || id === 'game', roomId);
 
+  const lobbyResetFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!parentId) return;
-    // TODO(bugbot): resetRedeemLobby on every mount clears mid-close match/payout state —
-    // only reset when lobby / no live match so a parent refresh does not drop the child mid-flow.
-    void resetRedeemLobby(parentId).catch(() => {});
-  }, [parentId]);
+    if (!roomId || lobbyResetFor.current === roomId) return;
+    lobbyResetFor.current = roomId;
+    void resetRedeemLobby(roomId).catch(() => {});
+  }, [roomId]);
   const liveMatch = snake.room?.match ?? null;
   const liveTurn = liveMatch?.turn ?? 'child';
   const countingDown = snake.room?.status === 'countdown';
@@ -378,25 +398,29 @@ export function DealRedeemFunnel({
     goId(isCashPath ? 'cash-confirm' : 'savings', 'dissolve');
   };
 
-  const afterSavings = () => {
+  const approveAndRelease = (releaseChild: boolean) => {
+    if (approveBusy) return;
+    setApproveBusy(true);
+    setApproveError(null);
     void Promise.resolve(onApprove?.())
+      .then(() => (releaseChild && roomId ? markParentCashApproved(roomId) : undefined))
       .then(() => {
         goId('deal-running', 'enter');
       })
       .catch(() => {
-        /* Settlement failed — stay on savings until the parent retries. */
+        setApproveError('לא הצלחנו לסגור את השבוע. נסו שוב.');
+      })
+      .finally(() => {
+        setApproveBusy(false);
       });
   };
 
+  const afterSavings = () => {
+    approveAndRelease(false);
+  };
+
   const afterCashConfirm = () => {
-    // TODO(bugbot): cash approval errors are swallowed; surface/retry on failure instead of always advancing.
-    const releaseChild = parentId ? markParentCashApproved(parentId) : Promise.resolve();
-    void releaseChild
-      .catch(() => {})
-      .then(() => onApprove?.())
-      .finally(() => {
-        goId('deal-running', 'enter');
-      });
+    approveAndRelease(true);
   };
 
   const enterGame = () => {
@@ -523,7 +547,11 @@ export function DealRedeemFunnel({
   const renderScreen = (screenId: DealRedeemStepId) => (
     <>
         {screenId === 'wait-enter' && (
-          <RedeemWaiting locked headline={`מחכים ש${CHILD} יכנס`} />
+          <RedeemWaiting
+            locked={!preview}
+            onContinue={preview ? () => goId('snake-invite', 'enter') : undefined}
+            headline={`מחכים ש${CHILD} יכנס`}
+          />
         )}
 
         {/* Snake invite — Figma 15282:76703 */}
@@ -563,7 +591,8 @@ export function DealRedeemFunnel({
 
         {screenId === 'wait-ready' && (
           <RedeemWaiting
-            locked
+            locked={!preview}
+            onContinue={preview ? () => goId('game', 'enter') : undefined}
             headline={snake.error ?? `מחכים ש${CHILD} יאשר שהוא מוכן`}
           />
         )}
@@ -589,6 +618,15 @@ export function DealRedeemFunnel({
                 </p>
               </div>
               <SnakeGameDPad dimmed={controlTurn !== 'parent'} onDir={snake.sendDir} />
+              {preview ? (
+                <button
+                  type="button"
+                  className="font-simpler text-[16px] text-white/80"
+                  onClick={() => goId('wait-discover', 'enter')}
+                >
+                  המשך
+                </button>
+              ) : null}
             </div>
             {countingDown && snake.room?.countdownAt ? (
               <BallGameCountdownOverlay countdownAt={snake.room.countdownAt} blur />
@@ -607,11 +645,23 @@ export function DealRedeemFunnel({
         )}
 
         {screenId === 'wait-discover' && (
-          <RedeemWaiting locked headline={`מחכים ש${CHILD} יגלה כמה דמי כיס חסך`} />
+          <RedeemWaiting
+            locked={!preview}
+            onContinue={preview ? () => goId('wait-payout', 'enter') : undefined}
+            headline={`מחכים ש${CHILD} יגלה כמה דמי כיס חסך`}
+          />
         )}
 
         {screenId === 'wait-payout' && (
-          <RedeemWaiting locked headline={`מחכים ש${CHILD} יבחר איך הוא רוצה לקבל דמי הכיס`} />
+          <RedeemWaiting
+            locked={!preview}
+            onContinue={
+              preview
+                ? () => goId(cashPath ? 'cash-confirm' : 'savings', 'enter')
+                : undefined
+            }
+            headline={`מחכים ש${CHILD} יבחר איך הוא רוצה לקבל דמי הכיס`}
+          />
         )}
 
         {screenId === 'savings' && (
@@ -642,9 +692,14 @@ export function DealRedeemFunnel({
                 </div>
               </FunnelStepSection>
               <FunnelStepMain className="items-center justify-center overflow-hidden">
-                <SavingsRing childName={CHILD} goalAmount={savingsGoalAmount} />
+                <SavingsRing childName={CHILD} goalAmount={savingsGoalAmount} savedShekels={weekSavedShekels} />
               </FunnelStepMain>
-              <FunnelStepFooter variant="secondary" onClick={afterSavings}>
+              <FunnelStepFooter
+                variant="secondary"
+                onClick={afterSavings}
+                disabled={approveBusy}
+                errorMessage={approveError ?? undefined}
+              >
                 המשך
               </FunnelStepFooter>
             </FunnelStepForeground>
@@ -684,14 +739,18 @@ export function DealRedeemFunnel({
                     <p className="shrink-0 whitespace-nowrap font-rubik font-extrabold leading-[1.28] text-white">
                       <span className="text-[21px] font-normal tracking-[-1.23px]">₪</span>
                       <span className="text-[40px] tracking-[-2.4px]">
-                        {DEAL_REDEEM_SAVED_LABEL}
+                        {formatNumber(weekSavedShekels, 1)}
                       </span>
                     </p>
                     <div className="h-px min-w-0 flex-1 bg-white/30" />
                   </div>
+                  {approveError ? (
+                    <p className="w-full text-center font-simpler text-sm text-red-300">{approveError}</p>
+                  ) : null}
                   <button
                     type="button"
-                    className="inline-flex h-[55px] w-full items-center justify-center rounded-[22px] bg-white px-[15px] py-2 font-rubik text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#092125] shadow-[2px_2px_20px_rgba(109,109,109,0.15)]"
+                    disabled={approveBusy}
+                    className="inline-flex h-[55px] w-full items-center justify-center rounded-[22px] bg-white px-[15px] py-2 font-rubik text-[18px] font-bold leading-[1.2] tracking-[-0.36px] text-[#092125] shadow-[2px_2px_20px_rgba(109,109,109,0.15)] disabled:opacity-50"
                     onClick={afterCashConfirm}
                   >
                     אני מאשר
@@ -749,7 +808,7 @@ export function DealRedeemFunnel({
                     מדהים!
                   </h1>
                   <p className="w-full font-rubik text-[24px] font-normal leading-[1.2] tracking-[-0.72px] text-white">
-                    {`${CHILD} חסך השבוע ${DEAL_REDEEM_HOURS_SAVED} שעות זמן מסך, זה הישג אדיר!`}
+                    {`${CHILD} חסך השבוע ${formatNumber(weekSavedHours, 1)} שעות זמן מסך, זה הישג אדיר!`}
                   </p>
                 </div>
               </div>
@@ -841,15 +900,22 @@ export function DealRedeemFunnel({
                       } as CSSProperties
                     }
                   >
-                    <DealBadgeCard
-                      childName={CHILD}
-                      weeklyBudget={weeklyBudget}
-                      targetHours={targetHours}
-                      hourlyRate={hourlyRate}
-                      jarSrc={DEAL_REDEEM_ASSETS.dealJar}
-                      doriSrc={DEAL_REDEEM_ASSETS.dealDori}
-                      timerSrc={DEAL_REDEEM_ASSETS.dealTimer}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setBadgeFullOpen(true)}
+                      aria-label="לצפייה בתג הדיל במסך מלא"
+                      className="block cursor-zoom-in"
+                    >
+                      <DealBadgeCard
+                        childName={CHILD}
+                        weeklyBudget={weeklyBudget}
+                        targetHours={targetHours}
+                        hourlyRate={hourlyRate}
+                        jarSrc={DEAL_REDEEM_ASSETS.dealJar}
+                        doriSrc={DEAL_REDEEM_ASSETS.dealDori}
+                        timerSrc={DEAL_REDEEM_ASSETS.dealTimer}
+                      />
+                    </button>
                   </div>
                 </div>
               </FunnelStepMain>
@@ -892,6 +958,18 @@ export function DealRedeemFunnel({
           </div>
         </div>
 
+        <DealBadgeFullscreen open={badgeFullOpen} onClose={() => setBadgeFullOpen(false)}>
+          <DealBadgeCard
+            childName={CHILD}
+            weeklyBudget={weeklyBudget}
+            targetHours={targetHours}
+            hourlyRate={hourlyRate}
+            jarSrc={DEAL_REDEEM_ASSETS.dealJar}
+            doriSrc={DEAL_REDEEM_ASSETS.dealDori}
+            timerSrc={DEAL_REDEEM_ASSETS.dealTimer}
+          />
+        </DealBadgeFullscreen>
+
         <JoystieCalculatorDrawer
           open={calculatorOpen}
           sheetOpen={calculatorOpen && !calcSheetCovered}
@@ -933,7 +1011,7 @@ export function DealRedeemFunnel({
         />
         <HoursEditDrawer
           open={hoursEditOpen}
-          title={hoursEditMode === 'target' ? 'יעד זמן מסך' : 'ממוצע זמן מסך יומי בפועל'}
+          title={hoursEditMode === 'target' ? 'יעד מסך יומי' : 'ממוצע זמן מסך יומי בפועל'}
           value={hoursEditMode === 'target' ? targetHours : exampleHours}
           min={0.5}
           max={hoursEditMode === 'target' ? Math.max(exampleHours, 4) : 8}

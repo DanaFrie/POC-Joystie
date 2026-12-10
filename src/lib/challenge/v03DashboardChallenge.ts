@@ -85,7 +85,8 @@ export function canOpenChildRedemption(
   if (!isV03DealLive(challengeEnabled, challenge)) return false;
   if (!challenge.startDate) return false;
   if (!isRedemptionOpen(new Date(challenge.startDate), now)) return false;
-  if (weeklyUpload?.status === 'approved') return false;
+  // Ops publish is the only thing that opens redeem. An ended week with no publish stays closed.
+  if (weeklyUpload?.status !== 'pending') return false;
   return true;
 }
 

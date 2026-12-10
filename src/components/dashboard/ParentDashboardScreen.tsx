@@ -13,17 +13,25 @@ import nextDynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { DashboardFigmaBackground } from '@/components/dashboard/DashboardFigmaBackground';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
-import { DashboardHeaderMenu } from '@/components/dashboard/DashboardHeaderMenu';
+import {
+  DashboardHeaderMenu,
+  DashboardHeaderProfileMark,
+  DashboardHeaderWhatsAppButton,
+} from '@/components/dashboard/DashboardHeaderMenu';
 import { DashboardEnter } from '@/components/dashboard/DashboardEnter';
 import { DashboardDailyAverageCard } from '@/components/dashboard/DashboardDailyAverageCard';
 import {
   DashboardChallengeBanner,
 } from '@/components/dashboard/DashboardChallengeBanner';
 import { DashboardQuickActions } from '@/components/dashboard/DashboardQuickActions';
+import { DashboardSavingsProgress } from '@/components/dashboard/DashboardSavingsProgress';
 import {
-  DashboardContractImageCard,
-  DashboardDealBadgeCard,
-} from '@/components/dashboard/DashboardQuickActionCards';
+  DashboardDealTermsEditor,
+  DealTermsSundayNotice,
+  type DealTermsDraft,
+} from '@/components/dashboard/DashboardDealTermsEditor';
+import { OvertimeHourSheetHost } from '@/components/deals/OvertimeHourSheet';
+import { DashboardContractImageCard } from '@/components/dashboard/DashboardQuickActionCards';
 import {
   DashboardCompletedDealsView,
   DashboardDealsSection,
@@ -60,15 +68,31 @@ import {
 import { storeDealBadge } from '@/lib/challenge/dealBadge';
 import { updateChild } from '@/lib/api/children';
 import { computeParentDailyAverageMetrics } from '@/lib/dashboard/parentDailyAverage';
-import { getUserChallenges } from '@/lib/api/challenges';
+import { isParentDashboardStatePreview } from '@/lib/dashboard/parentDashboardPreview';
+import { getActiveChallenge, getUserChallenges, updateChallenge } from '@/lib/api/challenges';
+import {
+  opsStageShowsDoriWhatsApp,
+  readFamilyOpsStage,
+} from '@/lib/ops/readFamilyOpsStage';
 import { resolveDashboardChildShareUrl } from '@/lib/api/bondingInvites';
 import { getChildShareCardAccess } from '@/lib/api/shareCard';
-import { loadImageBlob, shareImageFile } from '@/lib/share/shareImage';
+import { loadImageBlob } from '@/lib/share/shareImage';
+import {
+  DORI_WHATSAPP_CONSULT_MESSAGE,
+  DORI_WHATSAPP_PHONE,
+} from '@/constants/whatsapp';
+import { openWhatsAppWithMessage } from '@/lib/share/whatsapp';
+import { formatHebrewHoursLabel } from '@/utils/formatting';
 import { generateChildUrl } from '@/utils/url-encoding';
 import type { DashboardState, WeekDay } from '@/types/dashboard';
 import type { FirestoreChallenge, WeeklyUpload } from '@/types/firestore';
 import { onAuthStateChange } from '@/utils/auth';
 import { isAdminEmail } from '@/lib/auth/adminPreview';
+import {
+  CHILD_DEAL_REDEEM_CHILD_NAME,
+  REDEEM_PREVIEW_GOAL_AMOUNT,
+  REDEEM_PREVIEW_GOAL_NAME,
+} from '@/constants/child-deal-redeem';
 import { createContextLogger } from '@/utils/logger';
 import { PLACEHOLDER_CHILD } from '@/constants/placeholder-child';
 
@@ -137,8 +161,10 @@ type ParentDashboardScreenProps = {
   initialSubscriptionOpen?: boolean;
   /** Open challenge setup + confetti after successful Cardcom checkout. */
   initialChallengeSetupOpen?: boolean;
-  /** Admin-only walkthrough query: deal-setup, deal-close. Child close has its own route. */
+  /** Admin-only walkthrough query: deal-setup, deal-close, or a dashboard state. */
   adminPreview?: string | null;
+  /** When set, challenge history is this list. The screen does not read Firestore. */
+  previewChallenges?: FirestoreChallenge[] | null;
   /** `?skipGame=1` on the deal-close preview. */
   skipGame?: boolean;
   challengeEnabled?: boolean;
@@ -159,6 +185,7 @@ export function ParentDashboardScreen({
   initialSubscriptionOpen = false,
   initialChallengeSetupOpen = false,
   adminPreview = null,
+  previewChallenges = null,
   skipGame = false,
   challengeEnabled = true,
   onRefresh,
@@ -174,6 +201,7 @@ export function ParentDashboardScreen({
   const [setupPreview, setSetupPreview] = useState(false);
   /** Admin walkthrough — close-deal funnels on top of this dashboard. Snake stays in the flow. */
   const [adminRedeem, setAdminRedeem] = useState<'parent' | null>(null);
+  const [adminPreviewAllowed, setAdminPreviewAllowed] = useState(false);
   const [setupExiting, setSetupExiting] = useState(false);
   const setupHostRef = useRef<HTMLDivElement>(null);
   const [setupMetrics, setSetupMetrics] = useState<FunnelViewportMetrics | null>(null);
@@ -183,10 +211,13 @@ export function ParentDashboardScreen({
   const [redemptionDismissedAt, setRedemptionDismissedAt] = useState<number | null>(null);
   const [challengesHistory, setChallengesHistory] = useState<FirestoreChallenge[]>([]);
   const [completedDealsOpen, setCompletedDealsOpen] = useState(false);
+  const [termsEditorOpen, setTermsEditorOpen] = useState(false);
+  const [overtimeInfoOpen, setOvertimeInfoOpen] = useState(false);
+  const [termsNoticeOpen, setTermsNoticeOpen] = useState(false);
+  const [doriGroupWaiting, setDoriGroupWaiting] = useState(false);
   const [contractImageOpen, setContractImageOpen] = useState(false);
   const [contractImageUrl, setContractImageUrl] = useState<string | null>(null);
   const contractBlobRef = useRef<Blob | null>(null);
-  const [dealBadgeOpen, setDealBadgeOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [pageVisible, setPageVisible] = useState(
     () => typeof document === 'undefined' || document.visibilityState === 'visible'
@@ -197,6 +228,7 @@ export function ParentDashboardScreen({
   const weeklyBudget = deriveWeeklyBudget(dashboardData.challenge);
   const hourlyRate = deriveHourlyRate(dashboardData.challenge);
   const estimatedDailyHours = estimatedDailyHoursFromDashboard(dashboardData);
+  const walkthrough = adminPreviewAllowed && isParentDashboardStatePreview(adminPreview);
   const dealSet = isParentChallengeSet(dashboardData.challenge, noChallengeExists);
   const canSetup = canOpenParentChallengeSetup(
     challengeEnabled,
@@ -204,12 +236,8 @@ export function ParentDashboardScreen({
     noChallengeExists
   );
 
-  const countdownStart = dashboardData.challenge.startDate
-    ? new Date(dashboardData.challenge.startDate)
-    : null;
   const countdownTarget = getRedemptionCountdownTarget(dashboardData.challenge.startDate);
   const countdownDone = Boolean(countdownTarget) && now >= (countdownTarget?.getTime() ?? Infinity);
-  const summaryMode = dealSet && countdownDone;
 
   const completedChallenges = useMemo(
     () =>
@@ -221,14 +249,8 @@ export function ParentDashboardScreen({
     [challengesHistory]
   );
 
-  /** Live deal card — not during freemium, setup-empty, or week-summary CTA. */
-  const showActiveDealCard = challengeEnabled && dealSet && !summaryMode;
-  /** Paid, no active deal, never redeemed — first-deal hero. */
-  const showFirstDealHero =
-    challengeEnabled && canSetup && completedChallenges.length === 0 && !dealSet;
-  /** Paid, no active deal, after at least one redemption. */
-  const showEmptyActiveDeals =
-    challengeEnabled && canSetup && completedChallenges.length > 0 && !dealSet;
+  /** Live deal card, including the week that is ready to close. Closing stays in the WhatsApp group. */
+  const showActiveDealCard = dealSet;
   const showQuickActions = true;
 
   const metrics = useMemo(
@@ -263,6 +285,10 @@ export function ParentDashboardScreen({
   }, []);
 
   useEffect(() => {
+    if (walkthrough && previewChallenges) {
+      setChallengesHistory(previewChallenges);
+      return;
+    }
     const parentId = dashboardData.parent.id;
     if (!parentId) return;
     let cancelled = false;
@@ -274,7 +300,7 @@ export function ParentDashboardScreen({
     return () => {
       cancelled = true;
     };
-  }, [dashboardData.parent.id, dashboardData.activeChallengeId]);
+  }, [dashboardData.parent.id, dashboardData.activeChallengeId, previewChallenges, walkthrough]);
 
   const resolveChildShareUrl = useCallback(async () => {
     const parentId = dashboardData.parent.id;
@@ -365,29 +391,6 @@ export function ParentDashboardScreen({
     setContractImageOpen(true);
   }, [resolveContractImageUrl]);
 
-  const handleShareContract = useCallback(async () => {
-    try {
-      let blob = contractBlobRef.current;
-      if (!blob) {
-        const imageUrl = await resolveContractImageUrl();
-        if (!imageUrl) {
-          logger.warn('No contract image to share');
-          return;
-        }
-        blob = await loadImageBlob({ imageUrl });
-        contractBlobRef.current = blob;
-      }
-      await shareImageFile({
-        imageBlob: blob,
-        fileName: 'joystie-handshake.jpg',
-        title: 'Joystie',
-        text: 'החוזה שלנו ב- joystie.com',
-      });
-    } catch (error) {
-      logger.warn('Contract share failed:', error);
-    }
-  }, [resolveContractImageUrl]);
-
   const handleAddToHome = useCallback(async (): Promise<boolean> => {
     ensurePwaInstallListener();
     if (deferredPwaInstall) {
@@ -467,7 +470,7 @@ export function ParentDashboardScreen({
 
   const openParentSetup = () => {
     setSetupExiting(false);
-    setSetupPreview(false);
+    setSetupPreview(walkthrough);
     setAdminRedeem(null);
     setParentSetupOpen(true);
   };
@@ -497,8 +500,8 @@ export function ParentDashboardScreen({
   const appliedAdminPreview = useRef<string | null>(null);
 
   useEffect(() => {
-    const preview = adminPreview;
-    if (preview !== 'deal-setup' && preview !== 'deal-close') {
+    if (!adminPreview) {
+      setAdminPreviewAllowed(false);
       appliedAdminPreview.current = null;
       return undefined;
     }
@@ -506,11 +509,14 @@ export function ParentDashboardScreen({
     let unsubscribe: (() => void) | undefined;
     void onAuthStateChange((user) => {
       if (cancelled) return;
-      if (!isAdminEmail(user?.email)) return;
-      if (appliedAdminPreview.current === preview) return;
-      appliedAdminPreview.current = preview;
+      const allowed = isAdminEmail(user?.email);
+      setAdminPreviewAllowed(allowed);
+      if (!allowed) return;
+      if (adminPreview !== 'deal-setup' && adminPreview !== 'deal-close') return;
+      if (appliedAdminPreview.current === adminPreview) return;
+      appliedAdminPreview.current = adminPreview;
       setSetupExiting(false);
-      if (preview === 'deal-setup') {
+      if (adminPreview === 'deal-setup') {
         setAdminRedeem(null);
         setSetupPreview(true);
         setParentSetupOpen(true);
@@ -565,8 +571,8 @@ export function ParentDashboardScreen({
       openParentSetup();
       return;
     }
-    // Week-summary banner — open parent redemption / week summary.
-    if (countdownDone) {
+    // Ops publish leaves the week pending. Parent settlement sets approved and redeem stays closed.
+    if (countdownDone && weeklyUpload?.status === 'pending') {
       router.push('/deal-redeem');
     }
   };
@@ -587,6 +593,7 @@ export function ParentDashboardScreen({
       weeklyBudget: number;
       hourlyRate: number;
     }) => {
+      if (walkthrough) return;
       const parentId = dashboardData.parent.id;
       if (!parentId) return;
       const { allocateChallengeId } = await import('@/lib/api/challenges');
@@ -621,7 +628,59 @@ export function ParentDashboardScreen({
       }
       await onRefresh();
     },
-    [dashboardData.parent.id, dashboardData.child.id, dashboardData.child.name, onRefresh]
+    [dashboardData.parent.id, dashboardData.child.id, dashboardData.child.name, onRefresh, walkthrough]
+  );
+
+  useEffect(() => {
+    const parentId = dashboardData.parent.id;
+    if (!parentId) return undefined;
+    let cancelled = false;
+    void readFamilyOpsStage(parentId)
+      .then((stage) => {
+        if (!cancelled) setDoriGroupWaiting(opsStageShowsDoriWhatsApp(stage));
+      })
+      .catch(() => {
+        if (!cancelled) setDoriGroupWaiting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dashboardData.parent.id]);
+
+  const handleDealTermsApplied = useCallback(
+    async (next: Pick<DealTermsDraft, 'targetHours' | 'weeklyBudget' | 'hourlyRate'>) => {
+      if (walkthrough) return;
+      const parentId = dashboardData.parent.id;
+      if (!parentId) return;
+      const active = await getActiveChallenge(parentId, false);
+      if (!active) return;
+      const all = await getUserChallenges(parentId);
+      const scheduled = all
+        .filter((challenge) => challenge.status === 'scheduled' && challenge.replacesDealId === active.id)
+        .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+      if (scheduled) {
+        await updateChallenge(scheduled.id, {
+          selectedBudget: next.weeklyBudget,
+          hourlyRate: next.hourlyRate,
+          targetDailyHours: next.targetHours,
+        });
+      } else {
+        const baseline = active.baselineDailyHours ?? estimatedDailyHours;
+        await persistParentChallengeSetup(parentId, dashboardData.child.id || undefined, {
+          weeklyBudget: next.weeklyBudget,
+          hourlyRate: next.hourlyRate,
+          estimatedDailyHours: baseline,
+          projectedRemaining: 0,
+          startDateIso: new Date().toISOString(),
+          redemptionOpenIso: new Date().toISOString(),
+          targetDailyHours: next.targetHours,
+          baselineDailyHours: baseline,
+        });
+      }
+      setTermsNoticeOpen(true);
+      await onRefresh();
+    },
+    [dashboardData.parent.id, dashboardData.child.id, estimatedDailyHours, onRefresh, walkthrough]
   );
 
   useEffect(() => {
@@ -645,8 +704,18 @@ export function ParentDashboardScreen({
 
   const closeSubscription = () => setSubscriptionOpen(false);
 
-  const topBarBalance = dealSet ? weeklyBudget : dashboardData.weeklyTotals?.coinsEarned ?? 0;
   const displayChildName = childName || PLACEHOLDER_CHILD.name;
+  const savingsGoal = storedSavingsGoal(dashboardData.challenge);
+  const savedAmount =
+    (dashboardData.child.cashBalance ?? 0) + (dashboardData.child.earnsBalance ?? 0);
+  const targetHours =
+    dashboardData.challenge.targetDailyHours ??
+    dashboardData.challenge.dailyScreenTimeGoal ??
+    estimatedDailyHours;
+  const screenTimePending = metrics.source !== 'redemption';
+  const showAverageDori = challengeEnabled && (dealSet || !screenTimePending);
+  const preDealLayout = !dealSet;
+  const showWhatsApp = doriGroupWaiting;
 
   return (
     <div
@@ -658,8 +727,13 @@ export function ParentDashboardScreen({
       <DashboardEnter variant="fade" index={0} className="pointer-events-none absolute inset-x-0 top-0 z-20">
         <div className="pointer-events-auto">
           <DashboardTopBar
-            balance={topBarBalance}
-            menuSlot={<DashboardHeaderMenu variant="parent" />}
+            menuSlot={
+              <div className="flex items-center gap-4">
+                <DashboardHeaderMenu variant="parent" />
+                <DashboardHeaderWhatsAppButton />
+              </div>
+            }
+            profileSlot={<DashboardHeaderProfileMark />}
           />
         </div>
       </DashboardEnter>
@@ -695,97 +769,93 @@ export function ParentDashboardScreen({
                 </DashboardEnter>
               ) : (
                 <>
-                  <div
-                    className="flex w-full flex-col items-center"
-                    style={{ gap: PARENT_DASHBOARD_LAYOUT.frame1Gap }}
-                  >
+                  {preDealLayout ? (
+                    <div
+                      className="flex w-full flex-col items-center"
+                      style={{ gap: PARENT_DASHBOARD_LAYOUT.frame1Gap }}
+                    >
+                      <DashboardEnter index={1} className="w-full">
+                        <DashboardDailyAverageCard
+                          childName={displayChildName}
+                          week={displayWeek}
+                          averageMinutes={metrics.averageMinutes}
+                          weekOverWeekPercent={metrics.weekOverWeekPercent}
+                          pending
+                        />
+                      </DashboardEnter>
+                      <DashboardEnter index={2} className="w-full">
+                        <DashboardChallengeBanner
+                          childName={displayChildName}
+                          reductionPercent={reductionPercent}
+                          chip="מוכנים להתחיל?"
+                          headline={`להתחלת הדיל הראשון\nעם ${displayChildName} >>`}
+                          onClick={handleBannerClick}
+                        />
+                      </DashboardEnter>
+                    </div>
+                  ) : (
                     <DashboardEnter index={1} className="w-full">
                       <DashboardDailyAverageCard
                         childName={displayChildName}
                         week={displayWeek}
                         averageMinutes={metrics.averageMinutes}
                         weekOverWeekPercent={metrics.weekOverWeekPercent}
-                        withDori={showActiveDealCard}
+                        withDori={showAverageDori}
+                        pending={screenTimePending}
                       />
                     </DashboardEnter>
+                  )}
 
-                    {!challengeEnabled ? (
-                      <DashboardEnter index={2} className="w-full">
-                        <DashboardChallengeBanner
-                          childName={displayChildName}
-                          reductionPercent={reductionPercent}
-                          onClick={handleBannerClick}
-                          dealActive={false}
-                        />
-                      </DashboardEnter>
-                    ) : null}
-
-                    {showFirstDealHero ? (
-                      <DashboardEnter index={2} className="w-full">
-                        <DashboardChallengeBanner
-                          childName={displayChildName}
-                          reductionPercent={reductionPercent}
-                          headline={`להתחלת הדיל הראשון עם ${displayChildName} >>`}
-                          onClick={handleBannerClick}
-                        />
-                      </DashboardEnter>
-                    ) : null}
-
-                    {showActiveDealCard || showEmptyActiveDeals ? (
-                      <DashboardEnter index={2} className="w-full">
-                        <DashboardDealsSection
-                          childName={displayChildName}
-                          reductionPercent={reductionPercent}
-                          activeChallenge={
-                            showActiveDealCard
-                              ? {
-                                  startDate: dashboardData.challenge.startDate,
-                                  challengeDays: dashboardData.challenge.challengeDays,
-                                  weeklyBudget,
-                                  hourlyRate,
-                                }
-                              : null
-                          }
-                          completedChallenges={completedChallenges}
-                          showEmptyActiveCta={showEmptyActiveDeals}
-                          onCreateDeal={handleCreateDeal}
-                          onOpenCompleted={() => setCompletedDealsOpen(true)}
-                        />
-                      </DashboardEnter>
-                    ) : null}
-
-                    {summaryMode ? (
-                      <DashboardEnter index={2} className="w-full">
-                        <DashboardChallengeBanner
-                          childName={displayChildName}
-                          reductionPercent={reductionPercent}
-                          onClick={handleBannerClick}
-                          dealActive
-                          countdownTarget={countdownTarget}
-                          countdownStart={countdownStart}
-                          summaryMode
-                        />
-                      </DashboardEnter>
-                    ) : null}
-                  </div>
+                  {showActiveDealCard ? (
+                    <DashboardEnter index={2} className="w-full">
+                      <DashboardDealsSection
+                        childName={displayChildName}
+                        reductionPercent={reductionPercent}
+                        activeChallenge={{
+                          startDate: dashboardData.challenge.startDate,
+                          challengeDays: dashboardData.challenge.challengeDays,
+                          weeklyBudget,
+                          hourlyRate,
+                          dailyGoalLabel: formatHebrewHoursLabel(targetHours),
+                        }}
+                        completedChallenges={completedChallenges}
+                        onEditDeal={() => setTermsEditorOpen(true)}
+                        onOvertimeInfo={() => setOvertimeInfoOpen(true)}
+                        onOpenCompleted={() => setCompletedDealsOpen(true)}
+                      />
+                    </DashboardEnter>
+                  ) : null}
 
                   {showQuickActions ? (
                     <DashboardEnter index={3} className="w-full">
-                      {/* TODO: יצירת דיל מסך חדש duplicates the deal banner, which already opens setup or the paywall. */}
                       <DashboardQuickActions
                         childName={displayChildName}
-                        showCreateDeal
+                        showCreateDeal={!dealSet}
+                        createLabel="יצירת דיל ראשון"
+                        showWhatsApp={showWhatsApp}
+                        onWhatsApp={() =>
+                          openWhatsAppWithMessage(
+                            DORI_WHATSAPP_CONSULT_MESSAGE,
+                            DORI_WHATSAPP_PHONE
+                          )
+                        }
                         onCreateDeal={handleCreateDeal}
                         onCopyWalletLink={handleCopyChildUrl}
-                        onShareContract={() => void handleShareContract()}
                         onViewContract={() => void handleViewContract()}
-                        onViewDealBadge={
-                          dealSet ? () => setDealBadgeOpen(true) : undefined
-                        }
                         onAddToHome={handleAddToHome}
                       />
                     </DashboardEnter>
                   ) : null}
+
+                  <DashboardEnter index={4} className="w-full">
+                    <DashboardSavingsProgress
+                      childName={displayChildName}
+                      childGender={dashboardData.child.gender}
+                      savedAmount={savedAmount}
+                      goalName={dealSet ? savingsGoal.name : ''}
+                      goalAmount={dealSet ? savingsGoal.amount : null}
+                    />
+                  </DashboardEnter>
 
                 </>
               )}
@@ -812,10 +882,11 @@ export function ParentDashboardScreen({
               <div data-v03-funnel-canvas className="relative h-full w-full min-h-0">
                 {adminRedeem === 'parent' ? (
                   <DealRedeemFunnel
-                    parentId={dashboardData.parent.id || null}
-                    childName={displayChildName}
-                    savingsGoal={storedSavingsGoal(dashboardData.challenge).name}
-                    savingsGoalAmount={storedSavingsGoal(dashboardData.challenge).amount}
+                    preview
+                    parentId={null}
+                    childName={CHILD_DEAL_REDEEM_CHILD_NAME}
+                    savingsGoal={REDEEM_PREVIEW_GOAL_NAME}
+                    savingsGoalAmount={REDEEM_PREVIEW_GOAL_AMOUNT}
                     startAtInvite
                     skipGame={skipGame}
                     onDismiss={dismissPreviewHost}
@@ -857,6 +928,32 @@ export function ParentDashboardScreen({
         <DashboardSubscriptionOverlay visible onClose={closeSubscription} />
       ) : null}
 
+      <OvertimeHourSheetHost
+        open={overtimeInfoOpen}
+        childName={displayChildName}
+        onClose={() => setOvertimeInfoOpen(false)}
+      />
+
+      <DashboardDealTermsEditor
+        open={termsEditorOpen}
+        initial={{
+          targetHours,
+          weeklyBudget,
+          hourlyRate,
+          averageHours: estimatedDailyHours,
+        }}
+        onClose={() => setTermsEditorOpen(false)}
+        onApplied={(next) => {
+          void handleDealTermsApplied(next).catch((error) => {
+            logger.error('Could not schedule deal terms', error);
+          });
+        }}
+      />
+
+      {termsNoticeOpen ? (
+        <DealTermsSundayNotice onClose={() => setTermsNoticeOpen(false)} />
+      ) : null}
+
       <DashboardContractImageCard
         visible={contractImageOpen}
         imageUrl={contractImageUrl}
@@ -864,18 +961,6 @@ export function ParentDashboardScreen({
         onClose={() => setContractImageOpen(false)}
       />
 
-      <DashboardDealBadgeCard
-        visible={dealBadgeOpen}
-        childName={displayChildName}
-        weeklyBudget={weeklyBudget}
-        targetHours={
-          dashboardData.challenge.targetDailyHours ??
-          dashboardData.challenge.dailyScreenTimeGoal ??
-          estimatedDailyHours
-        }
-        hourlyRate={hourlyRate}
-        onClose={() => setDealBadgeOpen(false)}
-      />
     </div>
   );
 }

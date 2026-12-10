@@ -414,12 +414,19 @@ export async function renderDealBadgeCanvas(input: DealBadgeFields): Promise<HTM
   rateX += rateNumberW;
   ctx.fillText(' פחות', rateX, rateMid);
 
+  const phrase = 'כל שעה מעבר לזמן הזה =';
+  const phraseMax = Math.max(px(40), innerRight - (pillX + pillW) - px(6));
+  let phrasePx = 11;
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `600 ${px(11)}px ${typeface}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
-  ctx.fillText('כל שעה מעבר לזמן הזה =', innerRight, pillY + pillH / 2);
+  while (phrasePx > 7) {
+    ctx.font = `600 ${px(phrasePx)}px ${typeface}`;
+    if (ctx.measureText(phrase).width <= phraseMax) break;
+    phrasePx -= 0.5;
+  }
+  ctx.fillText(phrase, innerRight, pillY + pillH / 2);
 
   ctx.restore();
   return canvas;

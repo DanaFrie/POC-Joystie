@@ -1,110 +1,167 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
-import { formatCountdown } from '@/components/dashboard/DashboardScreenTimeRing';
 import { PARENT_DASHBOARD_ASSETS } from '@/constants/parent-dashboard-layout';
-import { getActiveDealCountdownTarget } from '@/lib/challenge/v03DashboardChallenge';
 import { formatNumber } from '@/utils/formatting';
-
-function pad2(n: number) {
-  return String(Math.max(0, n)).padStart(2, '0');
-}
-
-const DEAL_WAITING_LINE = 'מחכים לכם בוואטסאפ בשבת להתחיל את השבוע';
 
 type DashboardActiveDealCardProps = {
   hourlyRate: number;
-  startDate?: string;
+  weeklyBudget: number;
+  dailyGoalLabel: string;
+  dateLabel: string;
+  onEdit?: () => void;
+  onOvertimeInfo?: () => void;
 };
 
-/** Active deal frame — countdown + ₪/screen-hour only. */
+function DealStat({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: string;
+}) {
+  return (
+    <div className="flex items-center gap-[7px]">
+      <Image src={icon} alt="" width={30} height={30} className="size-[30px] shrink-0" unoptimized />
+      <div className="flex flex-col items-start justify-center gap-[3px]">
+        <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
+          {label}
+        </p>
+        <p className="whitespace-nowrap font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white">
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Weekly deal — collapsed goal row, expands to overtime + edit. */
 export function DashboardActiveDealCard({
   hourlyRate,
-  startDate,
+  weeklyBudget,
+  dailyGoalLabel,
+  dateLabel,
+  onEdit,
+  onOvertimeInfo,
 }: DashboardActiveDealCardProps) {
-  const [now, setNow] = useState(() => Date.now());
-  const countdownTarget = getActiveDealCountdownTarget(startDate, new Date(now));
-
-  useEffect(() => {
-    if (!startDate) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [startDate]);
-
-  const remainingMs = countdownTarget
-    ? Math.max(0, countdownTarget.getTime() - now)
-    : 0;
-  const countdown = formatCountdown(remainingMs);
-  const countdownLabel = `${countdown.days}:${pad2(countdown.hours)}:${pad2(countdown.minutes)}:${pad2(countdown.seconds)}`;
+  const [expanded, setExpanded] = useState(false);
+  const money =
+    weeklyBudget % 1 === 0 ? formatNumber(weeklyBudget, 0) : formatNumber(weeklyBudget, 1);
+  const rate =
+    hourlyRate % 1 === 0 ? formatNumber(hourlyRate, 0) : formatNumber(hourlyRate, 1);
 
   return (
     <div
-      className="relative flex w-full items-center justify-between gap-2 rounded-[32px] border border-[#40626A] bg-white/5 py-[25px] pe-3 ps-6"
+      className="relative flex w-full flex-col gap-5 rounded-[32px] border border-[#40626A] bg-white/5 py-[25px] pe-5 ps-3"
       dir="rtl"
     >
-      {countdownTarget ? (
-        <div className="flex flex-col items-center justify-center gap-[3px]">
-          <div className="flex items-center justify-center gap-[3px]">
-            <span className="relative size-[18px] shrink-0 overflow-hidden">
-              <Image
-                src={PARENT_DASHBOARD_ASSETS.timeCircle}
-                alt=""
-                width={18}
-                height={18}
-                className="size-[18px]"
-                unoptimized
-              />
-            </span>
-            <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
-              ספירה לאחור
+      <div className="absolute -top-[13px] right-5 flex items-center gap-2">
+        {dateLabel ? (
+          <div className="flex h-[23px] items-center justify-center rounded-[32px] border border-[#40626A] bg-[#122729] px-3">
+            <p className="whitespace-nowrap text-center font-simpler text-[13px] font-normal leading-[1.3] text-white">
+              {dateLabel}
             </p>
           </div>
-          <p
-            className="whitespace-nowrap text-right font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white"
-            dir="ltr"
-          >
-            {countdownLabel}
+        ) : null}
+        <div className="flex h-[23px] items-center justify-center gap-0.5 rounded-[32px] border border-[#40626A] bg-[#122729] px-3">
+          <Image
+            src={PARENT_DASHBOARD_ASSETS.dealPower}
+            alt=""
+            width={16}
+            height={16}
+            className="size-4"
+            unoptimized
+          />
+          <p className="whitespace-nowrap text-center font-simpler text-[13px] font-normal leading-[1.3] text-white">
+            פעיל
           </p>
         </div>
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-[3px]">
-          <span className="relative size-[18px] shrink-0 overflow-hidden">
-            <Image
-              src={PARENT_DASHBOARD_ASSETS.timeCircle}
-              alt=""
-              width={18}
-              height={18}
-              className="size-[18px]"
-              unoptimized
-            />
-          </span>
-          <p className="text-right font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
-            {DEAL_WAITING_LINE}
-          </p>
-        </div>
-      )}
-
-      <div className="flex flex-col items-start justify-center gap-[3px]">
-        <div className="flex items-center justify-start gap-[3px]">
-          <p className="whitespace-nowrap text-right font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
-            מחיר שעת מסך
-          </p>
-          <span className="relative size-[18px] shrink-0 overflow-hidden">
-            <Image
-              src={PARENT_DASHBOARD_ASSETS.dealHourInfo}
-              alt=""
-              width={18}
-              height={18}
-              className="size-[18px]"
-              unoptimized
-            />
-          </span>
-        </div>
-        <p className="whitespace-nowrap text-right font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white">
-          ₪{formatNumber(hourlyRate, 1)} לשעה
-        </p>
       </div>
+
+      <div className="flex w-full items-center justify-between">
+        <div className="flex items-center gap-[15px]">
+          <DealStat
+            label="יעד יומי"
+            value={dailyGoalLabel}
+            icon={PARENT_DASHBOARD_ASSETS.dealPhone}
+          />
+          <span className="h-[33px] w-px shrink-0 bg-white/20" aria-hidden />
+          <DealStat
+            label="דמי כיס"
+            value={`₪${money}`}
+            icon={PARENT_DASHBOARD_ASSETS.dealCoins}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((open) => !open)}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/5"
+          aria-expanded={expanded}
+          aria-label={expanded ? 'סגירת פרטי הדיל' : 'פתיחת פרטי הדיל'}
+        >
+          <Image
+            src={PARENT_DASHBOARD_ASSETS.dealChevron}
+            alt=""
+            width={8}
+            height={14}
+            className={`h-[14px] w-2 ${expanded ? 'rotate-90' : '-rotate-90'}`}
+            unoptimized
+          />
+        </button>
+      </div>
+
+      {expanded ? (
+        <div className="flex w-full flex-col gap-5 ps-3">
+          <div className="h-px w-full bg-white/15" />
+          <div className="flex w-full items-center justify-between">
+            <div className="flex flex-col items-start justify-center gap-[3px]">
+              <div className="flex items-center gap-[3px]">
+                <button
+                  type="button"
+                  onClick={onOvertimeInfo}
+                  aria-label="מה זה שעת מסך חורגת?"
+                  className="relative flex size-[18px] shrink-0 items-center justify-center before:absolute before:-inset-2 before:content-['']"
+                >
+                  <Image
+                    src={PARENT_DASHBOARD_ASSETS.dealInfo}
+                    alt=""
+                    width={18}
+                    height={18}
+                    className="size-[18px]"
+                    unoptimized
+                  />
+                </button>
+                <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-[#97ABB1]">
+                  שווי שעה חורגת
+                </p>
+              </div>
+              <p className="whitespace-nowrap font-simpler text-[16px] font-bold leading-[1.28] tracking-[-0.32px] text-white">
+                {`₪${rate} לשעה`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="flex items-center gap-2 rounded-[46px] bg-[#254851] px-2.5 py-1"
+            >
+              <p className="whitespace-nowrap text-center font-simpler text-[14px] font-normal leading-[1.25] tracking-[-0.28px] text-white">
+                עריכת דיל
+              </p>
+              <Image
+                src={PARENT_DASHBOARD_ASSETS.dealEditIcon}
+                alt=""
+                width={14}
+                height={14}
+                className="size-3.5"
+                unoptimized
+              />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

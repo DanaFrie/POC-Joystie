@@ -6,8 +6,11 @@
 /** Top inset for foreground column (below safe area — applied via CSS + optional override). */
 export const FUNNEL_FOREGROUND_PAD_TOP_PX = 72;
 
-/** Bottom inset above home indicator (paired with env(safe-area-inset-bottom) in components). */
-export const FUNNEL_FOREGROUND_PAD_BOTTOM_PX = 34;
+/**
+ * Bottom inset under the last row (paired with env(safe-area-inset-bottom) in components).
+ * The Figma home-indicator band is preview chrome — real devices reserve it via the safe area.
+ */
+export const FUNNEL_FOREGROUND_PAD_BOTTOM_PX = 20;
 
 /** Minimum gap between foreground sections — never collapse below this. */
 export const FUNNEL_SECTION_GAP_MIN_PX = 12;
@@ -34,8 +37,11 @@ export const FUNNEL_FOOTER_SHELL_PAD_TOP_PX = 20;
 /** Gap between CTA and optional login link row (or home-indicator spacer). */
 export const FUNNEL_FOOTER_INNER_GAP_PX = 15;
 
-/** Empty row below CTA — Figma home-indicator reserve (no content). */
-export const FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX = 32;
+/** Minimum empty row below the last footer row (after the 15px inner gap). */
+export const FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX = 5;
+
+/** Bottom spacer height — grows to the device safe area, never the Figma 32px indicator band. */
+export const FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT = `max(${FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX}px, calc(env(safe-area-inset-bottom, 0px) - ${FUNNEL_FOOTER_INNER_GAP_PX}px))`;
 
 /** Login link row approximate height. */
 export const FUNNEL_FOOTER_LOGIN_ROW_H_PX = 22;

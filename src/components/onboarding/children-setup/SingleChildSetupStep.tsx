@@ -5,7 +5,7 @@ import { ChildDetailsFormBlock } from '@/components/onboarding/children-details/
 import { OnboardingLazyImage } from '@/components/onboarding/OnboardingLazyImage';
 import { FunnelInlineActions } from '@/components/ui/funnel-layout';
 import { ONBOARDING_CHILDREN_PHONE_IMAGE } from '@/constants/onboarding-figma';
-import { FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX } from '@/constants/funnel-vertical-layout';
+import { FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT } from '@/constants/funnel-vertical-layout';
 import type { OnboardingChildDraft } from '@/lib/onboarding/childrenDetails';
 import type { OnboardingChildDeviceType } from '@/lib/onboarding/childDeviceType';
 
@@ -136,7 +136,7 @@ export function SingleChildSetupStep({
         </FunnelInlineActions>
         <div
           className="w-full shrink-0"
-          style={{ height: FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX }}
+          style={{ height: FUNNEL_FOOTER_BOTTOM_SPACER_HEIGHT }}
           aria-hidden
         />
       </div>

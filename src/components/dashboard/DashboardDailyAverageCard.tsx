@@ -15,6 +15,8 @@ type DashboardDailyAverageCardProps = {
   averageMinutes?: number;
   /** Active-deal hero — Dori + RTL copy block (Figma 14293:26363). */
   withDori?: boolean;
+  /** No redeemed week yet — dash and the first-deal caption. */
+  pending?: boolean;
 };
 
 function averageDailyMinutes(week: WeekDay[]): number {
@@ -53,6 +55,7 @@ export function DashboardDailyAverageCard({
   weekOverWeekPercent = null,
   averageMinutes: averageMinutesProp,
   withDori = false,
+  pending = false,
 }: DashboardDailyAverageCardProps) {
   const averageMinutes = averageMinutesProp ?? averageDailyMinutes(week);
   const comparison =
@@ -60,13 +63,10 @@ export function DashboardDailyAverageCard({
       ? '0% ביחס לשבוע שעבר'
       : `${weekOverWeekPercent > 0 ? '+' : ''}${weekOverWeekPercent}% ביחס לשבוע שעבר`;
 
-  const title = withDori
-    ? childName
-      ? `זמן מסך יומי של ${childName} השבוע`
-      : 'זמן מסך יומי השבוע'
-    : childName
-      ? `ממוצע דק׳ יומי של ${childName}`
-      : 'ממוצע דק׳ יומי';
+  const title = childName
+    ? `זמן מסך יומי ממוצע של ${childName}`
+    : 'זמן מסך יומי ממוצע';
+  const valueLabel = pending ? '-' : `${averageMinutes} דק׳`;
 
   if (withDori) {
     return (
@@ -102,15 +102,15 @@ export function DashboardDailyAverageCard({
           </p>
           <div className="flex flex-col items-start gap-[5px]">
             <p className="text-right font-simpler text-[36px] font-bold leading-[1.1] tracking-[-1.08px] text-white">
-              {averageMinutes} דק׳
+              {valueLabel}
             </p>
             <div
-              className="inline-flex items-center gap-1.5 rounded-[9.19px] px-1.5 py-0.5 opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-[9.19px] px-1.5 pb-0.5 pt-[3px] opacity-40"
               style={{ background: '#172A2C' }}
             >
-              <TrendIcon />
-              <p className="whitespace-nowrap text-right font-simpler text-[13px] font-normal leading-[16.9px] text-white">
-                {comparison}
+              {pending ? null : <TrendIcon />}
+              <p className="whitespace-nowrap text-right font-simpler text-[13px] font-normal leading-[1.3] text-white">
+                {pending ? 'בסוף הדיל הראשון יוצגו הנתונים' : comparison}
               </p>
             </div>
           </div>
@@ -134,16 +134,16 @@ export function DashboardDailyAverageCard({
 
         <div className="flex flex-col items-center justify-center gap-[3px]">
           <p className="whitespace-nowrap font-simpler text-[36px] font-bold leading-[1.1] tracking-[-1.08px] text-white">
-            {averageMinutes} דק׳
+            {valueLabel}
           </p>
 
           <div
-            className="inline-flex items-center gap-1.5 rounded-[9.19px] px-1.5 py-0.5 opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-[9.19px] px-1.5 pb-0.5 pt-[3px] opacity-40"
             style={{ background: '#172A2C' }}
           >
-            <TrendIcon />
-            <p className="whitespace-nowrap text-center font-simpler text-[13px] font-normal leading-[16.9px] text-white">
-              {comparison}
+            {pending ? null : <TrendIcon />}
+            <p className="whitespace-nowrap text-center font-simpler text-[13px] font-normal leading-[1.3] text-white">
+              {pending ? 'בסוף הדיל הראשון יוצגו הנתונים' : comparison}
             </p>
           </div>
         </div>

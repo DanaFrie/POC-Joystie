@@ -255,9 +255,8 @@ async function signInWithProviderPopup(providerId: OAuthProviderId): Promise<OAu
     const provider = await createConfiguredOAuthProvider(providerId);
 
     oauthLog.log('popup:start', { providerId });
-    // TODO: Popup URL is https://<authDomain>/__/auth/handler and shows the Firebase
-    // project id. A custom Hosting auth domain must serve that handler before the
-    // authDomain secret changes. See the TODO on authDomain in src/lib/firebase.ts.
+    // TODO: Popup stays on the firebaseapp.com host until auth.joystie.com serves
+    // /__/auth/handler. See the TODO on authDomain in src/lib/firebase.ts.
     const credential = await signInWithPopup(auth, provider);
     const isNewUser = await resolveIsNewUser(credential);
     const displayName = resolveOAuthDisplayName(credential);

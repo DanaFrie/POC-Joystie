@@ -434,7 +434,6 @@ function buildToday(
   
   return {
     date: todayDateStr,
-    hebrewDate: '', // TODO: Calculate Hebrew date if needed
     screenshotStatus,
     screenTimeUsed: day.screenTimeUsed || 0,
     screenTimeGoal: day.screenTimeGoal || dailyGoalHours,
@@ -504,14 +503,11 @@ function buildBootstrapDashboardState(
     parent: {
       name: user.firstName || 'הורה',
       id: user.id,
-      googleAuth: {},
-      profilePicture: '',
       gender: normalizeParentGender(user.gender),
     },
     child: {
       name: child.name,
       id: child.id,
-      profilePicture: child.profilePicture || '',
       gender: child.gender,
       nickname: child.nickname,
       changes: child.changes,
@@ -531,7 +527,6 @@ function buildBootstrapDashboardState(
     },
     today: {
       date: '',
-      hebrewDate: '',
       screenshotStatus: 'pending',
       screenTimeUsed: 0,
       screenTimeGoal: 0,
@@ -556,7 +551,6 @@ function buildBootstrapDashboardState(
  */
 export async function getDashboardData(parentId: string, useCache: boolean = true): Promise<DashboardState | null> {
   const { promoteScheduledDeal } = await import('@/lib/challenge/v03ChallengeFirestore');
-  // TODO(code-review): scheduled-deal handoff runs here, on dashboard load. See promoteScheduledDeal.
   const promoted = await promoteScheduledDeal(parentId);
   // Check cache first
   if (useCache && !promoted) {
@@ -627,14 +621,11 @@ export async function getDashboardData(parentId: string, useCache: boolean = tru
       parent: {
         name: user.firstName || 'הורה',
         id: user.id,
-        googleAuth: {}, // TODO: Add if needed
-        profilePicture: '', // TODO: Add if available
         gender: normalizeParentGender(user.gender),
       },
       child: {
         name: child.name,
         id: child.id,
-        profilePicture: child.profilePicture || '',
         gender: child.gender,
         nickname: child.nickname,
         changes: child.changes,
@@ -649,6 +640,7 @@ export async function getDashboardData(parentId: string, useCache: boolean = tru
       week,
       weeklyTotals,
       lastWeeklyAvgMinutes,
+      weeklyUpload: challenge.weeklyUpload,
       challengeNotStarted: challengeNotStarted,
       challengeStartDate: challenge.startDate,
       activeChallengeId: challenge.id

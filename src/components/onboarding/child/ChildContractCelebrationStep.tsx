@@ -17,6 +17,7 @@ import {
   CHILD_PARENT_SUGGESTED_ACCEPT_CELEBRATION_SUBTITLE,
   CHILD_PARENT_SUGGESTED_ACCEPT_CELEBRATION_TITLE,
 } from '@/lib/onboarding/childPostGameCopy';
+import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
 
 type ChildContractCelebrationStepProps = {
   onContinue?: () => void;
@@ -61,7 +62,7 @@ export function ChildContractCelebrationStep({ onContinue }: ChildContractCelebr
         />
       </div>
 
-      <FunnelStepForeground fitViewport distribution="between" padTopPx={0} padBottomPx={34}>
+      <FunnelStepForeground fitViewport distribution="between" padTopPx={0} padBottomPx={FUNNEL_FOREGROUND_PAD_BOTTOM_PX}>
         <FunnelStepSection className="flex min-h-0 flex-1 flex-col items-center justify-center">
           <div
             className="flex w-full max-w-v03-content flex-col items-center"

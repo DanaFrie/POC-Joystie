@@ -20,14 +20,11 @@ export function createChallengeTestDashboardState(
     parent: {
       name: overrides?.parentName ?? 'דנה',
       id: 'test-parent',
-      googleAuth: {},
-      profilePicture: '',
       gender: overrides?.parentGender ?? 'female',
     },
     child: {
       name: overrides?.childName ?? PLACEHOLDER_CHILD.name,
       id: 'test-child',
-      profilePicture: '',
       gender: overrides?.childGender ?? PLACEHOLDER_CHILD.gender,
       nickname: '',
     },
@@ -43,7 +40,6 @@ export function createChallengeTestDashboardState(
     },
     today: {
       date: '',
-      hebrewDate: '',
       screenshotStatus: 'pending',
       screenTimeUsed: 0,
       screenTimeGoal: dailyHours,

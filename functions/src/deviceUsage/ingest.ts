@@ -68,14 +68,14 @@ export const ingestDeviceUsage = functions.https.onCall(
     const today = localDate(now, String(tz));
     const earliest = shiftIsoDate(today, -(WINDOW_DAYS - 1));
     const latest = shiftIsoDate(today, 1);
-    const valid: FirestoreDeviceUsageDay[] = [];
+    const byDate = new Map<string, FirestoreDeviceUsageDay>();
     const computedAt = new Date(now).toISOString();
     for (const day of days) {
       const date = String(day?.date ?? '');
       const minutes = Number(day?.minutes);
       if (!isIsoDate(date) || date < earliest || date > latest) continue;
       if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) continue;
-      valid.push({
+      byDate.set(date, {
         date,
         minutes,
         tz: String(tz).slice(0, 64),
@@ -83,6 +83,7 @@ export const ingestDeviceUsage = functions.https.onCall(
         appVersion: String(appVersion).slice(0, 32),
       });
     }
+    const valid = [...byDate.values()];
 
     const db = admin.firestore();
     const childRef = db.collection('children').doc(childId);

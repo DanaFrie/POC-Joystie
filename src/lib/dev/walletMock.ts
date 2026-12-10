@@ -54,11 +54,10 @@ export function walletMockState(scenario: WalletMockScenario): {
   const startDaysAgo = scenario === 'redeem' ? 7 : 2;
   const dealActive = scenario === 'running' || scenario === 'redeem';
   const dashboardData: DashboardState = {
-    parent: { name: 'דנה', id: 'mock-parent', googleAuth: {}, profilePicture: '', gender: 'female' },
+    parent: { name: 'דנה', id: 'mock-parent', gender: 'female' },
     child: {
       name: PLACEHOLDER_CHILD.name,
       id: 'mock-child',
-      profilePicture: '',
       gender: PLACEHOLDER_CHILD.gender,
       cashBalance: scenario === 'before' ? 0 : 84,
       earnsBalance: scenario === 'before' ? 0 : 36,
@@ -78,7 +77,6 @@ export function walletMockState(scenario: WalletMockScenario): {
     },
     today: {
       date: daysAgoIso(0),
-      hebrewDate: '',
       screenshotStatus: 'pending',
       screenTimeUsed: 0,
       screenTimeGoal: 3,
