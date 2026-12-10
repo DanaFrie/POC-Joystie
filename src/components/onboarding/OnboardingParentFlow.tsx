@@ -193,7 +193,10 @@ import {
   FunnelStepRoot,
   FunnelStepSection,
 } from '@/components/ui/funnel-layout';
-import { FUNNEL_FOREGROUND_PAD_BOTTOM_PX } from '@/constants/funnel-vertical-layout';
+import {
+  FUNNEL_FOREGROUND_PAD_BOTTOM_PX,
+  FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX,
+} from '@/constants/funnel-vertical-layout';
 
 const logger = createContextLogger('OnboardingParentFlow');
 
@@ -1852,11 +1855,11 @@ export function OnboardingParentFlow({
             >
               <FunnelStepMain
                 scroll
-                hideScrollbar={false}
                 scrollRef={signupScrollRef}
                 className="relative min-h-0 w-full flex-1"
+                footerOverlayReservePx={FUNNEL_FOOTER_HOME_INDICATOR_SPACER_PX}
               >
-                <div className="relative z-[20] mx-auto flex w-v03-content flex-col items-stretch gap-5 pb-5">
+                <div className="relative z-[20] mx-auto flex w-v03-content flex-col items-stretch gap-5">
                   <OnboardingSignupForm
                     values={values}
                     errors={errors}
@@ -1866,23 +1869,16 @@ export function OnboardingParentFlow({
                     onOAuthApple={() => handleOAuth('apple')}
                     oauthDisabled={isRegistering}
                     oauthPickerOpen={oauthDialogOpen}
+                    isRegistering={isRegistering}
+                    onRegister={handleRegister}
+                    ctaDisabled={
+                      isRegistering ||
+                      oauthDialogOpen !== null ||
+                      oauthTermsGateProvider !== null
+                    }
                   />
                 </div>
               </FunnelStepMain>
-              <FunnelStepFooter
-                className="v03-funnel-enter-3 mt-auto"
-                variant="accent"
-                showLoginLink
-                disabled={
-                  isRegistering ||
-                  oauthDialogOpen !== null ||
-                  oauthTermsGateProvider !== null
-                }
-                onClick={handleRegister}
-                errorMessage={errors._general}
-              >
-                {isRegistering ? 'נרשמים...' : 'הרשמה'}
-              </FunnelStepFooter>
             </FunnelStepForeground>
             {oauthTermsGateProvider ? (
               <SignupOAuthTermsSheet

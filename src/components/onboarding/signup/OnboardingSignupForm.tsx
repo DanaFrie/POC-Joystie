@@ -1,5 +1,6 @@
 'use client';
 
+import { FunnelInlineActions } from '@/components/ui/funnel-layout';
 import { SignupIntroSection } from '@/components/onboarding/signup/SignupIntroSection';
 import { SignupTermsConsent } from '@/components/onboarding/signup/SignupTermsConsent';
 
@@ -22,6 +23,9 @@ type OnboardingSignupFormProps = {
   oauthDisabled?: boolean;
   /** Google/Apple picker open — disable form, keep signup screen visible */
   oauthPickerOpen?: 'google' | 'apple' | null;
+  isRegistering?: boolean;
+  onRegister?: () => void;
+  ctaDisabled?: boolean;
 };
 
 const fieldWrapClass = 'flex w-full flex-col items-start gap-0.5';
@@ -75,7 +79,7 @@ function SignupField({
   );
 }
 
-/** Divider + email/password fields (below intro); the CTA lives in the step footer. */
+/** Divider + email/password fields (below intro) + inline CTA. */
 export function OnboardingSignupForm({
   values,
   errors,
@@ -85,6 +89,9 @@ export function OnboardingSignupForm({
   onOAuthApple,
   oauthDisabled = false,
   oauthPickerOpen = null,
+  isRegistering = false,
+  onRegister,
+  ctaDisabled = false,
 }: OnboardingSignupFormProps) {
   const formLocked = oauthPickerOpen !== null;
 
@@ -172,6 +179,17 @@ export function OnboardingSignupForm({
           </div>
         </div>
       </div>
+
+      <FunnelInlineActions
+        className="v03-funnel-enter-3 mt-5"
+        variant="accent"
+        showLoginLink
+        disabled={ctaDisabled || formLocked}
+        onClick={onRegister}
+        errorMessage={errors._general}
+      >
+        {isRegistering ? 'נרשמים...' : 'הרשמה'}
+      </FunnelInlineActions>
     </div>
   );
 }
