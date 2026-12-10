@@ -77,6 +77,8 @@ export type ChildRedeemSavings = {
   goalAmount: number | null;
   /** Goal savings already kept, plus this week's pocket when that week is not settled yet. */
   savedTotal: number;
+  /** Pocket ops saved for the open week. The child chooses cash or savings against this. */
+  weekPocket: number;
   /** Screen hours ops entered for the open week. 0 when that week has no minutes. */
   weekHours: number;
   /** This close: redeemed deals so far, plus one when this close is not stored yet. */
@@ -183,6 +185,7 @@ export async function loadChildRedeemSavings(parentId: string): Promise<ChildRed
     goalName,
     goalAmount,
     savedTotal: roundMoney(Math.max(earns, roundMoney(settledEarn, 1)) + pending, 1),
+    weekPocket: active ? openWeekPocket(active) : 0,
     weekHours: weekSavedHours(active?.weeklyUpload?.processedData),
     redeemedDealNumber: thisCloseAlreadyStored ? Math.max(1, redeemedDeals) : redeemedDeals + 1,
   };
@@ -393,6 +396,11 @@ export async function persistParentRedeemApproval(parentId: string): Promise<voi
   if (plan.sundays.length === 0) {
     throw new Error('אין שבוע פתוח לסגירה.');
   }
+  // TODO: Review before the next dealing fix. This is not a transaction.
+  // The week is marked done before the child's balance is updated. If the
+  // balance write fails, a retry finds no open Sunday and throws
+  // "אין שבוע פתוח לסגירה", so the week stays closed and the child is never paid.
+  // Two overlapping approvals can both pass the done-check and add the pocket twice.
   const redeemedAt = new Date().toISOString();
   for (const id of plan.sundays) {
     await upsertDealWeek(deal.id, {

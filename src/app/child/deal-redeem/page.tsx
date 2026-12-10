@@ -33,7 +33,10 @@ function ChildDealRedeemPageContent() {
   const [savingsGoalAmount, setSavingsGoalAmount] = useState<number | null>(null);
   const [savedTotal, setSavedTotal] = useState<number | null>(null);
   const [redeemedDealNumber, setRedeemedDealNumber] = useState(1);
+  const [weekPocket, setWeekPocket] = useState<number | null>(null);
   const [weekHours, setWeekHours] = useState<number | null>(null);
+  const [savingsReady, setSavingsReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!preview) clearStalePreviewState();
@@ -89,6 +92,8 @@ function ChildDealRedeemPageContent() {
   useEffect(() => {
     if (!parentId || preview) return;
     let cancelled = false;
+    setSavingsReady(false);
+    setLoadError(null);
     void loadChildRedeemSavings(parentId)
       .then((savings) => {
         if (cancelled) return;
@@ -97,9 +102,13 @@ function ChildDealRedeemPageContent() {
         setSavingsGoalAmount(savings.goalAmount);
         setSavedTotal(savings.savedTotal);
         setRedeemedDealNumber(savings.redeemedDealNumber);
+        setWeekPocket(savings.weekPocket);
         setWeekHours(savings.weekHours);
+        setSavingsReady(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadError('לא הצלחנו לטעון את דמי הכיס.');
+      });
     return () => {
       cancelled = true;
     };
@@ -107,6 +116,14 @@ function ChildDealRedeemPageContent() {
 
   if (!parentId && !previewUnlocked) {
     return <FunnelRouteLoading headline="מתחברים" surface="dark" cover="funnel" />;
+  }
+
+  if (parentId && !savingsReady) {
+    return loadError ? (
+      <FunnelRouteLoading headline={loadError} surface="dark" cover="funnel" />
+    ) : (
+      <FunnelRouteLoading headline="מתחברים" surface="dark" cover="funnel" />
+    );
   }
 
   return (
@@ -118,6 +135,7 @@ function ChildDealRedeemPageContent() {
       savingsGoalAmount={savingsGoalAmount}
       savedTotal={savedTotal}
       redeemedDealNumber={redeemedDealNumber}
+      weekPocket={weekPocket}
       weekHours={weekHours}
       zeroSavings={previewUnlocked && zero}
       sameAccountChild={false}

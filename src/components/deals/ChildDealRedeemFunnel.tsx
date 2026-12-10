@@ -46,6 +46,14 @@ import {
 } from '@/constants/funnel-vertical-layout';
 import { formatNumber } from '@/utils/formatting';
 
+/** Weekly screen hours as a daily clock, matching the jar card's "שעות ביום". */
+function formatDailyScreenClock(weekHours: number): string {
+  const dailyMinutes = Math.max(0, Math.round((weekHours / 7) * 60));
+  const hours = Math.floor(dailyMinutes / 60);
+  const minutes = dailyMinutes % 60;
+  return `${hours}:${String(minutes).padStart(2, '0')}`;
+}
+
 const TOTAL = CHILD_DEAL_REDEEM_STEPS.length;
 const CHILD_STEP_KEY = 'joystie-child-redeem-step';
 const FINAL_STEP = CHILD_DEAL_REDEEM_STEPS.findIndex((s) => s.id === 'final');
@@ -160,6 +168,7 @@ export function ChildDealRedeemFunnel({
   savingsGoalAmount = null,
   savedTotal,
   redeemedDealNumber = 1,
+  weekPocket = null,
   weekHours = null,
 }: {
   startAtGame?: boolean;
@@ -182,12 +191,14 @@ export function ChildDealRedeemFunnel({
   savingsGoal?: string;
   savingsGoalAmount?: number | null;
   /**
-   * Aggregated goal savings. `null` while the page is still loading.
-   * Omitted: the demo amount.
+   * Aggregated goal savings for the ring. `null` while the page is still loading.
+   * Preview passes the demo amount.
    */
   savedTotal?: number | null;
   /** Which close this is: 1 = ראשון, 2 = שני, and so on. */
   redeemedDealNumber?: number;
+  /** Pocket ops saved for this week. The jar and the payout choice show this. Preview ignores it. */
+  weekPocket?: number | null;
   /** Screen hours ops entered for this week. Preview ignores this and uses the mock. */
   weekHours?: number | null;
 }) {
@@ -210,7 +221,7 @@ export function ChildDealRedeemFunnel({
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [payoutError, setPayoutError] = useState<string | null>(null);
   const [invitePhase, setInvitePhase] = useState<'enter' | 'exit'>('enter');
-  /** Zero jar only when the admin preview page passes it. */
+  /** Preview `?zero=1`. A live week with no pocket is zero on its own. */
   const [isZeroSavings, setIsZeroSavings] = useState(zeroSavings);
   /** Positive final fades the bucket still in when the clip ends. */
   const [finalHero, setFinalHero] = useState<'video' | 'still'>('video');
@@ -219,6 +230,22 @@ export function ChildDealRedeemFunnel({
   useEffect(() => {
     setIsZeroSavings(zeroSavings);
   }, [zeroSavings]);
+
+  const pocketShekels = preview
+    ? isZeroSavings
+      ? 0
+      : CHILD_DEAL_REDEEM_AMOUNT
+    : weekPocket;
+  const zeroJar = pocketShekels === 0;
+  const amountLabel = pocketShekels == null ? '' : formatNumber(pocketShekels, 1);
+  const screenHours = preview
+    ? isZeroSavings
+      ? CHILD_DEAL_REDEEM_SCREEN_HOURS_ZERO
+      : CHILD_DEAL_REDEEM_SCREEN_HOURS
+    : formatDailyScreenClock(weekHours ?? 0);
+  const savedHoursLabel = preview
+    ? String(CHILD_DEAL_REDEEM_SAVED_HOURS)
+    : formatNumber(weekHours ?? 0, 1);
 
   useLayoutEffect(() => {
     if (step !== FINAL_STEP) return;
@@ -235,7 +262,7 @@ export function ChildDealRedeemFunnel({
     }
     const showStill = () => setFinalHero('still');
     const onEnded = () => {
-      if (!isZeroSavings) showStill();
+      if (!zeroJar) showStill();
     };
     video.addEventListener('ended', onEnded);
     video.addEventListener('error', showStill);
@@ -244,7 +271,7 @@ export function ChildDealRedeemFunnel({
       video.removeEventListener('ended', onEnded);
       video.removeEventListener('error', showStill);
     };
-  }, [step, isZeroSavings]);
+  }, [step, zeroJar]);
 
   const go = (
     n: number,
@@ -427,17 +454,12 @@ export function ChildDealRedeemFunnel({
     return () => window.clearTimeout(enter);
   }, [step]);
 
-  const amountLabel = isZeroSavings ? '0' : formatNumber(CHILD_DEAL_REDEEM_AMOUNT, 1);
-  const ringAmountLabel = isZeroSavings
-    ? '0'
-    : typeof savedTotal === 'number'
+  const ringAmountLabel =
+    typeof savedTotal === 'number'
       ? formatNumber(savedTotal, 1)
       : savedTotal === null
         ? ''
         : amountLabel;
-  const screenHours = isZeroSavings
-    ? CHILD_DEAL_REDEEM_SCREEN_HOURS_ZERO
-    : CHILD_DEAL_REDEEM_SCREEN_HOURS;
   const jarReady = jarPhase >= 2;
   const revealJarCard = () => {
     if (jarPhase !== 0) return;
@@ -465,7 +487,7 @@ export function ChildDealRedeemFunnel({
   };
 
   const continueAfterJar = () => {
-    if (!isZeroSavings) {
+    if (!zeroJar) {
       next();
       return;
     }
@@ -1046,7 +1068,7 @@ export function ChildDealRedeemFunnel({
                       />
                     </div>
                     <p className="w-full text-center font-rubik text-[clamp(13px,2.4dvh,18px)] font-semibold leading-[1.28] tracking-[-1.08px] text-white">
-                      {isZeroSavings ? (
+                      {zeroJar ? (
                         <>
                           {`${CHILD}, לא נשאר לנו דמי כיס השבוע :(`}
                           <br />
@@ -1056,7 +1078,7 @@ export function ChildDealRedeemFunnel({
                         <>
                           {`כל הכבוד ${CHILD}!`}
                           <br />
-                          {`חסכת ${preview || weekHours == null ? CHILD_DEAL_REDEEM_SAVED_HOURS : formatNumber(weekHours, 1)} שעות במסך השבוע. זה מדהים!`}
+                          {`חסכת ${savedHoursLabel} שעות במסך השבוע. זה מדהים!`}
                         </>
                       )}
                     </p>
@@ -1087,7 +1109,7 @@ export function ChildDealRedeemFunnel({
             </div>
 
             <CtaBar>
-              {payoutError && isZeroSavings ? (
+              {payoutError && zeroJar ? (
                 <p className="w-v03-content text-center font-simpler text-sm text-red-300">{payoutError}</p>
               ) : null}
               <button
@@ -1180,7 +1202,7 @@ export function ChildDealRedeemFunnel({
               <div className="flex w-full max-w-v03-content flex-col gap-[clamp(12px,2.5dvh,19px)] pb-2">
                 <ParentRoleCard
                   label="לחסכון שלי"
-                  subtitle={CHILD_DEAL_REDEEM_GOAL_LABEL}
+                  subtitle={goalName}
                   imageSrc={CHILD_DEAL_REDEEM_ASSETS.jar}
                   imageAlt=""
                   selected={payoutChoice === 'save'}
@@ -1396,7 +1418,7 @@ export function ChildDealRedeemFunnel({
                     מוכן לעוד דיל?
                   </h1>
                   <p className="w-full font-rubik text-[clamp(18px,3dvh,24px)] font-normal leading-[1.2] tracking-[-0.72px] text-[#ABBEC3]">
-                    {isZeroSavings
+                    {zeroJar
                       ? `סגרנו את הדיל ${dealOrdinal}, עכשיו נחכה ש${CHILD_DEAL_REDEEM_PARENT_LABEL} יפתח את הדיל ${nextDealOrdinal}`
                       : `סגרנו את הדיל ${dealOrdinal} בהצלחה! ניפגש בוואטסאפ :)`}
                   </p>
@@ -1418,7 +1440,7 @@ export function ChildDealRedeemFunnel({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={
-                      isZeroSavings
+                      zeroJar
                         ? CHILD_DEAL_REDEEM_ASSETS.doriFinalZero
                         : CHILD_DEAL_REDEEM_ASSETS.doriFinalPositive
                     }
@@ -1427,7 +1449,7 @@ export function ChildDealRedeemFunnel({
                     height={324}
                     draggable={false}
                     className={`redeem-final-hero absolute inset-0 h-full w-full object-contain${
-                      isZeroSavings ? '' : ' redeem-final-still'
+                      zeroJar ? '' : ' redeem-final-still'
                     }`}
                     style={{ opacity: finalHero === 'still' ? 1 : 0 }}
                   />

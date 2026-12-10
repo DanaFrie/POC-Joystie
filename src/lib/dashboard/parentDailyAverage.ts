@@ -28,6 +28,11 @@ function avgMinutesFromChallenge(challenge: FirestoreChallenge): number | null {
   );
 }
 
+// TODO: Review before the next dealing fix. A week counts only when redeemedAt
+// is set or weeklyUpload.status is approved. Publishing the next week sets that
+// upload back to pending and does not set redeemedAt, so the card falls back to
+// the onboarding baseline for the whole open week. Week-over-week also compares
+// separate challenges, so one long-lived deal always stays at 0%.
 function isAccomplished(challenge: FirestoreChallenge): boolean {
   return Boolean(challenge.redeemedAt) || challenge.weeklyUpload?.status === 'approved';
 }

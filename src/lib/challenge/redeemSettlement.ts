@@ -105,6 +105,9 @@ export function planRedeemSettlement(input: RedeemSettlementInput): RedeemSettle
           )
         : remainingOnCard(input.budget, measuredHours, input.hourlyRate);
   const sundays: string[] = [];
+  // TODO: Review before the next dealing fix. This walk stops at 8 Sundays
+  // from startDate. Ops can publish a later week, but parent approval then
+  // finds no matching Sunday and refuses to close it. An ongoing deal breaks at week 9.
   for (let i = 0; sundays.length < weeksToSettle && i < 8; i += 1) {
     const sunday = addDays(input.startDate, i * 7);
     const id = formatIsoDate(sunday);
